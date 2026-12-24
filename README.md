@@ -69,7 +69,7 @@ Debug builds use the public test ids of the ad networks.
 
 The files below come from the official repository and are placeholders. Replace them with your own, and do not commit your keys or passwords:
 
-- `TMessagesProj/config/release.keystore`: a public dummy key. Anyone can sign an "update" with it.
+- `TMessagesProj/config/release.keystore`: a public dummy key. Anyone can sign an "update" with it. Keep your own key outside the project, and point `maktub.signing` in `local.properties` to a file with `storeFile`, `keyAlias` and `password`.
 - `google-services.json`: needed for push notifications. Create a Firebase project for the package `uz.maktub.messenger` (and `uz.maktub.messenger.beta` for debug).
 - The Google Maps key in the manifests, and the Huawei files if you build that variant.
 

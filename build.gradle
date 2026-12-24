@@ -36,6 +36,20 @@ ext.telegramApi = { String name ->
     return value.trim()
 }
 
+// "maktub.signing" in local.properties names a file outside the project with storeFile, keyAlias and password of the release key.
+// Without it release builds are signed with the public dummy key and must not be distributed.
+def maktubSigning = new Properties()
+def maktubSigningPath = maktubLocalProperties.getProperty('maktub.signing')
+if (maktubSigningPath) {
+    file(maktubSigningPath).withInputStream { maktubSigning.load(it) }
+}
+ext.releaseSigning = { Project p, config ->
+    config.storeFile = p.file(maktubSigning.getProperty('storeFile') ?: "${rootDir}/TMessagesProj/config/release.keystore")
+    config.storePassword = maktubSigning.getProperty('password') ?: p.property('RELEASE_STORE_PASSWORD')
+    config.keyAlias = maktubSigning.getProperty('keyAlias') ?: p.property('RELEASE_KEY_ALIAS')
+    config.keyPassword = maktubSigning.getProperty('password') ?: p.property('RELEASE_KEY_PASSWORD')
+}
+
 // The google-services.json files in git belong to the official app, so they only count once they name our package.
 ext.hasGoogleServices = { Project p ->
     def file = p.file('google-services.json')
