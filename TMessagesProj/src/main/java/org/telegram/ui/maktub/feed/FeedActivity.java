@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsCompat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.ads.FeedAd;
 import org.telegram.messenger.ads.FeedAds;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -59,7 +60,6 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
     int startPage;
 
     private static final int PAGE_POST = 0, PAGE_AD = 1, PAGE_STATE = 2;
-    private static final int AD_GAP = 6;
     /** Ask for more when this few pages are left. */
     private static final int LOAD_AHEAD = 6;
     /** Sound is a choice for this visit, not for ever: the next start is quiet again. */
@@ -75,6 +75,8 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
     private final ArrayList<FeedItem> pages = new ArrayList<>();
     /** Ads by the key of the page each one follows. */
     private final HashMap<String, FeedItem> ads = new HashMap<>();
+    /** How many posts must stand before the next ad; drawn anew after each ad and for each new plan. */
+    private int adGap = FeedMixer.nextAdGap(Utilities.random, 0);
     private int adNumber, newPosts, insetTop, insetBottom;
     private boolean started, resumed, visible, covered, restored;
     /** The Feed has begun to slide away: until it is back in place nothing plays and the consent form must not open. */
@@ -296,6 +298,7 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
             final ArrayList<FeedItem> old = new ArrayList<>(ads.values());
             ads.clear();
             hiddenAdKey = null;
+            adGap = FeedMixer.nextAdGap(Utilities.random, adGap);
             // The pager forgets its place first: in the new plan the user has not been anywhere yet.
             pages.clear();
             pager.setItems(pages);
@@ -355,13 +358,14 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
                 isAd[i] = true;
             }
         }
-        final int at = FeedMixer.adPosition(organic, isAd, pager.getCurrent(), AD_GAP);
+        final int at = FeedMixer.adPosition(organic, isAd, pager.getCurrent(), adGap);
         if (at <= 0) return;
         final FeedAd ad = FeedAds.getInstance().poll();
         if (ad == null) return;
         final FeedItem page = new FeedItem(FeedItem.AD, "ad_" + adNumber++);
         page.ad = ad;
         ads.put(pages.get(at - 1).key, page);
+        adGap = FeedMixer.nextAdGap(Utilities.random, adGap);
         showPages();
     }
 

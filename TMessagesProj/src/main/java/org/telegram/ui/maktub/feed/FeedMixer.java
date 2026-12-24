@@ -2,6 +2,7 @@ package org.telegram.ui.maktub.feed;
 
 import java.util.ArrayDeque;
 import java.util.Iterator;
+import java.util.Random;
 
 /** Distances in the feed: between posts of one channel, and between ads or similar channels. Plain Java, no Android. */
 final class FeedMixer {
@@ -10,6 +11,7 @@ final class FeedMixer {
     /** A neighbour this much older is still preferred to a second post in a row from one channel. */
     static final int SAME_CHANNEL_SLACK_SECONDS = 3 * 24 * 60 * 60;
     static final int MAX_IN_A_ROW = 3;
+    static final int MIN_AD_GAP = 7, MAX_AD_GAP = 15;
 
     private final ArrayDeque<Long> recent = new ArrayDeque<>();
 
@@ -61,6 +63,13 @@ final class FeedMixer {
             if (counted[i]) count++;
         }
         return -1;
+    }
+
+    /** The number of posts before the next ad: by chance, and never the same twice in a row. {@code previous}: 0 if none. */
+    static int nextAdGap(Random random, int previous) {
+        final boolean known = previous >= MIN_AD_GAP && previous <= MAX_AD_GAP;
+        final int gap = MIN_AD_GAP + random.nextInt(MAX_AD_GAP - MIN_AD_GAP + (known ? 0 : 1));
+        return known && gap >= previous ? gap + 1 : gap;
     }
 
     /** A place for an ad: never right next to the page on screen and its neighbours, which are already bound. */

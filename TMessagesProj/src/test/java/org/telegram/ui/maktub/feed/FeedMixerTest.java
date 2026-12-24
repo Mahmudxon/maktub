@@ -42,6 +42,21 @@ public class FeedMixerTest {
     }
 
     @Test
+    public void adGapsAreDrawnFromSevenToFifteen() {
+        final java.util.Random random = new java.util.Random(1);
+        final java.util.TreeSet<Integer> seen = new java.util.TreeSet<>();
+        int gap = 0;
+        for (int i = 0; i < 5000; i++) {
+            final int next = FeedMixer.nextAdGap(random, gap);
+            assertTrue(next != gap);
+            seen.add(gap = next);
+        }
+        assertEquals(9, seen.size());
+        assertEquals(7, (int) seen.first());
+        assertEquals(15, (int) seen.last());
+    }
+
+    @Test
     public void noAdInAShortFeed() {
         assertEquals(-1, FeedMixer.adPosition(new boolean[] {true, true, true, true, true, true}, new boolean[6], 0, 6));
     }
