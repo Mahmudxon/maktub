@@ -381,6 +381,7 @@ public class NotificationsController extends BaseController implements Notificat
 
     // Wallet requests are local notifications, never synthetic chat messages or stored FCM messages.
     public void showTonConnectNotification(String dapp, long time) {
+        if (!getMessagesController().config.walletAvailable.get()) return;
         notificationsQueue.postRunnable(() -> {
             if (!getUserConfig().isClientActivated()
                     || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {

@@ -1909,7 +1909,8 @@ public class ChatActivity extends BaseFragment implements
                 if (message != null && message.messageOwner.action instanceof TLRPC.TL_messageActionWalletTonConnectRequest) {
                     TLRPC.TL_messageActionWalletTonConnectRequest request =
                             (TLRPC.TL_messageActionWalletTonConnectRequest) message.messageOwner.action;
-                    if (request.expires > getConnectionsManager().getCurrentTime()
+                    if (getMessagesController().config.walletAvailable.get()
+                            && request.expires > getConnectionsManager().getCurrentTime()
                             && !message.isOut() && message.getDialogId() == 777000) {
                         org.telegram.ui.Wallet.GramWalletTonConnect.openTransactionRequest(getContext(), currentAccount,
                                 request.session_id, message.getId(), resourceProvider);

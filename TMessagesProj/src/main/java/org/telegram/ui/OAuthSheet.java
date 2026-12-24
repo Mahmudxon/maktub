@@ -34,6 +34,7 @@ import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -518,7 +519,7 @@ public class OAuthSheet {
         }
 
         final Runnable showConfirmation = () -> {
-            if (!r.request_wallet) {
+            if (!r.request_wallet || !MessagesController.getInstance(selectedAccount[0]).config.walletAvailable.get()) {
                 showing = sheet;
                 sheet.show();
                 return;
