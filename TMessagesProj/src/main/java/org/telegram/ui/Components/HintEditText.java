@@ -11,7 +11,7 @@ package org.telegram.ui.Components;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.text.Layout;
 import android.text.TextPaint;
 import android.util.TypedValue;
 
@@ -21,7 +21,6 @@ public class HintEditText extends EditTextBoldCursor {
     protected TextPaint hintPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     private String hintText;
-    private Rect rect = new Rect();
 
     public HintEditText(Context context) {
         super(context);
@@ -57,32 +56,49 @@ public class HintEditText extends EditTextBoldCursor {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (hintText != null && length() < hintText.length()) {
-            float offsetX = 0;
+        final Layout layout = getLayout();
+        if (hintText != null && layout != null && length() < hintText.length()) {
+            final int color = hintPaint.getColor();
+            // the same typeface, size and spacing as the text it continues
+            hintPaint.set(getPaint());
+            hintPaint.setColor(color);
+
+            final int typed = length();
+            final int line = layout.getLineForOffset(typed);
+            final float left = getCompoundPaddingLeft();
+            final float baseline = getBaseline() + layout.getLineBaseline(line) - layout.getLineBaseline(0);
             for (int a = 0; a < hintText.length(); a++) {
-                float newOffset;
-                if (a < length()) {
-                    newOffset = getPaint().measureText(getText(), a, a + 1);
-                } else {
-                    newOffset = hintPaint.measureText(hintText, a, a + 1);
-                }
-                if (!shouldDrawBehindText(a) && a < length()) {
-                    offsetX += newOffset;
+                if (a < typed && !shouldDrawBehindText(a)) {
                     continue;
                 }
-
-                int color = hintPaint.getColor();
+                final float x = characterX(a, typed, left, layout::getPrimaryHorizontal, (start, end) -> hintPaint.measureText(hintText, start, end));
                 canvas.save();
-                hintPaint.getTextBounds(hintText, 0, hintText.length(), rect);
-                float offsetY = (getHeight() + rect.height()) / 2f;
-                onPreDrawHintCharacter(a, canvas, offsetX, offsetY);
-                canvas.drawText(hintText, a, a + 1, offsetX, offsetY, hintPaint);
-                offsetX += newOffset;
+                onPreDrawHintCharacter(a, canvas, x, baseline);
+                canvas.drawText(hintText, a, a + 1, x, baseline, hintPaint);
                 canvas.restore();
                 hintPaint.setColor(color);
             }
         }
         super.onDraw(canvas);
+    }
+
+    interface CaretPosition {
+        float at(int offset);
+    }
+
+    interface HintWidth {
+        float between(int start, int end);
+    }
+
+    /**
+     * Left edge of a character of the hint: under the typed characters where the text has them, after them in a row that begins
+     * exactly where the text ends.
+     */
+    static float characterX(int index, int typed, float textLeft, CaretPosition caret, HintWidth hint) {
+        if (index <= typed) {
+            return textLeft + caret.at(index);
+        }
+        return textLeft + caret.at(typed) + hint.between(typed, index);
     }
 
     protected boolean shouldDrawBehindText(int index) {
