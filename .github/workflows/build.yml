@@ -1,0 +1,88 @@
+name: Build
+
+# Builds the debug app for arm64 and runs the unit tests. The APK is not uploaded: this repository is public,
+# and the api_hash and the map key can be read out of an APK.
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/../ccache
+      CCACHE_MAXSIZE: 2G
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install ccache and the Android packages
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ccache
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.2.12479018" "ndk;28.2.13676358" > /dev/null
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-arm64-${{ github.run_id }}
+          restore-keys: ccache-arm64-
+
+      - name: Write the keys
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "maktub.abi=arm64-v8a"
+            echo "TELEGRAM_API_ID=$TELEGRAM_API_ID"
+            echo "TELEGRAM_API_HASH=$TELEGRAM_API_HASH"
+            echo "MAPS_API_KEY=$MAPS_API_KEY"
+          } > local.properties
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            for module in TMessagesProj TMessagesProj_App; do
+              printf '%s' "$GOOGLE_SERVICES_JSON" > "$module/google-services.json"
+            done
+          fi
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
+
+      - name: Build and test
+        run: sh ./gradlew :TMessagesProj_App:assembleAfatDebug :TMessagesProj:testDebugUnitTest --stacktrace
+
+      - name: Show results
+        if: always()
+        run: |
+          ls -l TMessagesProj_App/build/outputs/apk/afat/debug/ || true
+          grep -ho '<testsuite [^>]*' TMessagesProj/build/test-results/testDebugUnitTest/*.xml | grep -o ' name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' || true
+          ccache -s
+          df -h /
