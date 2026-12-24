@@ -123,6 +123,7 @@ android {
 
     productFlavors {
         bundleAfat {
+            minSdk 24 // Google Play's automatic protection does not take less
             ndk {
                 abiFilters(*rootProject.ext.maktubAbis)
             }
