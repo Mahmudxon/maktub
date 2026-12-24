@@ -50,7 +50,7 @@ You need Android Studio with Android SDK 36. The NDK versions used are 27.2.1247
 3. Build the debug app:
 
    ```bash
-   sh ./gradlew :TMessagesProj_App:assembleAfatDebug
+   ./gradlew :TMessagesProj_App:assembleAfatDebug
    ```
 
    The APK is written to `TMessagesProj_App/build/outputs/apk/afat/debug/app.apk`.
