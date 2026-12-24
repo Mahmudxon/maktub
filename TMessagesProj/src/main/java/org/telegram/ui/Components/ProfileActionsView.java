@@ -106,6 +106,8 @@ public class ProfileActionsView extends View {
     public static final int KEY_EDIT_USERNAME = 15;
     public static final int KEY_EDIT_INFO = 16;
     public static final int KEY_SETTINGS = 17;
+    /** Direct messages of a channel, shown where the discussion group would be if the channel has none. */
+    public static final int KEY_DIRECT = 18;
 
     private boolean isApplying;
     private boolean isNotificationsEnabled;
@@ -714,8 +716,9 @@ public class ProfileActionsView extends View {
                     insertIfNotAvailable(out, KEY_STREAM, KEY_VOICE_CHAT);
                 }
                 insertIfAvailable(out, KEY_NOTIFICATION);
-                if (!join) {
-                    insertIfAvailable(out, KEY_DISCUSS);
+                insertIfAvailable(out, KEY_DISCUSS);
+                insertIfNotAvailable(out, KEY_DIRECT, KEY_DISCUSS);
+                if (!join && !allAvailableActions.contains(KEY_DIRECT)) {
                     insertIfNotAvailable2(out, KEY_GIFT, KEY_DISCUSS, KEY_STORY);
                 }
                 insertIfNotAvailable(out, KEY_SHARE, KEY_STORY);
@@ -817,6 +820,9 @@ public class ProfileActionsView extends View {
                 break;
             case KEY_DISCUSS:
                 newAction = new Action(ActionButton.DISCUSS);
+                break;
+            case KEY_DIRECT:
+                newAction = new Action(ActionButton.MESSAGE);
                 break;
             case KEY_GIFT:
                 newAction = new Action(ActionButton.GIFT);
@@ -1069,7 +1075,7 @@ public class ProfileActionsView extends View {
                 to.right = to.left;
             } else if (isLastItem) {
                 to.left = to.right;
-            } else if ((key == KEY_GIFT || key == KEY_DISCUSS) && mode == MODE_CHANNEL) {
+            } else if ((key == KEY_GIFT || key == KEY_DISCUSS || key == KEY_DIRECT) && mode == MODE_CHANNEL) {
                 to.left = to.right;
             } else {
                 to.left = to.right = to.centerX();
@@ -1124,7 +1130,7 @@ public class ProfileActionsView extends View {
                 if ((key == KEY_CALL || key == KEY_VIDEO) && mode == MODE_USER) {
                     fromLeft = false;
                     fromRight = true;
-                } else if ((key == KEY_GIFT || key == KEY_DISCUSS) && mode == MODE_CHANNEL) {
+                } else if ((key == KEY_GIFT || key == KEY_DISCUSS || key == KEY_DIRECT) && mode == MODE_CHANNEL) {
                     fromLeft = false;
                     fromRight = true;
                 } else if (fromRight && firstAction != null && !firstAction.isDeleting) {

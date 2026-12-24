@@ -1472,8 +1472,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             }
         });
 
-        button.setVisibility(canSwitchNotify() ? View.GONE : View.VISIBLE);
-        checkboxLayout.setVisibility(canSwitchNotify() ? View.VISIBLE : View.GONE);
+        updateButtonVisibility();
         buttonContainerHeightDp = 60;//canSwitchNotify() ? 50 : 10 + 48 + 10;
 
         addView(bulletinContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM));
@@ -1740,6 +1739,19 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         return ChatObject.canUserDoAction(chat, ChatObject.ACTION_POST);
     }
 
+    private void updateButtonVisibility() {
+        final boolean notify = canSwitchNotify();
+        button.setVisibility(notify || cannotSendHere() ? View.GONE : View.VISIBLE);
+        checkboxLayout.setVisibility(notify ? View.VISIBLE : View.GONE);
+        // the pill behind both of them
+        button2.setVisibility(!notify && cannotSendHere() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Gifts to a channel need Stars, which this app does not sell. */
+    private boolean cannotSendHere() {
+        return dialogId < 0 && org.telegram.messenger.BuildVars.IS_BILLING_UNAVAILABLE;
+    }
+
     public boolean canSwitchNotify() {
         if (dialogId >= 0) return false;
         return list.chat_notifications_enabled != null;
@@ -1750,8 +1762,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (id == NotificationCenter.starUserGiftsLoaded) {
             if ((Long) args[0] != dialogId) return;
 
-            button.setVisibility(canSwitchNotify() ? View.GONE : View.VISIBLE);
-            checkboxLayout.setVisibility(canSwitchNotify() ? View.VISIBLE : View.GONE);
+            updateButtonVisibility();
             buttonContainerHeightDp = 60; // canSwitchNotify() ? 50 : 10 + 48 + 10;
             if (list.chat_notifications_enabled != null) {
                 checkbox.setChecked(list.chat_notifications_enabled, true);
@@ -1761,8 +1772,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             fillTabs(true);
             updateTabsShown(true);
         } else if (id == NotificationCenter.updateInterfaces) {
-            button.setVisibility(canSwitchNotify() ? View.GONE : View.VISIBLE);
-            checkboxLayout.setVisibility(canSwitchNotify() ? View.VISIBLE : View.GONE);
+            updateButtonVisibility();
             buttonContainerHeightDp = 60; //canSwitchNotify() ? 50 : 10 + 48 + 10;
             setVisibleHeight(visibleHeight);
         }

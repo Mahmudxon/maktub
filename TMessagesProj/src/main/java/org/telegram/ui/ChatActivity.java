@@ -514,9 +514,7 @@ public class ChatActivity extends BaseFragment implements
     private final java.util.Set<ActionBarMenuItem.Item> redHeaderItemsGlobal = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private AnimatorSet bottomOverlayAnimation;
     private boolean bottomOverlayChatWaitsReply;
-    private HintView2 bottomGiftHintView;
     private HintView2 guestBotHintView;
-    private HintView2 bottomSuggestHintView;
     private ChatActivityTopPanelLayout topPanelLayout;
 
     private boolean ignoreItemAnimation;
@@ -8566,67 +8564,10 @@ public class ChatActivity extends BaseFragment implements
         bottomChannelButtonsLayout.setVisibility(View.INVISIBLE);
         bottomChannelButtonsLayout.setClipChildren(false);
         bottomChannelButtonsLayout.setAccentColor(getThemedColor(Theme.key_featuredStickers_addButton));
-        bottomChannelButtonsLayout.setButtonOnClickListener(ChatActivityChannelButtonsLayout.BUTTON_SEARCH, v -> {
-            openSearchWithText(isSupportedTags() ? "" : null);
-        });
+        // Search is in the chat's menu, direct messages and the discussion group are in the channel's profile; gifts need Stars, which this app does not sell.
         bottomChannelButtonsLayout.setButtonOnClickListener(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO, v -> {
             createUndoView();
             undoView.showWithAction(dialog_id, UndoView.ACTION_TEXT_INFO, LocaleController.getString(R.string.BroadcastGroupInfo));
-        });
-        bottomChannelButtonsLayout.setButtonOnClickListener(ChatActivityChannelButtonsLayout.BUTTON_GIFT, v -> {
-            HintsController.Hint.ChannelGiftHint.doNotShowAgain();
-            showDialog(new GiftSheet(getContext(), currentAccount, getDialogId(), null, null));
-        });
-        bottomChannelButtonsLayout.setButtonOnClickListener(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, v -> {
-            HintsController.Hint.ChannelSuggestHint.doNotShowAgain();
-            if (currentChat != null && currentChat.linked_monoforum_id != 0) {
-                getMessagesController().putMonoForumLinkedChat(currentChat.id, currentChat.linked_monoforum_id);
-                Bundle bundle = new Bundle();
-                bundle.putLong("chat_id", currentChat.linked_monoforum_id);
-                bundle.putInt("chatMode", MODE_SUGGESTIONS);
-                bundle.putBoolean("isSubscriberSuggestions", true);
-                presentFragment(new ChatActivity(bundle));
-            }
-        });
-        bottomChannelButtonsLayout.setButtonOnFullyVisibleListener(ChatActivityChannelButtonsLayout.BUTTON_GIFT, (v, id, firstTime) -> {
-            if (bottomGiftHintView == null && firstTime && (bottomSuggestHintView == null || !bottomSuggestHintView.shown()) && HintsController.Hint.ChannelGiftHint.show()) {
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (getContext() == null) return;
-                    final float offset = windowInsetsStateHolder.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / AndroidUtilities.density;
-                    final float translate = (contentView.getWidth() - (v.getX() + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
-
-                    bottomGiftHintView = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
-                    bottomGiftHintView.setPadding(dp(7.33f), 0, dp(7.33f), 0);
-                    bottomGiftHintView.setGlass(glassBackgroundDrawableFactory);
-                    bottomGiftHintView.setMultilineText(false);
-                    bottomGiftHintView.setText(getString(R.string.Gift2ChannelSendHint));
-                    bottomGiftHintView.setJoint(1, -translate + 7.33f);
-                    contentView.addView(bottomGiftHintView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 0, 0, 0, offset + 50));
-                    bottomGiftHintView.setOnHiddenListener(() -> AndroidUtilities.removeFromParent(bottomGiftHintView));
-                    bottomGiftHintView.show();
-                    HintsController.Hint.ChannelGiftHint.increment();
-                }, 400);
-            }
-        });
-        bottomChannelButtonsLayout.setButtonOnFullyVisibleListener(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, (v, id, firstTime) -> {
-            if (bottomSuggestHintView == null && firstTime && HintsController.Hint.ChannelSuggestHint.show()) {
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (getContext() == null) return;
-                    final float offset = windowInsetsStateHolder.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / AndroidUtilities.density;
-                    final float translate = (contentView.getWidth() - (v.getX() + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
-
-                    bottomSuggestHintView = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
-                    bottomSuggestHintView.setPadding(dp(7.33f), 0, dp(7.33f), 0);
-                    bottomSuggestHintView.setGlass(glassBackgroundDrawableFactory);
-                    bottomSuggestHintView.setMultilineText(false);
-                    bottomSuggestHintView.setText(getString(R.string.Suggest2ChannelSendHint), true);
-                    bottomSuggestHintView.setJoint(1, -translate + 7.33f);
-                    contentView.addView(bottomSuggestHintView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 0, 0, 0, offset + 50));
-                    bottomSuggestHintView.setOnHiddenListener(() -> AndroidUtilities.removeFromParent(bottomSuggestHintView));
-                    bottomSuggestHintView.show();
-                    HintsController.Hint.ChannelSuggestHint.increment();
-                }, 400);
-            }
         });
         bottomChannelButtonsLayout.setOnButtonsTotalWidthChanged((l, r) -> {
             chatInputViewsContainer.setInputBubbleOffsets(l, r);
@@ -13836,12 +13777,6 @@ public class ChatActivity extends BaseFragment implements
         }
         if (checksHintView != null) {
             checksHintView.hide();
-        }
-        if (bottomGiftHintView != null) {
-            bottomGiftHintView.hide();
-        }
-        if (bottomSuggestHintView != null) {
-            bottomSuggestHintView.hide();
         }
         if (guestBotHintView != null) {
             guestBotHintView.hide();
@@ -29204,9 +29139,6 @@ public class ChatActivity extends BaseFragment implements
         boolean accentTextButton = false;
         boolean forceVisible = false;
         boolean forceNoBottom = false;
-        boolean showGiftButton = false;
-        boolean showSuggestButton = false;
-        boolean showSearchButton = chatMode == MODE_DEFAULT && ChatObject.isChannelOrGiga(currentChat);
         boolean showGigaGroupButton = false;
         if (chatMode == MODE_DEFAULT && getMessagesController().isFrozen() && !AccountFrozenAlert.isSpamBot(currentAccount, currentUser)) {
             if (bottomOverlayStartButton != null) {
@@ -29323,8 +29255,6 @@ public class ChatActivity extends BaseFragment implements
                             if (isNewsChannel()) setChannelMembershipText(channelMembershipLabel(false), "add_news");
                             else bottomOverlayChatText.setText(LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.ChannelJoinNoCaps : R.string.GroupJoinNoCaps));
                             bottomOverlayChatText.setEnabled(true);
-                            showGiftButton = chatInfo != null && chatInfo.stargifts_available;
-                            showSuggestButton = currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0;
                             accentTextButton = true;
                         }
                         showBottomOverlayProgress(false, false);
@@ -29351,8 +29281,6 @@ public class ChatActivity extends BaseFragment implements
                     }
                     showBottomOverlayProgress(false, bottomOverlayProgress.getTag() != null);
                     if (channelMembershipRequest) showBottomOverlayProgress(true, false);
-                    showGiftButton = chatInfo != null && chatInfo.stargifts_available;
-                    showSuggestButton = currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0;
                 } else if (forumTopic != null && forumTopic.closed) {
                     if (!ChatObject.canManageTopic(currentAccount, currentChat, forumTopic)) {
                         Drawable lock = getContext().getResources().getDrawable(R.drawable.msg_mini_lock2).mutate();
@@ -29428,8 +29356,6 @@ public class ChatActivity extends BaseFragment implements
 
         if (currentChat != null && currentChat.gigagroup && !isReport() && chatMode == 0) {
             showGigaGroupButton = true;
-            showGiftButton = false;
-            showSuggestButton = false;
         }
         if (inPreviewMode) {
             bottomViewsVisibilityController.setViewVisible(MESSAGE_SEARCH_CONTAINER, false, false);
@@ -29592,9 +29518,6 @@ public class ChatActivity extends BaseFragment implements
         bottomChannelButtonsLayout.updateWrappingVisible(animated);
         // [CHANNEL-BAR] a button that comes or goes after the chat is open slides in while the others make room
         final boolean barAnimated = animated || openAnimationEnded && bottomChannelButtonsLayout.isLaidOut();
-        bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_SEARCH, showSearchButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
-        bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, showSuggestButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
-        bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIFT, showGiftButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO, showGigaGroupButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
 
         checkRaiseSensors();
@@ -46737,18 +46660,6 @@ public class ChatActivity extends BaseFragment implements
         }
         if (chatInfo != null && chatInfo.bot_verification != null) {
             updateTopPanel(true);
-        }
-
-        if (chatInfo != null) {
-            final boolean giftUpdate = (chatInfo.stargifts_available)
-                != (bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIFT));
-
-            final boolean suggestUpdate = (currentChat != null && currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0)
-                != (bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_DIRECT));
-
-            if (giftUpdate || suggestUpdate) {
-                updateBottomOverlay(true);
-            }
         }
     }
 

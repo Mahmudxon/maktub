@@ -603,6 +603,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int start_secret_chat = 20;
     private final static int gallery_menu_save = 21;
     private final static int view_discussion = 22;
+    private final static int view_direct = 2201;
     private final static int delete_topic = 23;
     private final static int report = 24;
 
@@ -3209,6 +3210,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(StatisticActivity.create(chat, false));
                 } else if (id == view_discussion) {
                     openDiscussion();
+                } else if (id == view_direct) {
+                    openDirectMessages();
                 } else if (id == gift_premium) {
                     onGiftPermiumClicked();
                 } else if (id == send_money) {
@@ -4377,6 +4380,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     case ProfileActionsView.KEY_DISCUSS:
                         openDiscussion();
                         break;
+                    case ProfileActionsView.KEY_DIRECT:
+                        openDirectMessages();
+                        break;
                     case ProfileActionsView.KEY_LEAVE:
                         leaveChatPressed(false);
                         break;
@@ -5027,7 +5033,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == faqRow) {
                 Browser.openUrl(getParentActivity(), LocaleController.getString(R.string.TelegramFaqUrl));
             } else if (position == policyRow) {
-                Browser.openUrl(getParentActivity(), LocaleController.getString(R.string.PrivacyPolicyUrl));
+                Browser.openUrl(getParentActivity(), org.telegram.ui.maktub.MaktubBranding.PRIVACY_POLICY_URL);
             } else if (position == sendLogsRow) {
                 sendLogs(getParentActivity(), false);
             } else if (position == sendLastLogsRow) {
@@ -7751,6 +7757,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         presentFragment(chatActivity, false);
     }
 
+    /** A channel that takes direct messages; its managers have their own entry in the chat's menu. */
+    private boolean canWriteToChannel() {
+        return chatId != 0 && !isTopic && ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isMonoForum(currentChat)
+            && currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0
+            && !ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id);
+    }
+
+    private void openDirectMessages() {
+        if (!canWriteToChannel()) {
+            return;
+        }
+        getMessagesController().putMonoForumLinkedChat(currentChat.id, currentChat.linked_monoforum_id);
+        Bundle args = new Bundle();
+        args.putLong("chat_id", currentChat.linked_monoforum_id);
+        args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+        args.putBoolean("isSubscriberSuggestions", true);
+        presentFragment(new ChatActivity(args));
+    }
+
     private void openDiscussion() {
         if (chatInfo == null || chatInfo.linked_chat_id == 0) {
             return;
@@ -9326,6 +9351,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (chatId != 0) {
                     boolean discuss = ChatObject.isChannel(currentChat) && !currentChat.megagroup && chatInfo != null && chatInfo.linked_chat_id != 0;
                     actionsView.set(ProfileActionsView.KEY_DISCUSS, discuss);
+                    actionsView.set(ProfileActionsView.KEY_DIRECT, canWriteToChannel());
                 }
             }
 
@@ -13213,6 +13239,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.addSubItem(view_discussion, R.drawable.msg_discussion, LocaleController.getString(R.string.ViewDiscussion));
                         discussAction = true;
                     }
+                    if (canWriteToChannel()) {
+                        otherItem.addSubItem(view_direct, R.drawable.msg_markunread, LocaleController.getString(R.string.ChannelOpenDirect));
+                    }
                     if (topicId == 0) {
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                     }
@@ -13292,6 +13321,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.set(ProfileActionsView.KEY_CALL, callItemVisible);
             actionsView.set(ProfileActionsView.KEY_VIDEO, videoCallItemVisible);
             actionsView.set(ProfileActionsView.KEY_DISCUSS, discussAction);
+            actionsView.set(ProfileActionsView.KEY_DIRECT, canWriteToChannel());
             actionsView.set(ProfileActionsView.KEY_LEAVE, leaveAction);
             actionsView.set(ProfileActionsView.KEY_STORY, addStoryAction);
             actionsView.set(ProfileActionsView.KEY_VOICE_CHAT, voiceChatAction);
