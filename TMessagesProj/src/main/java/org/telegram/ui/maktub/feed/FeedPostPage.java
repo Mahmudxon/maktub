@@ -416,8 +416,9 @@ final class FeedPostPage extends FeedPage {
         join.setText(getString(item.joined ? R.string.MaktubFeedJoined : R.string.MaktubFeedJoin));
         join.setTextColor(item.joined ? 0xFFFFFFFF : 0xFF0B1B33);
         join.setBackground(FeedStyle.pressable(FeedStyle.round(item.joined ? 0x33FFFFFF : 0xFFFFFFFF, FeedStyle.buttonRadius()), 0x33000000, FeedStyle.buttonRadius()));
-        similar.setVisibility(item.recommended && !TextUtils.isEmpty(item.similarTo) ? VISIBLE : GONE);
-        if (similar.getVisibility() == VISIBLE) similar.setText(formatString(R.string.MaktubFeedSimilarTo, item.similarTo));
+        final boolean ofContact = !TextUtils.isEmpty(item.contactName);
+        similar.setVisibility(item.recommended && (ofContact || !TextUtils.isEmpty(item.similarTo)) ? VISIBLE : GONE);
+        if (similar.getVisibility() == VISIBLE) similar.setText(ofContact ? formatString(R.string.MaktubFeedContactChannel, item.contactName) : formatString(R.string.MaktubFeedSimilarTo, item.similarTo));
 
         final boolean on = item.myReaction != null;
         final String icon = on ? FeedStyle.iconFor(item.myReaction) : FeedStyle.HEART;

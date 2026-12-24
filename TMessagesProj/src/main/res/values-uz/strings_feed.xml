@@ -19,6 +19,7 @@
     <string name="MaktubFeedJoin">Obuna</string>
     <string name="MaktubFeedJoined">Obunasiz</string>
     <string name="MaktubFeedSimilarTo">«%1$s» kanaliga o\'xshash</string>
+    <string name="MaktubFeedContactChannel">Kontaktingiz: %1$s</string>
     <string name="MaktubFeedReadMore">Batafsil</string>
     <string name="MaktubFeedOpenStory">Hikoyani ochish</string>
     <string name="MaktubFeedStoryTime">Hikoya · %1$s</string>

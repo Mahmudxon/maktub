@@ -19,6 +19,7 @@
     <string name="MaktubFeedJoin">Join</string>
     <string name="MaktubFeedJoined">Joined</string>
     <string name="MaktubFeedSimilarTo">Similar to “%1$s”</string>
+    <string name="MaktubFeedContactChannel">%1$s\'s channel</string>
     <string name="MaktubFeedReadMore">Read more</string>
     <string name="MaktubFeedOpenStory">Open story</string>
     <string name="MaktubFeedStoryTime">Story · %1$s</string>

@@ -19,7 +19,7 @@ final class FeedPlanner {
      * what lies between the last hour and last week.
      */
     static final double CHANCE = 2;
-    private static final double SAME_CHANNEL = 1, SAME_CHANNEL_MOST = 3, SAME_KIND = 0.5, SAME_SEED = 3;
+    private static final double SAME_CHANNEL = 1, SAME_CHANNEL_MOST = 3, SAME_KIND = 0.5, SAME_SEED = 3, CONTACT = 1;
 
     static final class Post {
         final String key;
@@ -110,13 +110,23 @@ final class FeedPlanner {
         lastKind = post.kind;
     }
 
-    /** A post for a similar channel's place, or null: none of a channel that is {@code near}, rather of another seed than the last. */
-    Post pickSimilar(List<Post> posts, Collection<String> seen, HashSet<Long> near, long lastSeed, int now) {
+    /**
+     * A post for a not joined channel's place, or null: none of a channel that is {@code near}, rather of another seed than the
+     * last. Contacts' channels are preferred a little, until they have had their part ({@code enoughOfContacts}).
+     */
+    Post pickSimilar(List<Post> posts, Collection<String> seen, HashSet<Long> near, long lastSeed, Collection<Long> contacts, boolean enoughOfContacts, int now) {
+        if (enoughOfContacts) {
+            final HashSet<Long> others = new HashSet<>(near);
+            others.addAll(contacts);
+            final Post other = pickSimilar(posts, seen, others, lastSeed, contacts, false, now);
+            // Rather one more of theirs than a hole in the share.
+            if (other != null) return other;
+        }
         Post best = null;
         double bestScore = 0;
         for (Post post : posts) {
             if (seen.contains(post.key) || near.contains(post.channel)) continue;
-            final double score = freshness(post.date, now) / 2 + CHANCE * chance(post.key) - (post.seed == lastSeed ? SAME_SEED : 0);
+            final double score = freshness(post.date, now) / 2 + CHANCE * chance(post.key) - (post.seed == lastSeed ? SAME_SEED : 0) + (contacts.contains(post.channel) ? CONTACT : 0);
             if (best == null || score > bestScore) {
                 best = post;
                 bestScore = score;

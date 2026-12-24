@@ -139,6 +139,7 @@ final class SampleFeedSource extends FeedSource {
         item = post("Tog' yo'llari", GREEN, 5 * 60, "Ko'l bo'yida tong\n\nTongni ko'l bo'yida kutib olish uchun yo'lga kechasi soat uchda chiqdik. Yo'l besh soat, o'rtada ikki marta to'xtash mumkin.\n\nEng yaxshi ko'rinish sharqiy qirg'oqdagi qarag'aylar orasidan ochiladi: quyosh cho'qqilar ortidan chiqib, suvga tushadi.\n\nIssiq kiyim, termos va zaxira batareya oling. Tongda suv bo'yi shahardagidan ancha sovuq.");
         photo(item, "tog.webp", 824, 1784);
         recommend(item, "Sayohat");
+        item.contactName = "Nazira Karimova";
         numbers(item, 862, 41, 77, 9400);
 
         item = post("Sayohat", ORANGE, 26 * 60, "Registon kechki chiroqda\n\nRegistonga quyosh botishidan yarim soat oldin keling: osmon hali yorug', chiroqlar esa endi yonadi.\n\nShu paytda koshinlardagi ko'k va oltin ranglar eng to'yingan ko'rinadi.\n\nVideoni maydonning janubiy tomonidan, telefonni qo'lda ushlab oldik.");

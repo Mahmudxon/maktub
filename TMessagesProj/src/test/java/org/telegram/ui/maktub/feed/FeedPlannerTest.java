@@ -152,13 +152,57 @@ public class FeedPlannerTest {
         final HashSet<Long> near = new HashSet<>(Collections.singletonList(1L));
         for (int seed = 0; seed < 50; seed++) {
             final FeedPlanner planner = new FeedPlanner(new Random(seed));
-            final FeedPlanner.Post post = planner.pickSimilar(posts, NONE, near, 20, NOW);
+            final FeedPlanner.Post post = planner.pickSimilar(posts, NONE, near, 20, new HashSet<>(), false, NOW);
             assertNotEquals("near", post.key);
         }
         near.add(3L);
-        assertEquals("same seed", new FeedPlanner(new Random(1)).pickSimilar(posts, NONE, near, 20, NOW).key);
+        assertEquals("same seed", new FeedPlanner(new Random(1)).pickSimilar(posts, NONE, near, 20, new HashSet<>(), false, NOW).key);
         near.add(2L);
-        assertNull(new FeedPlanner(new Random(1)).pickSimilar(posts, NONE, near, 20, NOW));
-        assertNull(new FeedPlanner(new Random(1)).pickSimilar(posts, new HashSet<>(keys(posts)), new HashSet<>(), 0, NOW));
+        assertNull(new FeedPlanner(new Random(1)).pickSimilar(posts, NONE, near, 20, new HashSet<>(), false, NOW));
+        assertNull(new FeedPlanner(new Random(1)).pickSimilar(posts, new HashSet<>(keys(posts)), new HashSet<>(), 0, new HashSet<>(), false, NOW));
+    }
+
+    /** The not joined posts of a plan: contacts' channels 1 to {@code ofContacts}, similar ones from 101. */
+    private static List<Long> notJoined(int seed, int ofContacts, int others) {
+        final FeedPlanner planner = new FeedPlanner(new Random(seed));
+        final HashSet<Long> contacts = new HashSet<>();
+        for (long c = 1; c <= ofContacts; c++) contacts.add(c);
+        final List<Long> order = new ArrayList<>();
+        for (int n = 0; n < 60; n++) {
+            final List<FeedPlanner.Post> free = new ArrayList<>();
+            for (long c = 1; c <= ofContacts; c++) free.add(similar(c + "c" + n, c, (int) (c % 9) * HOUR, c));
+            for (long c = 101; c <= 100 + others; c++) free.add(similar(c + "s" + n, c, (int) (c % 9) * HOUR, c % 3 + 1000));
+            // Twelve pages hold about seven not joined posts.
+            final HashSet<Long> near = new HashSet<>(order.subList(Math.max(0, n - 7), n));
+            int count = 0;
+            for (long channel : order.subList(Math.max(0, n - FeedContacts.WINDOW), n)) if (contacts.contains(channel)) count++;
+            final FeedPlanner.Post post = planner.pickSimilar(free, NONE, near, 0, contacts, count >= FeedContacts.MOST_IN_WINDOW, NOW);
+            assertTrue("no hole", post != null);
+            order.add(post.channel);
+        }
+        return order;
+    }
+
+    @Test
+    public void contactsChannelsAreLikedButDoNotCrowdOutTheRest() {
+        int ofContacts = 0, all = 0;
+        for (int seed = 0; seed < 100; seed++) {
+            final List<Long> order = notJoined(seed, 10, 10);
+            for (int i = 0; i + 6 <= order.size(); i++) {
+                int count = 0;
+                for (long channel : order.subList(i, i + 6)) if (channel < 100) count++;
+                assertTrue("at most half: " + order, count <= FeedContacts.MOST_IN_WINDOW);
+            }
+            for (long channel : order) {
+                if (channel < 100) ofContacts++;
+                all++;
+            }
+        }
+        System.out.println("CONTACTS of not joined, ten and ten channels: " + 100 * ofContacts / all + "%");
+        assertTrue(ofContacts > all * 0.4);
+        // Few of them: a part according to their number, and never twice near each other.
+        for (int seed = 0; seed < 20; seed++) notJoined(seed, 1, 10);
+        // Nothing but contacts' channels: they fill all the places.
+        for (int seed = 0; seed < 20; seed++) assertEquals(60, notJoined(seed, 10, 0).size());
     }
 }

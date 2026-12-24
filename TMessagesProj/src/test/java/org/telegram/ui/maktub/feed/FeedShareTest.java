@@ -102,7 +102,7 @@ public class FeedShareTest {
                     final List<FeedPlanner.Post> free = new ArrayList<>();
                     for (long c = 1; c <= channels; c++) free.add(new FeedPlanner.Post(c + "_" + number, c, 0, 0, c % 3 + 1));
                     final HashSet<Long> near = new HashSet<>(at.subList(Math.max(0, place - distance), Math.min(at.size(), place + distance)));
-                    final FeedPlanner.Post post = planner.pickSimilar(free, new HashSet<>(), near, 0, 3600);
+                    final FeedPlanner.Post post = planner.pickSimilar(free, new HashSet<>(), near, 0, new HashSet<>(), false, 3600);
                     if (post == null) {
                         from = place + 1;
                         continue;

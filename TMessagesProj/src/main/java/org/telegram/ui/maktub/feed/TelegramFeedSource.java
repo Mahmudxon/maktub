@@ -11,8 +11,11 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
@@ -70,13 +73,17 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
     /** Pages between two posts of one similar channel. */
     private static final int SIMILAR_DISTANCE = 12;
     private static final long SEED_TIMEOUT_MS = 15000;
+    /** Contacts' channels in the reserve, and how many of them are loaded for it in one visit. */
+    private static final int CONTACT_CHANNELS = 5, CONTACT_LOADS = 8;
+    /** Contacts read from Telegram's storage at a time: others wait for the same queue. */
+    private static final int STORED_AT_ONCE = 100;
     private static final int REQUEST_FLAGS = ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait;
 
     private static final int[] EVENTS = {
         NotificationCenter.dialogsNeedReload, NotificationCenter.didReceiveNewMessages, NotificationCenter.messagesDeleted,
         NotificationCenter.didUpdateReactions, NotificationCenter.didUpdateMessagesViews, NotificationCenter.channelRecommendationsLoaded,
         NotificationCenter.storiesUpdated, NotificationCenter.didUpdateConnectionState, NotificationCenter.chatInfoDidLoad,
-        NotificationCenter.appDidLogout
+        NotificationCenter.contactsDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.blockedUsersDidLoad, NotificationCenter.appDidLogout
     };
 
     private static final class Channel {
@@ -103,6 +110,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
     /** A channel the user has not joined. */
     private static final class Similar {
         final long id;
+        /** Null for a contact's channel. */
         final String similarTo;
         int offsetId, loaded;
         boolean loading, exhausted;
@@ -155,6 +163,13 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
     private final Runnable moreSimilar = this::requestRecommendations;
     private long waitingSeed;
     private int similarLoading;
+    /** Contacts that count, and whose channel is whose. */
+    private final ArrayList<FeedContacts.Contact> contacts = new ArrayList<>();
+    private HashMap<Long, Long> contactChannels = new HashMap<>();
+    private boolean contactsReady, open, asking;
+    private int contactLoads, storedLoading;
+    private final HashSet<Long> readFromStorage = new HashSet<>(), chatsRead = new HashSet<>();
+    private final Runnable askContact = this::askContact;
     /** Channels found since all seeds were last gone through. */
     private int foundInRound;
 
@@ -221,6 +236,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             if (destroyed || loggedOut) return;
             memory = data;
             cacheLoaded = true;
+            syncContacts();
             if (restore()) {
                 syncChannels();
                 syncStories();
@@ -230,6 +246,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             } else {
                 begin(true);
             }
+            askLater(FeedContacts.FIRST_DELAY_MS);
         });
     }
 
@@ -242,6 +259,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
         AndroidUtilities.cancelRunOnUIThread(seedTimeout);
         AndroidUtilities.cancelRunOnUIThread(loadReplies);
         AndroidUtilities.cancelRunOnUIThread(moreSimilar);
+        AndroidUtilities.cancelRunOnUIThread(askContact);
         onLeft();
         for (int event : EVENTS) NotificationCenter.getInstance(account).removeObserver(this, event);
     }
@@ -378,6 +396,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
         final FeedItem item = FeedItems.post(account, stored.post.messages);
         item.recommended = stored.post.recommended;
         item.similarTo = stored.post.similarTo;
+        if (item.recommended) item.contactName = nameContact(stored);
         item.saved = memory.saved.contains(item.key);
         keys.add(item.key);
         origins.add(stored.plan.origin);
@@ -443,7 +462,13 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
                 final Stored before = items.get(i).recommended ? similar.get(items.get(i).key) : null;
                 if (before != null) lastSeed = before.plan.seed;
             }
-            final FeedPlanner.Post post = planner.pickSimilar(free, memory.seen, near, lastSeed, connections().getCurrentTime());
+            int others = 0, ofContacts = 0;
+            for (int i = at - 1; i >= 0 && others < FeedContacts.WINDOW; i--) {
+                if (kinds[i] != FeedShare.SIMILAR) continue;
+                others++;
+                if (contactChannels.containsKey(-items.get(i).dialogId)) ofContacts++;
+            }
+            final FeedPlanner.Post post = planner.pickSimilar(free, memory.seen, near, lastSeed, contactChannels.keySet(), ofContacts >= FeedContacts.MOST_IN_WINDOW, connections().getCurrentTime());
             if (post == null) {
                 // Every channel at hand is too near: a followed post stands here, and the next place is tried.
                 from = at + 1;
@@ -465,11 +490,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
 
     /** Loaded posts of similar channels that are not in the plan yet. */
     private ArrayList<FeedPlanner.Post> freeSimilar() {
-        final HashSet<Long> hidden = new HashSet<>();
-        for (String key : memory.hidden) {
-            final int end = key.lastIndexOf('_');
-            if (key.startsWith("-") && end > 1) hidden.add(Utilities.parseLong(key.substring(1, end)));
-        }
+        final HashSet<Long> hidden = hiddenChannels();
         final HashMap<Long, Boolean> fit = new HashMap<>();
         final ArrayList<FeedPlanner.Post> posts = new ArrayList<>();
         for (Stored stored : similar.values()) {
@@ -478,9 +499,21 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             // It may have been joined since, or the user has hidden another post of it.
             Boolean isFit = fit.get(post.channel);
             if (isFit == null) fit.put(post.channel, isFit = !hidden.contains(post.channel) && FeedItems.isRecommendable(account, controller().getChat(post.channel)));
+            // It was only a contact's, and is not any more.
+            if (contactsReady && TextUtils.isEmpty(stored.post.similarTo) && !contactChannels.containsKey(post.channel)) continue;
             if (isFit) posts.add(post);
         }
         return posts;
+    }
+
+    /** Channels with a post the user has hidden. */
+    private HashSet<Long> hiddenChannels() {
+        final HashSet<Long> hidden = new HashSet<>();
+        for (String key : memory.hidden) {
+            final int end = key.lastIndexOf('_');
+            if (key.startsWith("-") && end > 1) hidden.add(Utilities.parseLong(key.substring(1, end)));
+        }
+        return hidden;
     }
 
     private void finish() {
@@ -816,6 +849,8 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             final ArrayList<FeedPlanner.Post> free = freeSimilar();
             final HashSet<Long> from = new HashSet<>();
             for (FeedPlanner.Post post : free) from.add(post.channel);
+            // Contacts' channels take their places in the reserve even when it is full of others.
+            if (loadContactChannel(from)) continue;
             final boolean isVaried = from.size() + similarLoading >= SIMILAR_CHANNELS, isEnough = free.size() + similarLoading * SIMILAR_PER_CHANNEL >= SIMILAR_RESERVE;
             if (isVaried && isEnough) return;
             // What has been loaded already comes first, unless there are too few channels to take turns.
@@ -835,6 +870,32 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             }
             onRecommendations(seed, result);
         }
+    }
+
+    /** Loads one contact's channel when the reserve has too few of them. */
+    private boolean loadContactChannel(HashSet<Long> inReserve) {
+        // The first posts of the followed channels do not wait for this.
+        if (items.isEmpty() || contactChannels.isEmpty() || contactLoads >= CONTACT_LOADS) return false;
+        int have = 0;
+        for (long id : contactChannels.keySet()) {
+            final Similar channel = similarChannels.get(id);
+            if (inReserve.contains(id) || channel != null && channel.loading) have++;
+        }
+        if (have >= CONTACT_CHANNELS) return false;
+        final HashSet<Long> hidden = hiddenChannels();
+        final ArrayList<Long> ids = new ArrayList<>(contactChannels.keySet());
+        Collections.shuffle(ids, Utilities.random);
+        for (long id : ids) {
+            Similar channel = similarChannels.get(id);
+            // One that is known only by its cached posts has not been read yet.
+            if (inReserve.contains(id) || hidden.contains(id) || channel != null && (channel.loading || channel.exhausted || channel.loaded > 0)) continue;
+            if (!FeedItems.isRecommendable(account, controller().getChat(id))) continue;
+            if (channel == null) similarChannels.put(id, channel = new Similar(id, null));
+            contactLoads++;
+            loadSimilar(channel);
+            return true;
+        }
+        return false;
     }
 
     /** Puts the next few posts of a loaded channel into the reserve. */
@@ -950,6 +1011,147 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
         takeSpare(channel);
     }
 
+    // MARK: contacts' channels
+
+    /** The contacts there are now, what is known of them for free, and whose channel is whose. */
+    private void syncContacts() {
+        final ContactsController controller = ContactsController.getInstance(account);
+        contactsReady = controller.contactsLoaded;
+        final HashMap<Long, Double> ratings = new HashMap<>();
+        for (TLRPC.TL_topPeer peer : new ArrayList<>(MediaDataController.getInstance(account).hints)) {
+            if (peer.peer != null && peer.peer.user_id != 0) ratings.put(peer.peer.user_id, peer.rating);
+        }
+        contacts.clear();
+        final int now = connections().getCurrentTime();
+        final ArrayList<Long> unread = new ArrayList<>();
+        for (long id : new ArrayList<>(controller.contactsDict.keySet())) {
+            final TLRPC.User user = controller().getUser(id);
+            if (UserObject.isDeleted(user) || !UserObject.isContact(user) || user.bot || UserObject.isUserSelf(user) || UserObject.isService(id) || controller().blockePeers.indexOfKey(id) >= 0) continue;
+            final TLRPC.Dialog dialog = controller().dialogs_dict.get(id);
+            final Double rating = ratings.get(id);
+            contacts.add(new FeedContacts.Contact(id, rating == null ? 0 : rating, FeedContacts.active(user.status == null ? 0 : user.status.expires, dialog == null ? 0 : dialog.last_message_date, now)));
+            // Once: later on, what is in memory may be older than what the server has told since.
+            if (!readFromStorage.add(id)) continue;
+            final TLRPC.UserFull full = controller().getUserFull(id);
+            if (full != null) memory.contacts.stored(id, channelOf(full), now);
+            else unread.add(id);
+        }
+        for (int i = 0; i < unread.size(); i += STORED_AT_ONCE) readStored(new HashSet<>(unread.subList(i, Math.min(unread.size(), i + STORED_AT_ONCE))));
+        syncContactChannels();
+    }
+
+    private static long channelOf(TLRPC.UserFull full) {
+        return full.blocked ? 0 : full.personal_channel_id;
+    }
+
+    /** Full infos that Telegram has kept on the device: no request. */
+    private void readStored(HashSet<Long> ids) {
+        storedLoading++;
+        final MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            final HashMap<Long, Long> found = new HashMap<>();
+            for (TLRPC.UserFull full : storage.loadUserInfos(ids)) found.put(full.id, channelOf(full));
+            AndroidUtilities.runOnUIThread(() -> {
+                storedLoading--;
+                if (destroyed || loggedOut) return;
+                final int now = connections().getCurrentTime();
+                for (Map.Entry<Long, Long> entry : found.entrySet()) memory.contacts.stored(entry.getKey(), entry.getValue(), now);
+                if (storedLoading == 0) syncContactChannels();
+            });
+        });
+    }
+
+    private void syncContactChannels() {
+        contactChannels = memory.contacts.owners(contacts);
+        final ArrayList<Long> missing = new ArrayList<>();
+        for (long id : contactChannels.keySet()) {
+            if (controller().getChat(id) == null && chatsRead.add(id)) missing.add(id);
+        }
+        if (missing.isEmpty()) {
+            if (!items.isEmpty()) requestRecommendations();
+            return;
+        }
+        final MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+            try {
+                storage.getChatsInternal(TextUtils.join(",", missing), chats);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || loggedOut) return;
+                controller().putChats(chats, true);
+                if (!items.isEmpty()) requestRecommendations();
+            });
+        });
+    }
+
+    /** The name of the contact whose channel the post is from, as the app shows it now; null when it is nobody's. */
+    private String nameContact(Stored stored) {
+        final Long owner = contactChannels.get(stored.plan.channel);
+        // Until contacts are loaded, what the last visit knew.
+        if (owner == null && !contactsReady) return stored.post.contactName;
+        stored.post.contact = owner == null ? 0 : owner;
+        final TLRPC.User user = owner == null ? null : controller().getUser(owner);
+        return stored.post.contactName = user == null ? null : ContactsController.formatName(user);
+    }
+
+    @Override
+    void setOpen(boolean open) {
+        if (this.open == open) return;
+        this.open = open;
+        AndroidUtilities.cancelRunOnUIThread(askContact);
+        askLater(FeedContacts.FIRST_DELAY_MS);
+    }
+
+    private void askLater(long delay) {
+        AndroidUtilities.cancelRunOnUIThread(askContact);
+        if (open && cacheLoaded && !destroyed && !loggedOut) AndroidUtilities.runOnUIThread(askContact, delay);
+    }
+
+    /** Asks the server about one contact, then waits. Only while the Feed is open and has nothing of its own to load. */
+    private void askContact() {
+        if (!open || !cacheLoaded || destroyed || loggedOut || asking) return;
+        final int now = connections().getCurrentTime();
+        if (!memory.contacts.mayAsk(now)) return;
+        if (offline || !contactsReady || storedLoading > 0 || inFlight > 0 || similarLoading > 0 || floodUntil > SystemClock.elapsedRealtime()) {
+            askLater(FeedContacts.gap(Utilities.random));
+            return;
+        }
+        final FeedContacts.Contact contact = memory.contacts.next(contacts, now);
+        if (contact == null) return;
+        final TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
+        req.id = controller().getInputUser(contact.id);
+        asking = true;
+        memory.contacts.asked();
+        connections().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            asking = false;
+            if (destroyed || loggedOut) return;
+            final int time = connections().getCurrentTime();
+            if (response instanceof TLRPC.TL_users_userFull) {
+                final TLRPC.TL_users_userFull result = (TLRPC.TL_users_userFull) response;
+                controller().putUsers(result.users, false);
+                controller().putChats(result.chats, false);
+                // As when a profile is opened: the next start then has it for free.
+                result.full_user.user = controller().getUser(contact.id);
+                MessagesStorage.getInstance(account).updateUserInfo(result.full_user, false);
+                MessagesStorage.getInstance(account).putUsersAndChats(null, result.chats, true, true);
+                if (memory.contacts.answered(contact.id, channelOf(result.full_user), time)) syncContactChannels();
+            } else if (error != null && error.code == 400) {
+                // Nothing to be had about this one.
+                memory.contacts.answered(contact.id, 0, time);
+            } else if (error != null && error.code > 0 && error.code < 500) {
+                // Its own pause: the posts of the Feed go on loading.
+                memory.contacts.refused(error.text != null && error.text.startsWith("FLOOD_WAIT_") ? Utilities.parseInt(error.text) : 0, time);
+                saveState(false);
+            } else {
+                memory.contacts.stopVisit();
+            }
+            askLater(FeedContacts.gap(Utilities.random));
+        }), REQUEST_FLAGS);
+    }
+
     // MARK: memory
 
     /** Takes the posts of the last visit; true when the user is to find the very page they left the app on. */
@@ -965,6 +1167,8 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             // Joined since: an ordinary post now.
             if (post.recommended && !ChatObject.isNotInChat(chat)) post.recommended = false;
             final Stored stored = stored(post.messages, post.recommended, post.similarTo);
+            stored.post.contact = post.contact;
+            stored.post.contactName = post.contactName;
             if (memory.hidden.contains(stored.plan.key)) continue;
             (post.recommended ? similar : pool).put(stored.plan.key, stored);
             if (post.recommended && !similarChannels.containsKey(chatId)) similarChannels.put(chatId, new Similar(chatId, post.similarTo));
@@ -1028,6 +1232,8 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
     }
 
     private void remember(Stored stored, HashSet<Long> chats) {
+        // The reason goes with the post, also with one that has not been shown yet.
+        if (stored.post.recommended) nameContact(stored);
         memory.posts.add(stored.post);
         final TLRPC.Chat chat = controller().getChat(stored.plan.channel);
         if (chat != null && chats.add(chat.id)) memory.chats.add(chat);
@@ -1035,7 +1241,11 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
 
     @Override
     void enter() {
-        if (cacheLoaded && !destroyed) begin(true);
+        if (!cacheLoaded || destroyed) return;
+        memory.contacts.visit();
+        contactLoads = 0;
+        begin(true);
+        askLater(FeedContacts.FIRST_DELAY_MS);
     }
 
     @Override
@@ -1322,6 +1532,9 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             pool.clear();
             similar.clear();
             similarChannels.clear();
+            contacts.clear();
+            contactChannels.clear();
+            AndroidUtilities.cancelRunOnUIThread(askContact);
             originals.clear();
             FeedCache.delete(this.account);
         } else if (!cacheLoaded) {
@@ -1335,6 +1548,15 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
                 loadMore();
             }
             pump();
+        } else if (id == NotificationCenter.contactsDidLoad || id == NotificationCenter.blockedUsersDidLoad) {
+            final boolean was = contactsReady;
+            syncContacts();
+            if (!was && contactsReady) askLater(FeedContacts.FIRST_DELAY_MS);
+        } else if (id == NotificationCenter.userInfoDidLoad) {
+            // The user has opened somebody's profile.
+            final long userId = (Long) args[0];
+            if (!(args[1] instanceof TLRPC.UserFull) || !ContactsController.getInstance(this.account).contactsDict.containsKey(userId)) return;
+            if (memory.contacts.stored(userId, channelOf((TLRPC.UserFull) args[1]), connections().getCurrentTime())) syncContactChannels();
         } else if (id == NotificationCenter.storiesUpdated) {
             syncStories();
         } else if (id == NotificationCenter.didUpdateConnectionState) {

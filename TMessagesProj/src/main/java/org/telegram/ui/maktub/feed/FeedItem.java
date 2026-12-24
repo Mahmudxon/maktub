@@ -77,6 +77,8 @@ final class FeedItem {
 
     boolean recommended, joined, joinPending;
     String similarTo;
+    /** Whose profile the channel is on, when it is a contact's. */
+    String contactName;
 
     boolean noforwards, canComment, saved;
     int reactions, comments, shares, views;

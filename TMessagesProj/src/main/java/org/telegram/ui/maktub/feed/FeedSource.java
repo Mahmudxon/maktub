@@ -61,6 +61,10 @@ abstract class FeedSource {
     void onReached(FeedItem item) {
     }
 
+    /** Whether the Feed itself is on screen, with nothing over it. */
+    void setOpen(boolean open) {
+    }
+
     /** The page is no longer looked at: the user scrolled on, or the Feed was covered, closed or sent to the background. */
     void onLeft() {
     }

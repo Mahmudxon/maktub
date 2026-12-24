@@ -273,6 +273,7 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (!active || covered) actions.cancelDiscussion();
         // A story counts as viewed a moment after its page settles: not when nobody looks at it any more.
         if (!active || covered) source.onLeft();
+        if (started) source.setOpen(active && !covered && !leaving);
         if (secure != null) {
             if (active) secure.attach();
             else secure.detach();

@@ -13,14 +13,17 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Map;
 
 /**
  * The Feed's memory between launches, one private file per account: the last pages, the page the user was on, what they
- * have seen and what they have hidden. The file belongs to one user id and dies with the login.
+ * have seen and what they have hidden, and which contacts have a channel. The file belongs to one user id and dies with the login.
  */
 public final class FeedCache {
 
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
+    /** The same but for what is known of contacts. */
+    private static final int VERSION_WITHOUT_CONTACTS = 5;
     /** Its posts were kept in another way, the lists before them in the same. */
     private static final int VERSION_WITH_SAME_LISTS = 4;
     private static final int MAX_KEYS = 2000;
@@ -29,6 +32,9 @@ public final class FeedCache {
         final ArrayList<TLRPC.Message> messages = new ArrayList<>();
         boolean recommended;
         String similarTo;
+        /** The contact whose profile the channel is on, or 0, and their name for as long as contacts are not loaded. */
+        long contact;
+        String contactName;
         /** Stood in the last plan, in this order; the others are material for the next one. */
         boolean planned;
     }
@@ -39,6 +45,7 @@ public final class FeedCache {
         final LinkedHashSet<String> seen = new LinkedHashSet<>();
         final LinkedHashSet<String> hidden = new LinkedHashSet<>();
         final LinkedHashSet<String> saved = new LinkedHashSet<>();
+        FeedContacts contacts = new FeedContacts();
         /** The page the app was left on; empty when the Feed had been left for another tab before. */
         String position = "";
         long time;
@@ -51,6 +58,7 @@ public final class FeedCache {
             copy.seen.addAll(seen);
             copy.hidden.addAll(hidden);
             copy.saved.addAll(saved);
+            copy.contacts = contacts.copy();
             copy.position = position;
             copy.time = time;
             return copy;
@@ -93,7 +101,7 @@ public final class FeedCache {
         boolean listsRead = false;
         try {
             final int version = stream.readInt32(true);
-            if (version != VERSION && version != VERSION_WITH_SAME_LISTS || stream.readInt64(true) != userId) {
+            if (version != VERSION && version != VERSION_WITHOUT_CONTACTS && version != VERSION_WITH_SAME_LISTS || stream.readInt64(true) != userId) {
                 file.delete();
                 return new Data();
             }
@@ -103,13 +111,14 @@ public final class FeedCache {
             readStrings(stream, data.hidden);
             readStrings(stream, data.saved);
             listsRead = true;
-            if (version != VERSION) return data;
+            if (version == VERSION_WITH_SAME_LISTS) return data;
+            if (version == VERSION) data.contacts = readContacts(stream.readByteArray(true));
             for (int i = 0, n = stream.readInt32(true); i < n; i++) {
                 final TLRPC.Chat chat = readChat(stream.readByteArray(true));
                 if (chat != null) data.chats.add(chat);
             }
             for (int i = 0, n = stream.readInt32(true); i < n; i++) {
-                final Post post = readPost(stream.readByteArray(true));
+                final Post post = readPost(stream.readByteArray(true), version);
                 if (post != null) data.posts.add(post);
             }
             return data;
@@ -124,13 +133,17 @@ public final class FeedCache {
     }
 
     /** Null when the record does not read back to its very end: one such post must not take the others with it. */
-    private static Post readPost(byte[] bytes) {
+    private static Post readPost(byte[] bytes, int version) {
         final SerializedData stream = new SerializedData(bytes);
         try {
             final Post post = new Post();
             post.recommended = stream.readBool(true);
             post.similarTo = stream.readString(true);
             post.planned = stream.readBool(true);
+            if (version != VERSION_WITHOUT_CONTACTS) {
+                post.contact = stream.readInt64(true);
+                post.contactName = stream.readString(true);
+            }
             for (int i = 0, n = stream.readInt32(true); i < n; i++) {
                 final TLRPC.Message message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(true), true);
                 if (message == null) return null;
@@ -141,6 +154,45 @@ public final class FeedCache {
         } catch (Throwable e) {
             FileLog.e(e);
             return null;
+        } finally {
+            stream.cleanup();
+        }
+    }
+
+    /** A record of its own too: when it does not read back, contacts are asked about anew, and nothing else is lost. */
+    static FeedContacts readContacts(byte[] bytes) {
+        final SerializedData stream = new SerializedData(bytes);
+        try {
+            final FeedContacts contacts = new FeedContacts();
+            contacts.dayStart = stream.readInt32(true);
+            contacts.askedToday = stream.readInt32(true);
+            contacts.notBefore = stream.readInt32(true);
+            for (int i = 0, n = stream.readInt32(true); i < n; i++) {
+                final long id = stream.readInt64(true), channel = stream.readInt64(true);
+                contacts.known.put(id, new FeedContacts.Known(channel, stream.readInt32(true)));
+            }
+            return contacts;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return new FeedContacts();
+        } finally {
+            stream.cleanup();
+        }
+    }
+
+    static byte[] bytes(FeedContacts contacts) {
+        final SerializedData stream = new SerializedData();
+        try {
+            stream.writeInt32(contacts.dayStart);
+            stream.writeInt32(contacts.askedToday);
+            stream.writeInt32(contacts.notBefore);
+            stream.writeInt32(contacts.known.size());
+            for (Map.Entry<Long, FeedContacts.Known> entry : contacts.known.entrySet()) {
+                stream.writeInt64(entry.getKey());
+                stream.writeInt64(entry.getValue().channel);
+                stream.writeInt32(entry.getValue().time);
+            }
+            return stream.toByteArray();
         } finally {
             stream.cleanup();
         }
@@ -177,6 +229,7 @@ public final class FeedCache {
             writeStrings(stream, data.seen);
             writeStrings(stream, data.hidden);
             writeStrings(stream, data.saved);
+            stream.writeByteArray(bytes(data.contacts));
             stream.writeInt32(data.chats.size());
             for (TLRPC.Chat chat : data.chats) {
                 final SerializedData one = new SerializedData();
@@ -215,6 +268,8 @@ public final class FeedCache {
             stream.writeBool(post.recommended);
             stream.writeString(post.similarTo == null ? "" : post.similarTo);
             stream.writeBool(post.planned);
+            stream.writeInt64(post.contact);
+            stream.writeString(post.contactName == null ? "" : post.contactName);
             stream.writeInt32(post.messages.size());
             for (TLRPC.Message message : post.messages) message.serializeToStream(stream);
             return stream.toByteArray();
