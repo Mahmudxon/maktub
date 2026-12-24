@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
@@ -39,8 +41,8 @@ public class TextInfoPrivacyCell extends FrameLayout implements Theme.Colorable 
     private LinkSpanDrawable.LinkCollector links;
     private int linkTextColorKey = Theme.key_windowBackgroundWhiteLinkText;
     private Integer linkTextRippleColor;
-    private int topPadding = 10;
-    private int bottomPadding = 17;
+    private int topPadding = 8;
+    private int bottomPadding = 14;
     private int fixedSize;
     private boolean isRTL;
 
@@ -62,6 +64,7 @@ public class TextInfoPrivacyCell extends FrameLayout implements Theme.Colorable 
     public TextInfoPrivacyCell(Context context, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        padding = MaktubRows.padding(padding);
 
         textView = new LinkSpanDrawable.LinksTextView(context, links = new LinkSpanDrawable.LinkCollector(this), resourcesProvider) {
             @Override
@@ -79,9 +82,9 @@ public class TextInfoPrivacyCell extends FrameLayout implements Theme.Colorable 
                 return super.overrideColor();
             }
         };
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textCaption());
         textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-        textView.setPadding(0, AndroidUtilities.dp(10), 0, AndroidUtilities.dp(17));
+        textView.setPadding(0, AndroidUtilities.dp(topPadding), 0, AndroidUtilities.dp(bottomPadding));
         textView.setMovementMethod(LinkMovementMethod.getInstance());
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteGrayText4, resourcesProvider);
         textView.setEmojiColor(emojiColor = getThemedColor(Theme.key_windowBackgroundWhiteGrayText4));

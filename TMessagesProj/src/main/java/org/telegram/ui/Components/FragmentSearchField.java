@@ -1,5 +1,9 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -151,7 +155,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     }
                 }
                 clearSearchFilters();
-            } else if (onCloseSearch != null) {
+            } else if (onCloseSearch != null && !skinStyle) {
                 onCloseSearch.run();
             } else {
                 editText.getText().clear();
@@ -210,12 +214,18 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
+        if (skinStyle) {
+            return;
+        }
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
         blurredBackgroundDrawable = drawable;
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {
+        if (skinStyle) {
+            return;
+        }
         final int alpha = (int) (255 * visibility);
         boolean changed = false;
         if (blurredBackgroundDrawable != null) {
@@ -281,6 +291,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+        if (skinStyle) {
+            final int color = MaktubTokens.color(MaktubSkin.isOneUi() ? MaktubTokens.NAV : MaktubSkin.isHyperOs() ? MaktubTokens.SEG : MaktubTokens.SHEET, isDark);
+            bg = MaktubSkin.isOneUi() ? Theme.createRoundRectDrawableShadowed((int) skinRadius(), color) : Theme.createRoundRectDrawable((int) skinRadius(), color);
+            if (MaktubSkin.current() == MaktubSkin.DEFAULT) {
+                searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN);
+            }
+        }
         editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
         editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
@@ -323,6 +340,35 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         return Theme.multAlpha(getThemedColor(key), alpha);
     }
 
+    private boolean skinStyle;
+
+    /**
+     * The field of the main search in the current skin. The button at its end only clears the text; the search is closed
+     * by the arrow at the start in the default skin, by a button outside of the field in the others.
+     */
+    public void setSkinStyle() {
+        skinStyle = true;
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isHyperOs() ? 17 : 16);
+        editText.setTypeface(MaktubFonts.weight(400));
+        if (MaktubSkin.current() == MaktubSkin.DEFAULT) {
+            searchIcon.setImageDrawable(MaktubIcons.back());
+            searchIcon.setContentDescription(LocaleController.getString(R.string.AccDescrGoBack));
+            searchIcon.setOnClickListener(v -> {
+                if (onCloseSearch != null) {
+                    onCloseSearch.run();
+                }
+            });
+        }
+        closeIcon.setContentDescription(LocaleController.getString(R.string.ClearButton));
+        blurredBackgroundDrawable = null;
+        checkCloseButtonVisible();
+        updateColors();
+    }
+
+    private float skinRadius() {
+        return dp(MaktubSkin.isHyperOs() ? 23 : 28);
+    }
+
     private Runnable onCloseSearch;
 
     public void setCloseButtonOnClickListener(Runnable onCloseSearch) {
@@ -342,7 +388,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private void checkCloseButtonVisible() {
-        final boolean visible = closeButtonForcedVisible || editText.length() > 0;
+        final boolean visible = closeButtonForcedVisible && !skinStyle || editText.length() > 0 || skinStyle && hasRemovableFilters();
         if (closeButtonHideDuration > 0 && visible != animatorCloseIconVisible.getValue()) {
             animatorCloseIconVisible.setDuration(visible ? 380 : closeButtonHideDuration);
             animatorCloseIconVisible.setInterpolator(visible ? CubicBezierInterpolator.EASE_OUT_QUINT : CubicBezierInterpolator.EASE_OUT);
@@ -439,6 +485,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         final boolean visible = !currentSearchFilters.isEmpty();
 
         animatorSearchIconVisible.setValue(!visible, true);
+        checkCloseButtonVisible();
 
 
         ArrayList<FiltersView.MediaFilterData> localFilters = new ArrayList<>(currentSearchFilters);

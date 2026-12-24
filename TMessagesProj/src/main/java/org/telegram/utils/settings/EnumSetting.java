@@ -30,6 +30,11 @@ public final class EnumSetting<T extends Enum<T>> {
         return value;
     }
 
+    /** Whether a value was ever chosen, the default one included. */
+    public boolean isSet() {
+        return SettingsPreferences.get().contains(name);
+    }
+
     public synchronized void set(@NonNull T value) {
         this.value = value;
         loaded = true;

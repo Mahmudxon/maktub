@@ -52,6 +52,8 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.CacheChart;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.Components.ListView.AdapterWithDiffUtils;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.TypefaceSpan;
@@ -1057,7 +1059,7 @@ public class DataUsage2Activity extends BaseFragment {
             linearLayout2.setWeightSum(2);
 
             textView = new TextView(context);
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            MaktubRows.title(textView);
             ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, DataUsage2Activity.this.getResourceProvider());
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textView.setSingleLine();
@@ -1079,8 +1081,8 @@ public class DataUsage2Activity extends BaseFragment {
             }
 
             valueTextView = new TextView(context);
-            valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteBlueText2, DataUsage2Activity.this.getResourceProvider());
+            valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubRows.valueSize());
+            ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, DataUsage2Activity.this.getResourceProvider());
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
 
             if (LocaleController.isRTL) {
@@ -1133,7 +1135,7 @@ public class DataUsage2Activity extends BaseFragment {
             super.onDraw(canvas);
 
             if (divider) {
-                canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(64), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(64) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 64, Theme.dividerPaint);
             }
         }
 
@@ -1141,7 +1143,7 @@ public class DataUsage2Activity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(MaktubTokens.rowHeight()), MeasureSpec.EXACTLY)
             );
         }
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubTabFeed">Feed</string>
+    <string name="MaktubUnread_one">%1$d unread chat</string>
+    <string name="MaktubUnread_other">%1$d unread chats</string>
+    <string name="MaktubNoUnread">No unread chats</string>
+    <string name="MaktubThemeSystem">System</string>
+    <string name="MaktubThemeDay">Day</string>
+    <string name="MaktubThemeNight">Night</string>
+    <string name="MaktubThemesNotSupported">Maktub has its own day and night themes. Other themes are not supported.</string>
+</resources>

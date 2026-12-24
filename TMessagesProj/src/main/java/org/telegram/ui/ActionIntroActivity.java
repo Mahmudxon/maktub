@@ -14,9 +14,6 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
@@ -28,12 +25,12 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.PhoneFormat.PhoneFormat;
@@ -52,20 +49,21 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.EntryPage;
+import org.telegram.ui.maktub.entry.EntryScrollView;
+import org.telegram.ui.maktub.entry.EntryStyle;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.URLSpanNoUnderline;
-import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
-import java.util.HashSet;
 
 public class ActionIntroActivity extends BaseFragment implements LocationController.LocationFetchCallback {
 
     private RLottieImageView imageView;
-    private GradientDrawable startMessagingButtonBackground;
     private TextView buttonTextView;
     private TextView subtitleTextView;
     private TextView titleTextView;
@@ -79,12 +77,10 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
 
     @ActionType
     private final int currentType;
-    private boolean flickerButton;
 
     private String currentGroupCreateAddress;
     private String currentGroupCreateDisplayAddress;
     private Location currentGroupCreateLocation;
-    private boolean showingAsBottomSheet;
 
     private ActionIntroQRLoginDelegate qrLoginDelegate;
 
@@ -121,7 +117,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
     @Override
     public View createView(Context context) {
         if (actionBar != null) {
-            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
+            actionBar.setBackground(null);
 
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
             ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarDefaultIcon, false);
@@ -138,263 +134,27 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
             });
         }
 
-        fragmentView = new ViewGroup(context) {
-
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int width = MeasureSpec.getSize(widthMeasureSpec);
-                int height = MeasureSpec.getSize(heightMeasureSpec);
-
-                if (actionBar != null) {
-                    actionBar.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
-                }
-                switch (currentType) {
-                    case ACTION_TYPE_CHANNEL_CREATE: {
-                        if (width > height) {
-                            imageView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.45f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (height * 0.68f), MeasureSpec.EXACTLY));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        } else {
-                            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (height * 0.399f), MeasureSpec.EXACTLY));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(72), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_QR_LOGIN: {
-                        if (showingAsBottomSheet) {
-                            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (height * 0.32f), MeasureSpec.EXACTLY));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionLayout.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                            height = imageView.getMeasuredHeight() + titleTextView.getMeasuredHeight() + AndroidUtilities.dp(20) + titleTextView.getMeasuredHeight() + descriptionLayout.getMeasuredHeight() + buttonTextView.getMeasuredHeight();
-                        } else if (width > height) {
-                            imageView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.45f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (height * 0.68f), MeasureSpec.EXACTLY));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionLayout.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        } else {
-                            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (height * 0.399f), MeasureSpec.EXACTLY));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionLayout.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_SET_PASSCODE: {
-                        if (currentType == ACTION_TYPE_SET_PASSCODE) {
-                            imageView.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(140), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(140), MeasureSpec.EXACTLY));
-                        } else {
-                            imageView.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(100), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(100), MeasureSpec.EXACTLY));
-                        }
-                        if (width > height) {
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        } else {
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            if (currentType == ACTION_TYPE_SET_PASSCODE) {
-                                buttonTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(24 * 2), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                            } else {
-                                buttonTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(72), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                            }
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_CHANGE_PHONE_NUMBER: {
-                        imageView.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(150), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(150), MeasureSpec.EXACTLY));
-
-                        if (width > height) {
-                            subtitleTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.45f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.6f), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        } else {
-                            titleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            descriptionText.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            subtitleTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                            buttonTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(24 * 2), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), MeasureSpec.EXACTLY));
-                        }
-                        break;
-                    }
-                }
-
-                setMeasuredDimension(width, height);
-            }
-
-            @Override
-            protected void onLayout(boolean changed, int l, int t, int r, int b) {
-                if (actionBar != null) {
-                    actionBar.layout(0, 0, r, actionBar.getMeasuredHeight());
-                }
-
-                int width = r - l;
-                int height = b - t;
-
-                switch (currentType) {
-                    case ACTION_TYPE_CHANNEL_CREATE: {
-                        if (r > b) {
-                            int y = (height - imageView.getMeasuredHeight()) / 2;
-                            imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            int x = (int) (width * 0.4f);
-                            y = (int) (height * 0.22f);
-                            titleTextView.layout(x, y, x + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            x = (int) (width * 0.4f);
-                            y = (int) (height * 0.39f);
-                            descriptionText.layout(x, y, x + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            x = (int) (width * 0.4f + (width * 0.6f - buttonTextView.getMeasuredWidth()) / 2);
-                            y = (int) (height * 0.69f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        } else {
-                            int y = (int) (height * 0.188f);
-                            imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            y = (int) (height * 0.651f);
-                            titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            y = (int) (height * 0.731f);
-                            descriptionText.layout(0, y, descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            int x = (width - buttonTextView.getMeasuredWidth()) / 2;
-                            y = (int) (height * 0.853f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_QR_LOGIN: {
-                        if (showingAsBottomSheet) {
-                            int y;
-
-                            y = 0;
-                            imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            y = (int) (height * 0.403f);
-                            titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            y = (int) (height * 0.631f);
-
-                            int x = (getMeasuredWidth() - descriptionLayout.getMeasuredWidth()) / 2;
-                            descriptionLayout.layout(x, y, x + descriptionLayout.getMeasuredWidth(), y + descriptionLayout.getMeasuredHeight());
-                            x = (width - buttonTextView.getMeasuredWidth()) / 2;
-                            y = (int) (height * 0.853f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        } else if (r > b) {
-                            int y = (height - imageView.getMeasuredHeight()) / 2;
-                            imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            int x = (int) (width * 0.4f);
-                            y = (int) (height * 0.08f);
-                            titleTextView.layout(x, y, x + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            x = (int) (width * 0.4f + (width * 0.6f - descriptionLayout.getMeasuredWidth()) / 2);
-                            y = (int) (height * 0.25f);
-                            descriptionLayout.layout(x, y, x + descriptionLayout.getMeasuredWidth(), y + descriptionLayout.getMeasuredHeight());
-                            x = (int) (width * 0.4f + (width * 0.6f - buttonTextView.getMeasuredWidth()) / 2);
-                            y = (int) (height * 0.78f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        } else {
-                            int y;
-                            if (AndroidUtilities.displaySize.y < 1800) {
-                                y = (int) (height * 0.06f);
-                                imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                                y = (int) (height * 0.463f);
-                                titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                                y = (int) (height * 0.543f);
-                            } else {
-                                y = (int) (height * 0.148f);
-                                imageView.layout(0, y, imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                                y = (int) (height * 0.551f);
-                                titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                                y = (int) (height * 0.631f);
-                            }
-                            int x = (getMeasuredWidth() - descriptionLayout.getMeasuredWidth()) / 2;
-                            descriptionLayout.layout(x, y, x + descriptionLayout.getMeasuredWidth(), y + descriptionLayout.getMeasuredHeight());
-                            x = (width - buttonTextView.getMeasuredWidth()) / 2;
-                            y = (int) (height * 0.853f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_SET_PASSCODE: {
-                        if (r > b) {
-                            int y = (height - imageView.getMeasuredHeight()) / 2;
-                            int x = (int) (width * 0.5f - imageView.getMeasuredWidth()) / 2;
-                            imageView.layout(x, y, x + imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            x = (int) (width * 0.4f);
-                            y = (int) (height * 0.14f);
-                            titleTextView.layout(x, y, x + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            x = (int) (width * 0.4f);
-                            y = (int) (height * 0.31f);
-                            descriptionText.layout(x, y, x + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            x = (int) (width * 0.4f + (width * 0.6f - buttonTextView.getMeasuredWidth()) / 2);
-                            y = (int) (height * 0.78f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        } else {
-                            int y = (int) (height * 0.3f);
-                            int x = (width - imageView.getMeasuredWidth()) / 2;
-                            imageView.layout(x, y, x + imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            y += imageView.getMeasuredHeight() + AndroidUtilities.dp(24);
-                            titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            y += titleTextView.getTextSize() + AndroidUtilities.dp(16);
-                            descriptionText.layout(0, y, descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            x = (width - buttonTextView.getMeasuredWidth()) / 2;
-                            y = height - buttonTextView.getMeasuredHeight() - AndroidUtilities.dp(48);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-                        }
-                        break;
-                    }
-                    case ACTION_TYPE_CHANGE_PHONE_NUMBER: {
-                        if (r > b) {
-                            int y = (int) (height * 0.95f - imageView.getMeasuredHeight()) / 2;
-                            int x = (int) (getWidth() * 0.35f - imageView.getMeasuredWidth());
-                            imageView.layout(x, y, x + imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            x = (int) (width * 0.4f);
-                            y = (int) (height * 0.12f);
-                            titleTextView.layout(x, y, x + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            x = (int) (width * 0.4f);
-                            y = (int) (height * 0.24f);
-                            descriptionText.layout(x, y, x + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            x = (int) (width * 0.4f + (width * 0.6f - buttonTextView.getMeasuredWidth()) / 2);
-                            y = (int) (height * 0.8f);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-
-                            x = (int) (width * 0.4f + (width * 0.6f - subtitleTextView.getMeasuredWidth()) / 2);
-                            y -= subtitleTextView.getMeasuredHeight() + AndroidUtilities.dp(16);
-                            subtitleTextView.layout(x, y, x + subtitleTextView.getMeasuredWidth(), y + subtitleTextView.getMeasuredHeight());
-                        } else {
-                            int y = (int) (height * 0.3f);
-                            int x = (width - imageView.getMeasuredWidth()) / 2;
-                            imageView.layout(x, y, x + imageView.getMeasuredWidth(), y + imageView.getMeasuredHeight());
-                            y += imageView.getMeasuredHeight() + AndroidUtilities.dp(24);
-                            titleTextView.layout(0, y, titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                            y += titleTextView.getTextSize() + AndroidUtilities.dp(16);
-                            descriptionText.layout(0, y, descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
-                            x = (width - buttonTextView.getMeasuredWidth()) / 2;
-                            y = height - buttonTextView.getMeasuredHeight() - AndroidUtilities.dp(48);
-                            buttonTextView.layout(x, y, x + buttonTextView.getMeasuredWidth(), y + buttonTextView.getMeasuredHeight());
-
-                            x = (width - subtitleTextView.getMeasuredWidth()) / 2;
-                            y -= subtitleTextView.getMeasuredHeight() + AndroidUtilities.dp(32);
-                            subtitleTextView.layout(x, y, x + subtitleTextView.getMeasuredWidth(), y + subtitleTextView.getMeasuredHeight());
-                        }
-                        break;
-                    }
-                }
-            }
-        };
-        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
+        fragmentView = new FrameLayout(context);
+        fragmentView.setBackground(EntryStyle.page());
         ViewGroup viewGroup = (ViewGroup) fragmentView;
         viewGroup.setOnTouchListener((v, event) -> true);
 
+        LinearLayout pageLayout = new LinearLayout(context);
+        EntryScrollView pageScroll = new EntryScrollView(context);
+        pageScroll.setBar(actionBar);
+        pageScroll.addView(pageLayout, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
+        viewGroup.addView(pageScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (actionBar != null) {
-            viewGroup.addView(actionBar);
+            viewGroup.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
         imageView = new RLottieImageView(context);
-        viewGroup.addView(imageView);
 
         titleTextView = new TextView(context);
         ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         titleTextView.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
-        viewGroup.addView(titleTextView);
 
         subtitleTextView = new TextView(context);
         ThemeBind.textColor(subtitleTextView, currentType == ACTION_TYPE_CHANGE_PHONE_NUMBER ? Theme.key_featuredStickers_addButton : Theme.key_windowBackgroundWhiteBlackText);
@@ -404,7 +164,6 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         subtitleTextView.setEllipsize(TextUtils.TruncateAt.END);
         subtitleTextView.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
         subtitleTextView.setVisibility(View.GONE);
-        viewGroup.addView(subtitleTextView);
 
         descriptionText = new TextView(context);
         ThemeBind.textColor(descriptionText, Theme.key_windowBackgroundWhiteGrayText6);
@@ -416,14 +175,11 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         } else {
             descriptionText.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
         }
-        viewGroup.addView(descriptionText);
 
         if (currentType == ACTION_TYPE_QR_LOGIN) {
             descriptionLayout = new LinearLayout(context);
             descriptionLayout.setOrientation(LinearLayout.VERTICAL);
-            descriptionLayout.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
             descriptionLayout.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            viewGroup.addView(descriptionLayout);
 
             for (int a = 0; a < 3; a++) {
                 LinearLayout linearLayout = new LinearLayout(context);
@@ -480,48 +236,17 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         descriptionText2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         descriptionText2.setVisibility(View.GONE);
         descriptionText2.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
-        viewGroup.addView(descriptionText2);
 
-        startMessagingButtonBackground = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
-        buttonTextView = new TextView(context) {
-            private final CellFlickerDrawable cellFlickerDrawable = new CellFlickerDrawable(); {
-                cellFlickerDrawable.drawFrame = false;
-                cellFlickerDrawable.repeatProgress = 2f;
-            }
-
-            @Override
-            protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-                super.onSizeChanged(w, h, oldw, oldh);
-                startMessagingButtonBackground.setBounds(0, 0, w, h);
-                startMessagingButtonBackground.setCornerRadius(Math.min(w, h) / 2f);
-                cellFlickerDrawable.setParentWidth(w);
-            }
-
-            @Override
-            public void draw(@NonNull Canvas canvas) {
-                startMessagingButtonBackground.draw(canvas);
-                super.draw(canvas);
-            }
-
-            @Override
-            protected void onDraw(Canvas canvas) {
-                super.onDraw(canvas);
-                if (flickerButton) {
-                    AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                    cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);
-                    invalidate();
-                }
-            }
-        };
-
+        buttonTextView = new TextView(context);
         ScaleStateListAnimator.apply(buttonTextView, .02f, 1.2f);
         buttonTextView.setPadding(AndroidUtilities.dp(34), 0, AndroidUtilities.dp(34), 0);
         buttonTextView.setGravity(Gravity.CENTER);
         ThemeBind.textColor(buttonTextView, Theme.key_featuredStickers_buttonText);
         buttonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         buttonTextView.setTypeface(AndroidUtilities.bold());
-        ThemeBind.selectorBackground(buttonTextView, Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)), null, ThemeBind.of(Theme.key_featuredStickers_addButtonPressed));
-        viewGroup.addView(buttonTextView);
+        EntryStyle.text(buttonTextView, 17, 24, EntryStyle.pick(600, 600, 500), 0);
+        buttonTextView.setBackground(new EntryStyle.Fill(MaktubTokens.FILL, EntryStyle.buttonRadius()));
+        buttonTextView.setForeground(EntryStyle.ripple(MaktubTokens.ON_FILL, EntryStyle.buttonRadius()));
         buttonTextView.setOnClickListener(v -> {
             if (getParentActivity() == null) {
                 return;
@@ -572,7 +297,6 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
                 descriptionText.setText(LocaleController.getString(R.string.ChannelAlertText));
                 buttonTextView.setText(LocaleController.getString(R.string.ChannelAlertCreate2));
                 imageView.playAnimation();
-                flickerButton = true;
                 break;
             }
             case ACTION_TYPE_SET_PASSCODE: {
@@ -589,13 +313,12 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
                 descriptionText.setText(LocaleController.getString(R.string.ChangePasscodeInfoShort));
                 buttonTextView.setText(LocaleController.getString(R.string.EnablePasscode));
                 imageView.playAnimation();
-                flickerButton = true;
                 break;
             }
             case ACTION_TYPE_QR_LOGIN: {
                 colors = new int[8];
-                imageView.setAnimation(R.raw.qr_login, 334, 334, colors);
-                imageView.setScaleType(ImageView.ScaleType.CENTER);
+                imageView.setAnimation(R.raw.qr_login, 200, 200, colors);
+                imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 titleTextView.setText(LocaleController.getString(R.string.AuthAnotherClient));
                 buttonTextView.setText(LocaleController.getString(R.string.AuthAnotherClientScan));
                 imageView.playAnimation();
@@ -625,15 +348,16 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
                 descriptionText.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.PhoneNumberHelp)));
                 buttonTextView.setText(LocaleController.getString(R.string.PhoneNumberChange2));
                 imageView.playAnimation();
-                flickerButton = true;
                 break;
             }
         }
 
-        if (flickerButton) {
-            buttonTextView.setPadding(AndroidUtilities.dp(34), AndroidUtilities.dp(8), AndroidUtilities.dp(34), AndroidUtilities.dp(8));
-            buttonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        EntryPage page = EntryPage.of(pageLayout, imageView, titleTextView, descriptionText);
+        if (descriptionLayout != null) {
+            page.add(descriptionLayout, 0);
         }
+        page.add(buttonTextView, LayoutHelper.MATCH_PARENT, EntryStyle.buttonHeight(), descriptionLayout != null ? 16 : 0);
+        page.textButton(subtitleTextView, 4).add(descriptionText2, 0);
 
         updateColors();
 
@@ -656,28 +380,8 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         super.onResume();
     }
 
-    private final int[] startMessagingButtonColors = new int[2];
-    private int appliedPressedColor;
-    private boolean startMessagingButtonColorsSet;
-
     private void updateColors() {
-        final int c0 = getThemedColor(Theme.key_featuredStickers_addButton), c1 = getThemedColor(Theme.key_featuredStickers_addButton2);
-        if (!startMessagingButtonColorsSet || startMessagingButtonColors[0] != c0 || startMessagingButtonColors[1] != c1) {
-            startMessagingButtonColors[0] = c0;
-            startMessagingButtonColors[1] = c1;
-            startMessagingButtonColorsSet = true;
-            startMessagingButtonBackground.setColors(startMessagingButtonColors);
-        }
-        buttonTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
-        final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed);
-        if (buttonTextView.getBackground() == null) {
-            buttonTextView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, pressedColor));
-        } else if (pressedColor != appliedPressedColor) {
-            Theme.setSelectorDrawableColor(buttonTextView.getBackground(), pressedColor, true);
-        }
-        appliedPressedColor = pressedColor;
-
-
+        buttonTextView.setTextColor(MaktubTokens.color(MaktubTokens.ON_FILL));
         if (colors == null || imageView == null) {
             return;
         }
@@ -685,13 +389,13 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         colors[1] = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
 
         colors[2] = 0xffffff;
-        colors[3] = Theme.getColor(Theme.key_windowBackgroundWhite);
+        colors[3] = MaktubTokens.color(MaktubTokens.PAGE);
 
         colors[4] = 0x50a7ea;
         colors[5] = Theme.getColor(Theme.key_featuredStickers_addButton);
 
         colors[6] = 0x212020;
-        colors[7] = Theme.getColor(Theme.key_windowBackgroundWhite);
+        colors[7] = MaktubTokens.color(MaktubTokens.PAGE);
         imageView.replaceColors(colors);
     }
 
@@ -749,10 +453,6 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         return currentType;
     }
 
-    public void setShowingAsBottomSheet(boolean showingAsBottomSheet) {
-        this.showingAsBottomSheet = showingAsBottomSheet;
-    }
-
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
@@ -776,8 +476,13 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
     }
 
     @Override
+    public int getNavigationBarColor() {
+        return EntryStyle.navigationBarColor();
+    }
+
+    @Override
     public boolean isLightStatusBar() {
-        int color = Theme.getColor(Theme.key_windowBackgroundWhite, null, true);
+        int color = MaktubTokens.color(MaktubTokens.PAGE);
         return ColorUtils.calculateLuminance(color) > 0.7f;
     }
 

@@ -39,6 +39,9 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.group.MaktubPillButton;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.SimpleTextView;
@@ -113,15 +116,6 @@ public class JoinGroupAlert extends BottomSheet {
         scrollView.addView(frameLayout);
         setCustomView(scrollView);
 
-        ImageView closeView = new ImageView(context);
-        closeView.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
-        ThemeBind.colorFilter(closeView, Theme.key_sheet_other, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
-        closeView.setImageResource(R.drawable.ic_layer_close);
-        closeView.setOnClickListener((view) -> dismiss());
-        int closeViewPadding = dp(8);
-        closeView.setPadding(closeViewPadding, closeViewPadding, closeViewPadding, closeViewPadding);
-        frameLayout.addView(closeView, LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.END, 6, 8, 8, 0));
-
         String title = null, about = null;
         AvatarDrawable avatarDrawable;
         boolean verified = false;
@@ -130,8 +124,8 @@ public class JoinGroupAlert extends BottomSheet {
         int participants_count = 0;
 
         BackupImageView avatarImageView = new BackupImageView(context);
-        avatarImageView.setRoundRadius(dp(45));
-        linearLayout.addView(avatarImageView, LayoutHelper.createLinear(90, 90, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 27, 0, 0));
+        avatarImageView.setRoundRadius(dp(48));
+        linearLayout.addView(avatarImageView, LayoutHelper.createLinear(96, 96, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 24, 0, 0));
 
         if (chatInvite != null) {
             if (chatInvite.chat != null) {
@@ -164,12 +158,12 @@ public class JoinGroupAlert extends BottomSheet {
         }
 
         SimpleTextView simpleTextView = new SimpleTextView(context);
-        simpleTextView.setTypeface(AndroidUtilities.bold());
-        simpleTextView.setTextSize(20);
+        simpleTextView.setTypeface(MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
+        simpleTextView.setTextSize(MaktubSkin.current() == MaktubSkin.DEFAULT ? 20 : 22);
         ThemeBind.textColor(simpleTextView, Theme.key_dialogTextBlack, resourcesProvider);
         simpleTextView.setText(title);
         simpleTextView.setGravity(Gravity.CENTER);
-        linearLayout.addView(simpleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 10, 10, 10, participants_count > 0 ? 0 : 20));
+        linearLayout.addView(simpleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 24, 16, 24, participants_count > 0 ? 2 : 12));
 
         if (scam || fake) {
             simpleTextView.setRightDrawable(getScamDrawable(scam ? 0 : 1));
@@ -187,11 +181,11 @@ public class JoinGroupAlert extends BottomSheet {
         textView.setEllipsize(TextUtils.TruncateAt.END);
 
         if (chatInvite != null && origination == ORIGINATION_SPONSORED_CHAT) {
-            textView.setText(getString(R.string.ChannelPublic).toLowerCase());
+            textView.setText(getString(R.string.ChannelPublic));
         } else {
             textView.setText(isChannel
-                    ? getString(R.string.ChannelPrivate).toLowerCase()
-                    : getString(R.string.MegaPrivate).toLowerCase()
+                    ? getString(R.string.ChannelPrivate)
+                    : getString(R.string.MegaPrivate)
             );
         }
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 10, 0, 10, hasAbout ? 0 : 20));
@@ -202,12 +196,11 @@ public class JoinGroupAlert extends BottomSheet {
             aboutTextView.setText(about);
             ThemeBind.textColor(aboutTextView, Theme.key_dialogTextBlack, resourcesProvider);
             aboutTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            linearLayout.addView(aboutTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 10, 24, 20));
+            linearLayout.addView(aboutTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 32, 12, 32, 20));
         }
 
         if (chatInvite == null || chatInvite.request_needed) {
             FrameLayout requestFrameLayout = new FrameLayout(getContext());
-            linearLayout.addView(requestFrameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             requestProgressView = new RadialProgressView(getContext(), resourcesProvider);
             requestProgressView.setProgressColorKey(Theme.key_featuredStickers_addButton);
@@ -215,15 +208,8 @@ public class JoinGroupAlert extends BottomSheet {
             requestProgressView.setVisibility(View.INVISIBLE);
             requestFrameLayout.addView(requestProgressView, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
 
-            requestTextView = new TextView(getContext());
-            ThemeBind.selectorBackground(requestTextView, Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed), resourcesProvider);
-            requestTextView.setEllipsize(TextUtils.TruncateAt.END);
-            requestTextView.setGravity(Gravity.CENTER);
-            requestTextView.setSingleLine(true);
+            requestTextView = new MaktubPillButton(getContext(), MaktubPillButton.FILL, resourcesProvider);
             requestTextView.setText(getString(isChannel ? R.string.RequestToJoinChannel : R.string.RequestToJoinGroup));
-            ThemeBind.textColor(requestTextView, Theme.key_featuredStickers_buttonText, resourcesProvider);
-            requestTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            requestTextView.setTypeface(AndroidUtilities.bold());
             requestTextView.setOnClickListener((view) -> {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!isDismissed()) {
@@ -284,20 +270,21 @@ public class JoinGroupAlert extends BottomSheet {
                     }, ConnectionsManager.RequestFlagFailOnServerErrors);
                 }
             });
-            requestFrameLayout.addView(requestTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 14, 0, 14, 0));
+            requestFrameLayout.addView(requestTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MaktubPillButton.height()));
 
             TextView descriptionTextView = new TextView(getContext());
             descriptionTextView.setGravity(Gravity.CENTER);
             descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             descriptionTextView.setText(getString(isChannel ? R.string.RequestToJoinChannelDescription : R.string.RequestToJoinGroupDescription));
             ThemeBind.textColor(descriptionTextView, Theme.key_dialogTextGray3, resourcesProvider);
-            linearLayout.addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 17, 24, 15));
+            linearLayout.addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 0, 24, 20));
+            addButtons(linearLayout, requestFrameLayout);
         } else if (chatInvite != null) {
             if (!chatInvite.participants.isEmpty()) {
                 int participantsCount = chatInvite.participants.size();
                 int visibleAvatarsCount = Math.min(participantsCount, 3);
                 float factor = 0.65f;
-                int avatarSize = 38;
+                int avatarSize = 40;
                 AvatarsImageView avatarsImageView = new AvatarsImageView(context, false);
                 avatarsImageView.setAvatarsTextSize(dp(20));
                 avatarsImageView.setSize(dp(avatarSize));
@@ -346,17 +333,9 @@ public class JoinGroupAlert extends BottomSheet {
             }
 
             boolean isJoinToChannel = chatInvite.channel && !chatInvite.megagroup || ChatObject.isChannel(chatInvite.chat) && !chatInvite.chat.megagroup;
-            final TextView joinTextView = new TextView(getContext());
-            ThemeBind.selectorBackground(joinTextView, Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed), resourcesProvider);
-            ScaleStateListAnimator.apply(joinTextView, .02f, 1.2f);
-            joinTextView.setEllipsize(TextUtils.TruncateAt.END);
-            joinTextView.setGravity(Gravity.CENTER);
-            joinTextView.setSingleLine(true);
+            final TextView joinTextView = new MaktubPillButton(getContext(), MaktubPillButton.FILL, resourcesProvider);
             joinTextView.setText(getString(isJoinToChannel ? R.string.ProfileJoinChannel : R.string.ProfileJoinGroup));
-            ThemeBind.textColor(joinTextView, Theme.key_featuredStickers_buttonText, resourcesProvider);
-            joinTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            joinTextView.setTypeface(AndroidUtilities.bold());
-            linearLayout.addView(joinTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 14, 0, 14, 14));
+            addButtons(linearLayout, joinTextView);
             joinTextView.setOnClickListener(v -> {
                 dismiss();
                 final TLRPC.TL_messages_importChatInvite req = new TLRPC.TL_messages_importChatInvite();
@@ -442,6 +421,23 @@ public class JoinGroupAlert extends BottomSheet {
                 : getString(R.string.RequestToJoinGroupSentDescription);
         layout.subtitleTextView.setText(subTitle);
         bulletinFactory.create(layout, Bulletin.DURATION_LONG).show();
+    }
+
+    /** The main button and "Cancel": under it, or before it in HyperOS. */
+    private void addButtons(LinearLayout layout, View primary) {
+        final MaktubPillButton cancel = new MaktubPillButton(getContext(), MaktubPillButton.GRAY, resourcesProvider);
+        cancel.setText(getString(R.string.Cancel));
+        cancel.setOnClickListener(v -> dismiss());
+        if (MaktubSkin.isHyperOs()) {
+            final LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.addView(cancel, LayoutHelper.createLinear(0, MaktubPillButton.height(), 1f, 0, 0, 6, 0));
+            row.addView(primary, LayoutHelper.createLinear(0, MaktubPillButton.height(), 1f, 6, 0, 0, 0));
+            layout.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 16));
+        } else {
+            layout.addView(primary, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubPillButton.height(), 16, 4, 16, 8));
+            layout.addView(cancel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubPillButton.height(), 16, 0, 16, 12));
+        }
     }
 
     private CharSequence ellipsize(TextView textView, TLRPC.ChatInvite chatInvite, int pos) {

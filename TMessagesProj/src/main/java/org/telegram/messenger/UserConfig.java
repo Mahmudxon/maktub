@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import org.telegram.ui.maktub.MaktubPreview;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
@@ -136,6 +137,9 @@ public class UserConfig extends BaseController {
     }
 
     public void saveConfig(boolean withFile) {
+        if (MaktubPreview.active) {
+            return; // the made-up account of a debug preview: once saved, the next start logs it out and shows the intro
+        }
         NotificationCenter.getInstance(currentAccount).doOnIdle(() -> {
             if (!configLoaded) {
                 return;

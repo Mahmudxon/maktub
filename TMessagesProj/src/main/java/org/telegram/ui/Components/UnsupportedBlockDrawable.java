@@ -47,7 +47,7 @@ public class UnsupportedBlockDrawable extends Drawable {
         public boolean needClickAt(View view, float x, float y) {
             final int p = dp(9);
             buttonRect.inset(-p, -p);
-            final boolean result = buttonRect.contains(x, y);
+            final boolean result = buttonLayout != null && buttonRect.contains(x, y);
             buttonRect.inset(p, p);
             return result;
         }
@@ -136,6 +136,7 @@ public class UnsupportedBlockDrawable extends Drawable {
         this.subtitle = subtitle;
     }
 
+    /** Null for a block without a button. */
     public void setButtonText(CharSequence text) {
         this.buttonText = text;
     }
@@ -143,9 +144,9 @@ public class UnsupportedBlockDrawable extends Drawable {
     public int measure(int width) {
         measuredWidth = width;
 
-        final float buttonTextWidth = buttonTextPaint.measureText(buttonText, 0, buttonText.length());
-        final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
-        buttonLayout = new StaticLayout(
+        final float buttonTextWidth = buttonText == null ? 0 : buttonTextPaint.measureText(buttonText, 0, buttonText.length());
+        final int buttonW = buttonText == null ? -buttonGap : (int) (buttonTextWidth + buttonPaddingH * 2);
+        buttonLayout = buttonText == null ? null : new StaticLayout(
                 buttonText, buttonTextPaint, (int) Math.ceil(buttonTextWidth),
                 Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
 
@@ -168,7 +169,7 @@ public class UnsupportedBlockDrawable extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (titleLayout == null || subtitleLayout == null || buttonLayout == null) return;
+        if (titleLayout == null || subtitleLayout == null) return;
 
         final int left = getBounds().left;
         final int right = getBounds().right;
@@ -184,6 +185,18 @@ public class UnsupportedBlockDrawable extends Drawable {
         subtitleLayout.draw(canvas);
         canvas.restore();
 
+        if (buttonLayout != null) {
+            drawButton(canvas, right, cy);
+        }
+
+        DrawableUtils.setBounds(bubbleDrawable, left + dp(29.66f), cy + 1, Gravity.CENTER);
+        bubbleDrawable.draw(canvas);
+
+        DrawableUtils.setBounds(planeDrawable, left + dp(29.66f), cy + 1, Gravity.CENTER);
+        planeDrawable.draw(canvas);
+    }
+
+    private void drawButton(Canvas canvas, int right, int cy) {
         final float buttonTextWidth = buttonLayout.getWidth();
         final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
         final int buttonRight = right - dp(11);
@@ -205,13 +218,6 @@ public class UnsupportedBlockDrawable extends Drawable {
         buttonLayout.draw(canvas);
         canvas.restore();
         canvas.restore();
-
-
-        DrawableUtils.setBounds(bubbleDrawable, left + dp(29.66f), cy + 1, Gravity.CENTER);
-        bubbleDrawable.draw(canvas);
-
-        DrawableUtils.setBounds(planeDrawable, left + dp(29.66f), cy + 1, Gravity.CENTER);
-        planeDrawable.draw(canvas);
     }
 
     @Override

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -3508,6 +3510,17 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private boolean ownSectionsBackground;
+    private boolean sectionRowGaps = true;
+
+    /** The default skin parts the rows of a card; a list whose cards hold one picture or text cut into items turns it off. */
+    public void setSectionRowGaps(boolean enabled) {
+        sectionRowGaps = enabled;
+        invalidate();
+    }
+
+    boolean areSectionRowGapsEnabled() {
+        return sectionRowGaps;
+    }
 
     /**
      * The cards of the sections drawn by drawer, with their own rounded corners (canvas, rect, top radius, bottom radius,
@@ -3526,14 +3539,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(16), false);
+        setSections(dp(MaktubTokens.pageMargin()), dp(MaktubTokens.radiusCard()), false);
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(16), topPadding);
+        setSections(dp(MaktubTokens.pageMargin()), dp(MaktubTokens.radiusCard()), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         final Utilities.CallbackReturn<View, Boolean> isSectionView =
-                view -> !(view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell ||
+                view -> !(view instanceof HeaderCell || view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell ||
                         view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell ||
                         view instanceof CollapseTextCell) && !Objects.equals(view.getTag(), TAG_NOT_SECTION);
         final Pair<Utilities.CallbackReturn<View, Boolean>, Utilities.CallbackReturn<Integer, Boolean>> callbacks =
@@ -3616,6 +3629,17 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 //        }
     }
 
+    /** The title over a card and the note under it: on the page, in line with the text of the card. */
+    static boolean isOutsideText(View view) {
+        if (view instanceof HeaderCell) {
+            if (view.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+                view.setBackground(null);
+            }
+            return !Objects.equals(view.getTag(), TAG_NOT_SECTION);
+        }
+        return view instanceof TextInfoPrivacyCell && !Objects.equals(view.getTag(), TAG_NOT_SECTION);
+    }
+
     int getSectionColorForDecoration() {
         return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
@@ -3653,7 +3677,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @NonNull RecyclerView parent,
             @NonNull RecyclerView.State state
         ) {
-            if (isSectionItem.run(view)) {
+            if (isOutsideText(view)) {
+                outRect.left = outRect.right = padding;
+            } else if (isSectionItem.run(view)) {
                 outRect.left = outRect.right = padding;
 
                 final ViewHolder viewHolder = parent.getChildViewHolder(view);
@@ -3675,6 +3701,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
             if (parent instanceof RecyclerListView) {
                 ((RecyclerListView) parent).drawSectionsBackgrounds(c);
+            }
+        }
+
+        private final SectionRowGaps rowGaps = new SectionRowGaps();
+
+        @Override
+        public void onDrawOver(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
+            if (this.parent == parent) {
+                rowGaps.draw(c, this.parent, isSectionItem, Theme.getColor(Theme.key_windowBackgroundGray, this.parent.resourcesProvider));
             }
         }
 

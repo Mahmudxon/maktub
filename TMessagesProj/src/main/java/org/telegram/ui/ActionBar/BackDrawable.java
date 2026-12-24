@@ -8,6 +8,7 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubSkin;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -133,6 +134,13 @@ public class BackDrawable extends Drawable {
         } else {
             canvas.rotate(135 + currentRotation * (reverseAngle ? -180 : 180));
             rotation = 1.0f;
+        }
+        if (!alwaysClose && rotation == 0 && MaktubSkin.current() != MaktubSkin.DEFAULT) { // a chevron without a shaft
+            final float top = AndroidUtilities.dpf2(6.9f), tip = -AndroidUtilities.dpf2(3.9f), end = AndroidUtilities.dpf2(3f), join = paint.getStrokeWidth() * 0.1f;
+            canvas.drawLine(tip, join, end, -top, paint);
+            canvas.drawLine(tip, -join, end, top, paint);
+            canvas.restore();
+            return;
         }
         canvas.drawLine(AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation)), 0, AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation), 0, paint);
         float startYDiff = AndroidUtilities.dp(-0.25f);

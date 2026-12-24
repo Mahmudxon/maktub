@@ -1,5 +1,6 @@
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -1812,7 +1813,7 @@ public class FilterCreateActivity extends BaseFragment {
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             if (divider) {
-                canvas.drawRect(textView.getLeft(), getMeasuredHeight() - 1, textView.getRight(), getMeasuredHeight(), Theme.dividerPaint);
+                MaktubRows.drawDividerAt(canvas, this, textView.getLeft(), textView.getRight(), Theme.dividerPaint);
             }
         }
 
@@ -1873,7 +1874,7 @@ public class FilterCreateActivity extends BaseFragment {
             super.onDraw(canvas);
 
             if (needDivider) {
-                canvas.drawRect(textView.getLeft(), getMeasuredHeight() - 1, textView.getRight(), getMeasuredHeight(), Theme.dividerPaint);
+                MaktubRows.drawDividerAt(canvas, this, textView.getLeft(), textView.getRight(), Theme.dividerPaint);
             }
         }
 
@@ -1965,7 +1966,7 @@ public class FilterCreateActivity extends BaseFragment {
             }
 
             if (needDivider) {
-                canvas.drawRect(LocaleController.isRTL ? 0 : dp(64), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? dp(64) : 0), getMeasuredHeight(), Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 64, Theme.dividerPaint);
             }
         }
 

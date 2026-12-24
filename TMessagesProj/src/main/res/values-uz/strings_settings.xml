@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubEditProfile">Profilni tahrirlash</string>
+    <string name="MaktubSettingsPrivacyInfo">Kod qulfi, ikki bosqichli tasdiqlash</string>
+    <string name="MaktubSettingsNotificationsInfo">Ovoz, guruhlar, qo\'ng\'iroqlar</string>
+    <string name="MaktubSettingsDataInfo">Avtomatik yuklash, kesh</string>
+    <string name="MaktubSettingsChatInfo">Mavzu, matn o\'lchami, chat foni</string>
+    <string name="MaktubActiveSessions_one">%1$d ta faol seans</string>
+    <string name="MaktubActiveSessions_other">%1$d ta faol seans</string>
+    <string name="MaktubAdPrivacy">Reklama maxfiyligi</string>
+    <string name="MaktubAdPrivacyInfo">Reklama bo\'yicha tanlovingizni o\'zgartirish</string>
+    <string name="MaktubStickersAndReaction">Stikerlar va reaksiya</string>
+    <string name="MaktubWebsites_one">%1$d ta sayt</string>
+    <string name="MaktubWebsites_other">%1$d ta sayt</string>
+    <string name="MaktubPeople_one">%1$d kishi</string>
+    <string name="MaktubPeople_other">%1$d kishi</string>
+</resources>

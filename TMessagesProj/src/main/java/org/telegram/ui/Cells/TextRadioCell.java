@@ -19,6 +19,9 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubSkin;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimationProperties;
@@ -35,7 +38,7 @@ public class TextRadioCell extends FrameLayout {
     private RadioButton radioButton;
     private boolean needDivider;
     private boolean isMultiline;
-    private int height = 50;
+    private int height = MaktubTokens.rowHeight();
     private int animatedColorBackground;
     private float animationProgress;
     private Paint animationPaint;
@@ -73,34 +76,47 @@ public class TextRadioCell extends FrameLayout {
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        MaktubRows.title(textView);
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         textView.setEllipsize(TextUtils.TruncateAt.END);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? padding : 64, 0, LocaleController.isRTL ? 64 : padding, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? textEnd() : textStart(), 0, LocaleController.isRTL ? textStart() : textEnd(), 0));
 
         valueTextView = new TextView(context);
         ThemeBind.textColor(valueTextView, dialog ? Theme.key_dialogIcon : Theme.key_windowBackgroundWhiteGrayText2);
-        valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubRows.subtitleSize());
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         valueTextView.setLines(1);
         valueTextView.setMaxLines(1);
         valueTextView.setSingleLine(true);
         valueTextView.setPadding(0, 0, 0, 0);
         valueTextView.setEllipsize(TextUtils.TruncateAt.END);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? padding : 64, 36, LocaleController.isRTL ? 64 : padding, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? textEnd() : textStart(), 36, LocaleController.isRTL ? textStart() : textEnd(), 0));
 
         radioButton = new RadioButton(context);
         radioButton.setSize(AndroidUtilities.dp(20));
 //        radioButton.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
         ThemeBind.radioColors(radioButton, Theme.key_radioBackground, Theme.key_radioBackgroundChecked);
-        addView(radioButton, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+        addView(radioButton, LayoutHelper.createFrame(20, 20, radioGravity(), MaktubRows.padding(padding), 0, MaktubRows.padding(padding), 0));
 
         isRTL = LocaleController.isRTL;
 
         setClipChildren(false);
+    }
+
+    /** One UI keeps the ring before the text, the other skins put it at the end of the row (like RadioCell). */
+    private static int radioGravity() {
+        return (LocaleController.isRTL == MaktubSkin.isOneUi() ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL;
+    }
+
+    private int textStart() {
+        return MaktubRows.padding(padding) + (MaktubSkin.isOneUi() ? 20 + 16 : 0);
+    }
+
+    private int textEnd() {
+        return MaktubRows.padding(padding) + (MaktubSkin.isOneUi() ? 0 : 20 + 14);
     }
 
     public void updateRTL() {
@@ -111,17 +127,17 @@ public class TextRadioCell extends FrameLayout {
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams textViewLayout = (FrameLayout.LayoutParams) textView.getLayoutParams();
         textViewLayout.gravity = (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP;
-        textViewLayout.leftMargin = AndroidUtilities.dp(LocaleController.isRTL ? padding : 64);
-        textViewLayout.rightMargin = AndroidUtilities.dp(LocaleController.isRTL ? 64 : padding);
+        textViewLayout.leftMargin = AndroidUtilities.dp(LocaleController.isRTL ? textEnd() : textStart());
+        textViewLayout.rightMargin = AndroidUtilities.dp(LocaleController.isRTL ? textStart() : textEnd());
         textView.setLayoutParams(textViewLayout);
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         FrameLayout.LayoutParams valueTextViewLayout = (FrameLayout.LayoutParams) valueTextView.getLayoutParams();
         valueTextViewLayout.gravity = (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP;
-        valueTextViewLayout.leftMargin = AndroidUtilities.dp(LocaleController.isRTL ? padding : 64);
-        valueTextViewLayout.rightMargin = AndroidUtilities.dp(LocaleController.isRTL ? 64 : padding);
+        valueTextViewLayout.leftMargin = AndroidUtilities.dp(LocaleController.isRTL ? textEnd() : textStart());
+        valueTextViewLayout.rightMargin = AndroidUtilities.dp(LocaleController.isRTL ? textStart() : textEnd());
         valueTextView.setLayoutParams(valueTextViewLayout);
         FrameLayout.LayoutParams radioButtonLayout = (FrameLayout.LayoutParams) radioButton.getLayoutParams();
-        radioButtonLayout.gravity = (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL;
+        radioButtonLayout.gravity = radioGravity();
         radioButton.setLayoutParams(radioButtonLayout);
     }
 
@@ -130,7 +146,7 @@ public class TextRadioCell extends FrameLayout {
         if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(valueTextView.getVisibility() == VISIBLE ? 64 : height) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(valueTextView.getVisibility() == VISIBLE ? Math.max(64, MaktubTokens.rowHeight()) : height) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
         }
     }
 
@@ -285,7 +301,7 @@ public class TextRadioCell extends FrameLayout {
             canvas.drawCircle(cx, cy, animatedRad, animationPaint);
         }
         if (needDivider) {
-            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(64), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(64) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, textStart(), Theme.dividerPaint);
         }
     }
 

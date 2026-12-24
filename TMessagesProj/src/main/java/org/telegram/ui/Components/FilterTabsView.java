@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubFonts;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -149,6 +152,10 @@ public class FilterTabsView extends FrameLayout {
                 }
             } else {
                 c = counter;
+            }
+
+            if (segmentStyle) {
+                return Math.max(dp(SEGMENT_TAB_MIN_WIDTH) - tabPadding(), segmentContentWidth(titleWidth, c, !isDefault && isEditing));
             }
 
             final int counterResultWidth;
@@ -294,7 +301,7 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int w = currentTab.getWidth(false) + dp(TAB_PADDING_WIDTH) + additionalTabWidth;
+            int w = currentTab.getWidth(false) + tabPadding() + additionalTabWidth;
             setMeasuredDimension(w, MeasureSpec.getSize(heightMeasureSpec));
         }
 
@@ -361,6 +368,15 @@ public class FilterTabsView extends FrameLayout {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
             }
+            final float segmentSelected;
+            if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                segmentSelected = currentTab.id == id1 ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
+            } else {
+                segmentSelected = currentTab.id == id1 ? 1f : 0f;
+            }
+            if (segmentStyle) {
+                textPaint.setColor(ColorUtils.blendARGB(segmentTextColor(false), segmentTextColor(true), segmentSelected));
+            }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
             float counterWidth;
@@ -391,7 +407,7 @@ public class FilterTabsView extends FrameLayout {
             }
 
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
-            tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(-2 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
+            tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp((segmentStyle ? SEGMENT_COUNTER_GAP : -2) * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
             float textX = (getMeasuredWidth() - tabWidth) / 2f;
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
@@ -465,6 +481,10 @@ public class FilterTabsView extends FrameLayout {
                 } else {
                     counterPaint.setColor(textPaint.getColor());
                 }
+                if (segmentStyle) {
+                    counterPaint.setColor(ColorUtils.blendARGB(segmentCounterColor(false, false), segmentCounterColor(true, false), segmentSelected));
+                    textCounterPaint.setColor(ColorUtils.blendARGB(segmentCounterColor(false, true), segmentCounterColor(true, true), segmentSelected));
+                }
 
                 float x;
                 float titleWidth = currentTab.titleWidth;
@@ -472,9 +492,9 @@ public class FilterTabsView extends FrameLayout {
                     titleWidth = animateFromTitleWidth * (1f - changeProgress) + currentTab.titleWidth * changeProgress;
                 }
                 if (animateTextChange && titleAnimateOutLayout == null) {
-                    x = textX - titleXOffset + titleOffsetX + titleWidth + dp(5);
+                    x = textX - titleXOffset + titleOffsetX + titleWidth + dp(segmentStyle ? SEGMENT_COUNTER_GAP : 5);
                 } else {
-                    x = textX + titleWidth + dp(5);
+                    x = textX + titleWidth + dp(segmentStyle ? SEGMENT_COUNTER_GAP : 5);
                 }
                 int countTop = (getMeasuredHeight() - dp(TAB_COUNTER_HEIGHT)) / 2;
 
@@ -805,7 +825,7 @@ public class FilterTabsView extends FrameLayout {
     private boolean ignoreLayout;
 
     private final RecyclerListView listView;
-    private final int listViewPaddingH;
+    private int listViewPaddingH;
     private final LinearLayoutManager layoutManager;
     private final ListAdapter adapter;
 
@@ -877,7 +897,7 @@ public class FilterTabsView extends FrameLayout {
             if (dt > 17) {
                 dt = 17;
             }
-            animationTime += dt / 320.0f;
+            animationTime += dt / (segmentStyle ? 220.0f : 320.0f);
             setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
@@ -1298,6 +1318,87 @@ public class FilterTabsView extends FrameLayout {
 
     BlurredBackgroundDrawable blurredBackgroundDrawable;
 
+    // Maktub: an opaque segment track with a solid thumb instead of the glass pill
+    private boolean segmentStyle;
+    private int tabsHeightDp = TABS_HEIGHT_DP;
+    private Paint trackPaint;
+    private Paint thumbPaint;
+
+    /** the whole height of the segment with its margins, without the banner, dp */
+    public static int getSegmentHeightDp() {
+        return getSegmentMarginTopDp() + getSegmentTrackHeightDp() + SEGMENT_MARGIN_BOTTOM_DP;
+    }
+
+    private static final int SEGMENT_MARGIN_BOTTOM_DP = 12;
+    /** the least width of a tab with its padding, dp: the thumb is 40-44dp high and must stay a pill under a short name */
+    public static final int SEGMENT_TAB_MIN_WIDTH = 64;
+    private static final int SEGMENT_TAB_PADDING_WIDTH = 32;
+    private static final int SEGMENT_COUNTER_GAP = 6;
+
+    /** both sides together, px */
+    private int tabPadding() {
+        return dp(segmentStyle ? SEGMENT_TAB_PADDING_WIDTH : TAB_PADDING_WIDTH);
+    }
+
+    /** The title with its counter or, while editing, with the delete button, as TabView.onDraw() places them. */
+    private int segmentContentWidth(int titleWidth, int counter, boolean deleteButton) {
+        if (counter <= 0) {
+            return titleWidth + (deleteButton ? dp(SEGMENT_COUNTER_GAP) + dp(TAB_COUNTER_HEIGHT) : 0);
+        }
+        final int textWidth = (int) Math.ceil(textCounterPaint.measureText(String.format("%d", counter)));
+        return titleWidth + dp(SEGMENT_COUNTER_GAP) + Math.max(dp(TAB_COUNTER_HEIGHT - 10), textWidth) + dp(10);
+    }
+
+    private static int getSegmentMarginTopDp() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 4 : 12;
+    }
+
+    private static int getSegmentTrackHeightDp() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 52 : 48;
+    }
+
+    public void setSegmentStyle() {
+        segmentStyle = true;
+        tabsHeightDp = getSegmentTrackHeightDp();
+        trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setTextSize(dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 14 : 15));
+        textPaint.setTypeface(MaktubFonts.weight(MaktubSkin.isHyperOs() ? 500 : 600));
+        listViewPaddingH = dp(4);
+        listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
+        listView.setSelectorType(0);
+        listView.setSelectorDrawableColor(0);
+        listView.getLayoutParams().height = dp(tabsHeightDp);
+        setPadding(0, dp(getSegmentMarginTopDp()), 0, dp(SEGMENT_MARGIN_BOTTOM_DP));
+        requestLayout();
+    }
+
+    private boolean onSheet;
+
+    /** The track of the default skin is white: on a white surface it takes the color of a field. */
+    public void setOnSheet(boolean value) {
+        onSheet = value;
+        invalidate();
+    }
+
+    private int segmentColor(int token) {
+        return MaktubTokens.color(token, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+    }
+
+    private int segmentTextColor(boolean selected) {
+        if (!selected) {
+            return segmentColor(MaktubTokens.ON_SURFACE_VARIANT);
+        }
+        return segmentColor(MaktubSkin.current() == MaktubSkin.DEFAULT ? MaktubTokens.ON_FILL : MaktubTokens.ON_SURFACE);
+    }
+
+    private int segmentCounterColor(boolean selected, boolean text) {
+        if (!selected) {
+            return segmentColor(text ? MaktubTokens.ON_SURFACE_VARIANT : MaktubTokens.FIELD);
+        }
+        return segmentColor(text == (MaktubSkin.current() == MaktubSkin.DEFAULT) ? MaktubTokens.FILL : MaktubTokens.ON_FILL);
+    }
+
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
         setBackground(blurredBackgroundDrawable = drawable);
     }
@@ -1414,7 +1515,7 @@ public class FilterTabsView extends FrameLayout {
         Tab tab = new Tab(id, text(text, entities), noanimate);
         tab.isDefault = isDefault;
         tab.isLocked = isLocked;
-        allTabsWidth += tab.getWidth(true) + dp(TAB_PADDING_WIDTH);
+        allTabsWidth += tab.getWidth(true) + tabPadding();
         tabs.add(tab);
     }
 
@@ -1433,7 +1534,7 @@ public class FilterTabsView extends FrameLayout {
         Tab tab = new Tab(id, text, noanimate);
         tab.isDefault = isDefault;
         tab.isLocked = isLocked;
-        allTabsWidth += tab.getWidth(true) + dp(TAB_PADDING_WIDTH);
+        allTabsWidth += tab.getWidth(true) + tabPadding();
         tabs.add(tab);
     }
 
@@ -1522,14 +1623,17 @@ public class FilterTabsView extends FrameLayout {
             positionToWidth.put(a, tabWidth);
             positionToCount.put(a, tabs.get(a).counter);
             positionToX.put(a, xOffset + additionalTabWidth / 2);
-            xOffset += tabWidth + dp(TAB_PADDING_WIDTH) + additionalTabWidth;
+            xOffset += tabWidth + tabPadding() + additionalTabWidth;
         }
     }
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        if (child == listView && segmentStyle) {
+            drawSelector(canvas);
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (child == listView) {
+        if (child == listView && !segmentStyle) {
             drawSelector(canvas);
         }
         long newTime = SystemClock.elapsedRealtime();
@@ -1612,10 +1716,10 @@ public class FilterTabsView extends FrameLayout {
                     float prevH = positionToCount.get(idx1) != 0 ? 1 : 0;
                     float newH = positionToCount.get(idx2) != 0 ? 1 : 0;
                     if (additionalTabWidth != 0) {
-                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) + dp(TAB_PADDING_WIDTH / 2f);
+                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) + tabPadding() / 2f;
                     } else {
                         int x = positionToX.get(position);
-                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) - (x - holder.itemView.getLeft()) + dp(TAB_PADDING_WIDTH / 2f);
+                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) - (x - holder.itemView.getLeft()) + tabPadding() / 2f;
                     }
                     indicatorWidth = lerp(prevW, newW, animatingIndicatorProgress);
                     counterVisible = lerp(prevH, newH, animatingIndicatorProgress);
@@ -1625,6 +1729,14 @@ public class FilterTabsView extends FrameLayout {
             RecyclerListView.ViewHolder holder = listView.findViewHolderForAdapterPosition(currentPosition);
             if (holder != null) {
                 final TabView tabView = (TabView) holder.itemView;
+                if (segmentStyle) {
+                    // the thumb is the tab itself: its measured width has the padding and the least width
+                    final float tabWidth = tabView.animateTabWidth && tabView.animateFromWidth > 0 ?
+                            lerp((float) tabView.animateFromWidth, (float) tabView.getMeasuredWidth(), tabView.changeProgress) :
+                            tabView.getMeasuredWidth();
+                    drawSegmentThumb(canvas, tabView.getX(), tabView.getX() + tabWidth);
+                    return;
+                }
                 final float indicatorWidthC = tabView.animateTabWidth ?
                         lerp(tabView.animateFromTabWidth, tabView.tabWidth, tabView.changeProgress):
                         tabView.tabWidth;
@@ -1640,11 +1752,17 @@ public class FilterTabsView extends FrameLayout {
             }
         }
         if (indicatorWidth != 0) {
+            final float add = additionalTabWidth / 2f;
+
+            if (segmentStyle) {
+                final float side = tabPadding() / 2f + add;
+                drawSegmentThumb(canvas, indicatorX - side, indicatorX + indicatorWidth + side);
+                return;
+            }
+
             canvas.save();
             canvas.translate(listView.getTranslationX(), 0);
             canvas.scale(listView.getScaleX(), 1f, listView.getPivotX() + listView.getX(), listView.getPivotY());
-
-            final float add = additionalTabWidth / 2f;
 
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
             selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
@@ -1654,12 +1772,31 @@ public class FilterTabsView extends FrameLayout {
         }
     }
 
+    private void drawSegmentThumb(Canvas canvas, float left, float right) {
+        final float half = dp(tabsHeightDp - 8) / 2f;
+        final float cy = listView.getTop() + listView.getMeasuredHeight() / 2f;
+        final float radius = dp(MaktubTokens.radiusSegmentThumb());
+        thumbPaint.setColor(segmentColor(MaktubTokens.THUMB));
+        thumbPaint.setShadowLayer(dpf2(1.5f), 0, dpf2(1), MaktubSkin.current() == MaktubSkin.DEFAULT ? 0x4D000C1E : MaktubSkin.isOneUi() ? 0x24000C1E : 0x14000C1E);
+        canvas.save();
+        canvas.translate(listView.getTranslationX(), 0);
+        canvas.scale(listView.getScaleX(), 1f, listView.getPivotX() + listView.getX(), listView.getPivotY());
+        AndroidUtilities.rectTmp.set(left, cy - half, right, cy + half);
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, thumbPaint);
+        canvas.restore();
+    }
+
     private final Path clipPath = new Path();
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         clipPath.rewind();
+        if (segmentStyle) {
+            final float radius = dp(MaktubTokens.radiusSegment());
+            clipPath.addRoundRect(0, getPaddingTop(), w, h - getPaddingBottom(), radius, radius, Path.Direction.CW);
+            return;
+        }
         clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
             dp(16), dp(16), Path.Direction.CW);
     }
@@ -1667,6 +1804,10 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
+        if (segmentStyle) {
+            trackPaint.setColor(segmentColor(onSheet && MaktubSkin.current() == MaktubSkin.DEFAULT ? MaktubTokens.FIELD : MaktubTokens.SEG));
+            canvas.drawPath(clipPath, trackPaint);
+        }
         canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
@@ -1696,6 +1837,13 @@ public class FilterTabsView extends FrameLayout {
             Tab firstTab = findDefaultTab();
             if (firstTab != null) {
                 firstTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
+                if (segmentStyle) {
+                    // the delete buttons of the edit mode change the widths too
+                    allTabsWidth = 0;
+                    for (int a = 0; a < tabs.size(); a++) {
+                        allTabsWidth += tabs.get(a).getWidth(false) + tabPadding();
+                    }
+                }
                 int tabWidth = firstTab.getWidth(false);
                 firstTab.setTitle(allTabsWidth > width ? LocaleController.getString(R.string.FilterAllChatsShort) : LocaleController.getString(R.string.FilterAllChats), null, false);
                 int trueTabsWidth = allTabsWidth - tabWidth;
@@ -1726,7 +1874,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int height = getPaddingTop() + dp(tabsHeightDp) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
@@ -1884,7 +2032,7 @@ public class FilterTabsView extends FrameLayout {
                     defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
                 }
                 for (int b = 0; b < N; b++) {
-                    allTabsWidth += tabs.get(b).getWidth(true) + dp(TAB_PADDING_WIDTH);
+                    allTabsWidth += tabs.get(b).getWidth(true) + tabPadding();
                 }
                 break;
             }
@@ -1920,7 +2068,7 @@ public class FilterTabsView extends FrameLayout {
                 defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
             }
             for (int b = 0, N = tabs.size(); b < N; b++) {
-                allTabsWidth += tabs.get(b).getWidth(true) + dp(TAB_PADDING_WIDTH);
+                allTabsWidth += tabs.get(b).getWidth(true) + tabPadding();
             }
         }
     }

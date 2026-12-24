@@ -105,6 +105,8 @@ import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.chat.MaktubChatBackground;
 import org.telegram.ui.AvatarSpan;
 import org.telegram.ui.ChannelAdminLogActivity;
 import org.telegram.ui.ChatBackgroundDrawable;
@@ -156,6 +158,7 @@ import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.Wallet.WalletActionLayout;
 import org.telegram.ui.community.CommunityUtils;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2355,8 +2358,11 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         if (messageObject != null) {
             if (messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestedPostApproval && ((TLRPC.TL_messageActionSuggestedPostApproval) messageObject.messageOwner.action).balance_too_low) {
                 final TLRPC.TL_messageActionSuggestedPostApproval approval = (TLRPC.TL_messageActionSuggestedPostApproval) messageObject.messageOwner.action;
-                final String action = (!ChatObject.canManageMonoForum(currentAccount, messageObject.getDialogId())) ?
-                    getString(R.string.StarsBuy) : null;
+                final boolean canPay = !ChatObject.canManageMonoForum(currentAccount, messageObject.getDialogId());
+                final String action = canPay && !OfficialAppNote.needed() ? getString(R.string.StarsBuy) : null;
+                if (canPay && OfficialAppNote.needed()) {
+                    text = TextUtils.concat(text, "\n\n", getString(R.string.MaktubPurchaseStars));
+                }
 
                 createGiftPremiumLayouts(null, null, null, text, false, action, 11, null, giftRectSize, false, true);
                 textLayout = null;
@@ -3920,7 +3926,9 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             darkenBackgroundPaint.setAlpha((int) (oldAlpha2 * floatingAlpha));
         }
         if (currentMessageObject == null || !currentMessageObject.isRepostPreview) {
-            canvas.drawPath(backgroundPath, backgroundPaint);
+            // HyperOS: dates and service texts are plain text on the chat's own background
+            final boolean plainText = themeDelegate != null && !isFloating() && overrideBackground < 0 && MaktubSkin.isHyperOs() && MaktubChatBackground.isUsed() && !Theme.isCompactMode(themeDelegate);
+            if (!plainText) canvas.drawPath(backgroundPath, backgroundPaint);
             if (hasGradientService() && darkenBackgroundPaint.getAlpha() > 0) {
                 canvas.drawPath(backgroundPath, darkenBackgroundPaint);
             }

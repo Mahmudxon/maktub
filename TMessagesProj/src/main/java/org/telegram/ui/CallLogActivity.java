@@ -8,8 +8,6 @@ import static org.telegram.messenger.MessagesController.findUpdatesAndRemove;
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -18,15 +16,11 @@ import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Layout;
-import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.style.ImageSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -52,10 +46,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_phone;
 import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.SimpleActionBarMenu;
-import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -63,15 +54,10 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.CheckBoxCell;
-import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.LoadingCell;
 import org.telegram.ui.Cells.ProfileSearchCell;
-import org.telegram.ui.Cells.ShadowSectionCell;
-import org.telegram.ui.Cells.TextInfoPrivacyCell;
-import org.telegram.ui.Components.AvatarsImageView;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.DialogsActivityTopPanelLayout;
 import org.telegram.ui.Components.FlickerLoadingView;
@@ -97,9 +83,19 @@ import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.voip.VoIPHelper;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.HintView2;
-import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.calls.CallRowCell;
+import org.telegram.ui.maktub.entry.EntryCards;
+import org.telegram.ui.maktub.entry.EntryLetterCell;
+import org.telegram.ui.maktub.entry.EntryListHeader;
+import org.telegram.ui.maktub.entry.EntrySegments;
+import org.telegram.ui.maktub.entry.EntryStyle;
+import org.telegram.ui.maktub.entry.EntryTiles;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
@@ -119,7 +115,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private EmptyTextProgressView emptyView;
 	private LinearLayoutManager layoutManager;
 	private UniversalRecyclerView listView;
-	private View actionBarBackground;
 	private RecyclerAnimationScrollHelper scrollHelper;
 	private FragmentFloatingButton floatingButton;
 	private FlickerLoadingView flickerLoadingView;
@@ -129,7 +124,11 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private boolean hasMainTabs;
 
 
-	private ActionBarMenuItem otherItem;
+	private EntryListHeader header;
+	private FrameLayout listLayout;
+	private EntrySegments segments;
+	private View otherItem;
+	private boolean missedOnly;
 
 	private final ArrayList<CallLogRow> calls = new ArrayList<>();
 	private boolean loading;
@@ -155,10 +154,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private static final int TYPE_IN = 1;
 	private static final int TYPE_MISSED_IN = 2;
 	private static final int TYPE_MISSED_OUT = 3;
-
-	private static final int delete = 2;
-	private static final int delete_all = 3;
-	private static final int hide_calls_tab = 4;
 
 	public CallLogActivity() {
 		this(null);
@@ -350,9 +345,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					listView.adapter.update(true);
 				}
 			}
-			if (otherItem != null) {
-				otherItem.setVisibility(calls.isEmpty() ? View.GONE : View.VISIBLE);
-			}
+			checkUi_header();
 		} else if (id == NotificationCenter.messagesDeleted) {
 			if (!firstLoaded) {
 				return;
@@ -424,81 +417,28 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		return true;
 	}
 
-	private static class CallCell extends FrameLayout {
+	private static class CallCell extends CallRowCell {
 
 		private final int currentAccount;
-		private final AvatarsImageView avatarsImageView;
-		private final ImageView imageView;
-		private final ProfileSearchCell profileSearchCell;
-		private final CheckBox2 checkBox;
 
 		public CallCell(Context context, int currentAccount) {
 			super(context);
 			this.currentAccount = currentAccount;
-
-			profileSearchCell = new ProfileSearchCell(context);
-			profileSearchCell.setCallCellStyle();
-			profileSearchCell.setPadding(LocaleController.isRTL ? AndroidUtilities.dp(32) : 0, 0, LocaleController.isRTL ? 0 : AndroidUtilities.dp(32), 0);
-			profileSearchCell.setSublabelOffset(AndroidUtilities.dp(LocaleController.isRTL ? 2 : -2), -AndroidUtilities.dp(7));
-			addView(profileSearchCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
-			avatarsImageView = new AvatarsImageView(context, false);
-			avatarsImageView.setAvatarsTextSize(dp(18));
-			avatarsImageView.setStepFactor(0.4f);
-			avatarsImageView.setSize(dp(29));
-			avatarsImageView.setCentered(true);
-			avatarsImageView.setVisibility(View.GONE);
-			addView(avatarsImageView, LayoutHelper.createFrame(72, LayoutHelper.MATCH_PARENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, -2, 0, 0, 0));
-
-			imageView = new ImageView(context);
-			ThemeBind.colorFilter(imageView, Theme.key_telegram_color_text, PorterDuff.Mode.SRC_IN);
-			ThemeBind.selectorBackground(imageView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1), null, ThemeBind.of(Theme.key_listSelector));
-			imageView.setScaleType(ImageView.ScaleType.CENTER);
-			imageView.setContentDescription(getString(R.string.Call));
-			addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
-
-			checkBox = new CheckBox2(context, 21);
-			checkBox.getCheckBoxBase().setBackgroundColor(Theme.getColor(Theme.key_telegram_color));
-			checkBox.setColor(-1, Theme.key_windowBackgroundWhite, Theme.key_checkboxCheck);
-			checkBox.setDrawUnchecked(false);
-			checkBox.setDrawBackgroundAsArc(3);
-			addView(checkBox, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 42, 32, 42, 0));
 		}
 
-		public void setChecked(boolean checked, boolean animated) {
-			if (checkBox == null) {
-				return;
+		public void set(CallLogRow row, View.OnClickListener onCall) {
+			final TLRPC.Message last = row.calls.get(0);
+			final StringBuilder info = new StringBuilder(LocaleController.getInstance().getFormatterDay().format(last.date * 1000L));
+			final boolean missed = row.type == TYPE_MISSED_IN || row.type == TYPE_MISSED_OUT;
+			if (row.calls.size() > 1) {
+				info.append(" (").append(row.calls.size()).append(")");
+			} else if (!missed && last.action != null && last.action.duration > 0) {
+				info.append(" · ").append(LocaleController.formatCallDuration(last.action.duration));
 			}
-			checkBox.setChecked(checked, animated);
-		}
-
-		public void set(CallLogRow row, View.OnClickListener imageOnClick) {
-			imageView.setImageResource(row.video ? R.drawable.menu_videocall : R.drawable.menu_call_create_2_24);
-			TLRPC.Message last = row.calls.get(0);
-			SpannableString subtitle;
-			String ldir = LocaleController.isRTL ? "\u202b" : "";
-			if (row.calls.size() == 1) {
-				subtitle = new SpannableString(ldir + "  " + LocaleController.formatDateCallLog(last.date));
-			} else {
-				subtitle = new SpannableString(String.format(ldir + "  (%d) %s", row.calls.size(), LocaleController.formatDateCallLog(last.date)));
-			}
-			switch (row.type) {
-				case TYPE_OUT:
-					subtitle.setSpan(iconOut(), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					break;
-				case TYPE_IN:
-					subtitle.setSpan(iconIn(), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					break;
-				case TYPE_MISSED_IN:
-					subtitle.setSpan(iconMissedIn(getContext()), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					break;
-				case TYPE_MISSED_OUT:
-					subtitle.setSpan(iconMissedOut(getContext()), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					break;
-			}
-			StringBuilder sb = null;
+			String name = null;
+			ArrayList<TLRPC.User> group = null;
 			if (row.call_id != 0) {
-				sb = new StringBuilder();
+				final StringBuilder sb = new StringBuilder();
 				for (int i = 0; i < Math.min(3, row.users.size()); i++) {
 					if (i > 0) {
 						sb.append(", ");
@@ -509,63 +449,11 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					sb.append(" ");
 					sb.append(LocaleController.formatPluralString("AndOther", row.users.size() - 3));
 				}
-
-				final ArrayList<TLRPC.User> users = new ArrayList<>(row.users);
-				users.add(UserConfig.getInstance(currentAccount).getCurrentUser());
-
-				profileSearchCell.setAllowEmojiStatus(false);
-				profileSearchCell.setData(!row.users.isEmpty() ? row.users.get(0) : null, null, sb.toString(), subtitle, false, false);
-
-				avatarsImageView.setVisibility(View.VISIBLE);
-				profileSearchCell.avatarImage.clearImage();
-				profileSearchCell.dontDrawAvatar = true;
-				final int count = Math.min(3, users.size());
-				for (int i = 0; i < count; ++i) {
-					avatarsImageView.setObject(i, currentAccount, users.get(i));
-				}
-				avatarsImageView.commitTransition(false);
-			} else {
-				profileSearchCell.setAllowEmojiStatus(true);
-				profileSearchCell.setData(!row.users.isEmpty() ? row.users.get(0) : null, null, null, subtitle, false, false);
-
-				avatarsImageView.setVisibility(View.GONE);
-				profileSearchCell.dontDrawAvatar = false;
+				name = sb.toString();
+				group = new ArrayList<>(row.users);
+				group.add(UserConfig.getInstance(currentAccount).getCurrentUser());
 			}
-			imageView.setTag(row);
-			imageView.setOnClickListener(imageOnClick);
-		}
-
-		private Drawable iconOutDrawable, iconInDrawable;
-
-		private ImageSpan iconOut() {
-			if (iconOutDrawable == null) {
-				final Drawable greenDrawable = getContext().getResources().getDrawable(R.drawable.mini_call_out_16).mutate();
-				greenDrawable.setBounds(0, 0, greenDrawable.getIntrinsicWidth(), greenDrawable.getIntrinsicHeight());
-				ThemeBind.drawableColorFilter(profileSearchCell, greenDrawable, Theme.key_windowBackgroundWhiteGrayText3, PorterDuff.Mode.MULTIPLY);
-				iconOutDrawable = greenDrawable;
-			}
-			return new ImageSpan(iconOutDrawable, ImageSpan.ALIGN_BOTTOM);
-		}
-		private ImageSpan iconIn() {
-			if (iconInDrawable == null) {
-				final Drawable greenDrawable2 = getContext().getResources().getDrawable(R.drawable.mini_call_in_16).mutate();
-				greenDrawable2.setBounds(0, 0, greenDrawable2.getIntrinsicWidth(), greenDrawable2.getIntrinsicHeight());
-				ThemeBind.drawableColorFilter(profileSearchCell, greenDrawable2, Theme.key_windowBackgroundWhiteGrayText3, PorterDuff.Mode.MULTIPLY);
-				iconInDrawable = greenDrawable2;
-			}
-			return new ImageSpan(iconInDrawable, ImageSpan.ALIGN_BOTTOM);
-		}
-		private static ImageSpan iconMissedIn(Context context) {
-			final Drawable redDrawable = context.getResources().getDrawable(R.drawable.mini_call_in_16).mutate();
-			redDrawable.setBounds(0, 0, redDrawable.getIntrinsicWidth(), redDrawable.getIntrinsicHeight());
-			redDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_fill_RedNormal), PorterDuff.Mode.MULTIPLY));
-			return new ImageSpan(redDrawable, ImageSpan.ALIGN_BOTTOM);
-		}
-		private static ImageSpan iconMissedOut(Context context) {
-			final Drawable redDrawable2 = context.getResources().getDrawable(R.drawable.mini_call_out_16).mutate();
-			redDrawable2.setBounds(0, 0, redDrawable2.getIntrinsicWidth(), redDrawable2.getIntrinsicHeight());
-			redDrawable2.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_fill_RedNormal), PorterDuff.Mode.MULTIPLY));
-			return new ImageSpan(redDrawable2, ImageSpan.ALIGN_BOTTOM);
+			set(!row.users.isEmpty() ? row.users.get(0) : null, name, group, currentAccount, row.type == TYPE_OUT || row.type == TYPE_MISSED_OUT, missed, row.video, info, onCall);
 		}
 
 		public static final class Factory extends UItem.UItemFactory<CallCell> {
@@ -593,6 +481,32 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		}
 	}
 
+	private static class DayFactory extends UItem.UItemFactory<EntryLetterCell> {
+		static { setup(new DayFactory()); }
+
+		@Override
+		public EntryLetterCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+			return new EntryLetterCell(context).asDay();
+		}
+
+		@Override
+		public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+			((EntryLetterCell) view).setText(item.text);
+		}
+
+		@Override
+		public boolean isClickable() {
+			return false;
+		}
+
+		public static UItem of(CharSequence day) {
+			final UItem item = UItem.ofFactory(DayFactory.class);
+			item.text = day;
+			item.intValue = -1;
+			return item;
+		}
+	}
+
 	private static class GroupCallCell extends FrameLayout implements Theme.Colorable {
 
 		private final ProfileSearchCell profileSearchCell;
@@ -610,6 +524,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			profileSearchCell.setCallCellStyle();
 			profileSearchCell.setPadding(LocaleController.isRTL ? (AndroidUtilities.dp(28 + 16) + width) : 0, 0, LocaleController.isRTL ? 0 : (AndroidUtilities.dp(28 + 16) + width), 0);
 			profileSearchCell.setSublabelOffset(0, -AndroidUtilities.dp(4));
+			profileSearchCell.useSeparator = false;
 			addView(profileSearchCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
 			button.setText(text);
@@ -727,45 +642,25 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	@Override
 	public View createView(Context context) {
 		setHasOwnBackground(true);
-		if (!hasMainTabs) {
-			simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-		}
 		simpleActionBar.setTitle(getString(R.string.Calls));
-		simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-			@Override
-			public void onItemClick(int id) {
-				if (id == -1) {
-					if (simpleActionBar.isActionModeShowed()) {
-						hideActionMode(true);
-					} else {
-						finishFragment();
-					}
-				} else if (id == delete) {
-					showDeleteAlert(false);
-				} else if (id == delete_all) {
-					showDeleteAlert(true);
-				} else if (id == hide_calls_tab) {
-					setCallsTabVisible(false);
-					final BulletinFactory factory = hasMainTabs ? BulletinFactory.global() : BulletinFactory.of(CallLogActivity.this);
-					factory.createSimpleBulletin(R.raw.contact_check, AndroidUtilities.replaceTags(getString(R.string.GroupCallTabWasHiddenTitle)), getString(R.string.UndoNoCaps), Bulletin.DURATION_PROLONG, true, () -> setCallsTabVisible(true))
-						.setDuration(Bulletin.DURATION_PROLONG)
-						.show();
-				}
-			}
-		});
+		simpleActionBar.setVisibility(View.GONE); // the screen has a header of its own
 
-		SimpleActionBarMenu menu = simpleActionBar.createMenu();
-		otherItem = menu.addItem(10, R.drawable.ic_ab_other);
-		otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
-		otherItem.addSubItem(hide_calls_tab, R.drawable.msg_archive_hide, getString(R.string.HideCallTab));
-		otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
-		otherItem.addSubItem(delete_all, R.drawable.msg_delete, getString(R.string.DeleteAllCalls))
-			.setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
+		header = new EntryListHeader(context, getString(R.string.Calls), hasMainTabs ? null : this::finishFragment, true);
+		otherItem = header.getBar().addAction(EntryStyle.ICON_MORE, getString(R.string.AccDescrMoreOptions), this::showMenu);
+		otherItem.setVisibility(calls.isEmpty() ? View.GONE : View.VISIBLE);
+		segments = new EntrySegments(context, index -> {
+			missedOnly = index == 1;
+			listView.adapter.update(false);
+			listView.scrollToPosition(0);
+			updateEmptyText();
+			loadMissedCalls();
+		}, getString(R.string.MaktubCallsAll), getString(R.string.MaktubCallsMissed));
+		header.addContent(segments, EntrySegments.heightDp(), EntryStyle.pick(4, 12, 12), EntryStyle.pick(12, 0, 0), MaktubTokens.pageMargin());
+		header.createSelection(() -> hideActionMode(true)).addAction(EntryTiles.TRASH, getString(R.string.Delete), v -> showDeleteAlert(false));
 
 		listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
 		listView.setCaptureSectionsDecoratorAllowed(true);
-		listView.setSections();
-		listView.setSectionsDrawBackground(true);
+		listView.addItemDecoration(new EntryCards(this::groupOf, CallRowCell.dividerInset()));
 		listView.adapter.setApplyBackground(false);
 		contentView = new SizeNotifierFrameLayout(context) {
 			@Override
@@ -782,10 +677,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		};
 
 		fragmentView = contentView;
+		contentView.setBackground(new EntryStyle.Fill(MaktubTokens.PAGE, 0));
+		listLayout = new FrameLayout(context);
+		EntryCards.sheet(listLayout);
+		contentView.addView(listLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
 		flickerLoadingView = new FlickerLoadingView(context);
 		flickerLoadingView.setViewType(FlickerLoadingView.CALL_LOG_TYPE);
-		ThemeBind.backgroundColor(flickerLoadingView, Theme.key_windowBackgroundGray);
 		flickerLoadingView.showDate(false);
 		emptyView = new EmptyTextProgressView(context, flickerLoadingView);
 
@@ -795,12 +693,8 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		listView.setVerticalScrollbarPosition(LocaleController.isRTL ? RecyclerListView.SCROLLBAR_POSITION_LEFT : RecyclerListView.SCROLLBAR_POSITION_RIGHT);
 		scrollHelper = new RecyclerAnimationScrollHelper(listView, layoutManager);
 		scrollHelper.setScrollListener(glassEngine::invalidate);
-		contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT));
-		contentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
-		actionBarBackground = new View(context);
-		actionBarBackground.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarBackground));
-		contentView.addView(actionBarBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+		listLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT));
+		listLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
 		listView.setOnScrollListener(new RecyclerView.OnScrollListener() {
 			private boolean scrollUpdated;
@@ -831,10 +725,15 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		}
 
 		floatingButton = new FragmentFloatingButton(context, resourceProvider);
-		floatingButton.imageView.setImageResource(R.drawable.filled_calls_plus);
+		if (MaktubSkin.current() == MaktubSkin.DEFAULT) {
+			floatingButton.imageView.setImageResource(R.drawable.filled_calls_plus);
+		} else {
+			floatingButton.imageView.setImageDrawable(MaktubIcons.create(EntryTiles.PHONE + "M17.5 3v6M14.5 6h6", 25, 1.8f, 0xFFFFFFFF));
+		}
+		floatingButton.setMaktubStyle();
 		floatingButton.setContentDescription(getString(R.string.Call));
 		floatingButton.setOnClickListener(v -> openCreateCall());
-		contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+		contentView.addView(floatingButton, FragmentFloatingButton.createMaktubLayoutParams());
 
 		topPanelLayout = new DialogsActivityTopPanelLayout(context);
 		// the content exactly in the glass: the layout's background starts 14dp in and is inset by 7dp
@@ -859,7 +758,10 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		topPanelLayout.setCallFragmentContextView(fragmentContextView);
 		// its glass 6dp from the sides of the screen (the layout's background is 4dp from its sides, inset by 7dp)
 		contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, -5, -14, -5, 0));
-		contentView.addView(simpleActionBar);
+		contentView.addView(header, contentView.indexOfChild(topPanelLayout), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+		header.attach(listView);
+		header.setOnHeightChanged(this::checkUi_listViewPadding);
+		header.setOnScroll(() -> topPanelLayout.setTranslationY(header.getBarShift()));
 
 		Bulletin.addDelegate(this, new Bulletin.Delegate() {
 			@Override
@@ -886,33 +788,113 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		final boolean hasActiveCalls = !activeGroupCalls.isEmpty();
 		final boolean hasCalls = !calls.isEmpty();
 
-		if (hasActiveCalls || hasCalls) {
-			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent());
-			if (!getUserConfig().showCallsTab && !getMessagesController().newsFeedAllowed()) { // with News there is no Calls tab to show
-				items.add(UItem.asButton(ID_SHOW_IN_MAIN_TABS, R.drawable.menu_add_tab_24, getString(R.string.GroupCallShowInMainTabs)).accent());
-			}
-			items.add(UItem.asShadow(null));
-		}
-
 		if (hasActiveCalls) {
 			for (Long chatId : activeGroupCalls) {
 				if (chatId == null) continue;
 				final TLRPC.Chat chat = getMessagesController().getChat(chatId);
 				if (chat == null) continue;
-				items.add(GroupCallCell.Factory.of(chat, this::onGroupCallClick));
+				final UItem item = GroupCallCell.Factory.of(chat, this::onGroupCallClick);
+				item.intValue = GROUP_ACTIVE;
+				items.add(item);
 			}
-			items.add(UItem.asShadow(null));
 		}
 		if (hasCalls) {
+			int group = GROUP_ACTIVE;
+			String lastDay = null;
 			for (CallLogRow row : calls) {
-				items.add(CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls)));
+				if (missedOnly && row.type != TYPE_MISSED_IN) {
+					continue;
+				}
+				final String day = formatDay(row.calls.get(0).date);
+				if (!day.equals(lastDay)) {
+					lastDay = day;
+					group++;
+					items.add(DayFactory.of(day));
+				}
+				final UItem item = CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls));
+				item.intValue = group;
+				items.add(item);
 			}
 			if (!endReached) {
-				items.add(UItem.asFlicker(-1, FlickerLoadingView.CALL_LOG_TYPE));
-				items.add(UItem.asFlicker(-2, FlickerLoadingView.CALL_LOG_TYPE));
-				items.add(UItem.asFlicker(-3, FlickerLoadingView.CALL_LOG_TYPE));
+				for (int i = 1; i <= 3; i++) {
+					final UItem item = UItem.asFlicker(-i, FlickerLoadingView.CALL_LOG_TYPE);
+					item.intValue = group;
+					items.add(item);
+				}
 			}
 		}
+	}
+
+	private static final int GROUP_ACTIVE = 1;
+
+	/** Calls of one day share a card. */
+	private int groupOf(int position) {
+		final UItem item = listView.adapter.getItem(position);
+		return item == null ? -1 : item.intValue;
+	}
+
+	private static String formatDay(int date) {
+		final Calendar day = Calendar.getInstance(), now = Calendar.getInstance();
+		day.setTimeInMillis(date * 1000L);
+		if (day.get(Calendar.YEAR) == now.get(Calendar.YEAR) && day.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) {
+			return getString(R.string.MessageScheduleToday);
+		}
+		now.add(Calendar.DAY_OF_YEAR, -1);
+		if (day.get(Calendar.YEAR) == now.get(Calendar.YEAR) && day.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) {
+			return getString(R.string.MaktubYesterday);
+		}
+		return LocaleController.formatDateChat(date);
+	}
+
+	private int countMissed() {
+		int count = 0;
+		for (CallLogRow row : calls) {
+			if (row.type == TYPE_MISSED_IN) {
+				count += row.calls.size();
+			}
+		}
+		return count;
+	}
+
+	/** The filter works on the loaded calls: older ones are loaded until there is something to scroll. */
+	private void loadMissedCalls() {
+		if (missedOnly && !endReached && !loading && !calls.isEmpty() && countMissed() < 20) {
+			final CallLogRow row = calls.get(calls.size() - 1);
+			getCalls(row.calls.get(row.calls.size() - 1).id, 100);
+		}
+	}
+
+	private void updateEmptyText() {
+		if (emptyView != null) {
+			final boolean noMissed = missedOnly && !calls.isEmpty();
+			emptyView.emptyTextView1.setText(getString(noMissed ? R.string.MaktubCallsNoMissed : R.string.MakeYourFirstCall));
+			emptyView.emptyTextView2.setVisibility(noMissed ? View.GONE : View.VISIBLE);
+		}
+	}
+
+	private void checkUi_header() {
+		if (header == null) {
+			return;
+		}
+		otherItem.setVisibility(calls.isEmpty() ? View.GONE : View.VISIBLE);
+		header.setContentShown(segments, !calls.isEmpty());
+		// the number is only known when all the calls are loaded
+		final int missed = endReached ? countMissed() : 0;
+		header.setSubtitle(missed == 0 ? null : LocaleController.formatPluralString("MaktubCallsMissedCount", missed));
+		updateEmptyText();
+	}
+
+	private void showMenu(View view) {
+		ItemOptions.makeOptions(this, view)
+			.addIf(getMessagesController().callsTabShown(), R.drawable.msg_archive_hide, getString(R.string.HideCallTab), () -> {
+				setCallsTabVisible(false);
+				final BulletinFactory factory = hasMainTabs ? BulletinFactory.global() : BulletinFactory.of(CallLogActivity.this);
+				factory.createSimpleBulletin(R.raw.contact_check, AndroidUtilities.replaceTags(getString(R.string.GroupCallTabWasHiddenTitle)), getString(R.string.UndoNoCaps), () -> setCallsTabVisible(true))
+					.setDuration(Bulletin.DURATION_PROLONG)
+					.show();
+			})
+			.add(R.drawable.msg_delete, getString(R.string.DeleteAllCalls), true, () -> showDeleteAlert(true))
+			.show();
 	}
 
 	private View.OnClickListener onCallClick(CallLogRow row) {
@@ -982,7 +964,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			openCreateCall();
 		} else if (item.object instanceof CallLogRow) {
 			CallLogRow row = (CallLogRow) item.object;
-			if (simpleActionBar.isActionModeShowed()) {
+			if (header.isSelecting()) {
 				addOrRemoveSelectedDialog(row.calls, (CallCell) view);
 			} else if (row.call_id != 0 && !row.calls.isEmpty()) {
 				final boolean video = row.video;
@@ -1096,7 +1078,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				calls.clear();
 				loading = false;
 				endReached = true;
-				otherItem.setVisibility(View.GONE);
+				checkUi_header();
 				listView.adapter.update(true);
 			} else {
 				getMessagesController().deleteMessages(new ArrayList<>(selectedIds), null, null, 0, 0, checks[0], 0);
@@ -1133,7 +1115,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void hideActionMode(boolean animated) {
-		simpleActionBar.hideActionMode();
+		header.setSelecting(false);
 		selectedIds.clear();
 		for (int a = 0, N = listView.getChildCount(); a < N; a++) {
 			View child = listView.getChildAt(a);
@@ -1151,16 +1133,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			}
 		}
 		return false;
-	}
-
-	private void createActionMode() {
-		if (simpleActionBar.actionModeIsExist()) {
-			return;
-		}
-		final SimpleActionBarMenu actionMode = simpleActionBar.createActionMode();
-
-
-		actionMode.addItemWithWidth(delete, R.drawable.msg_delete, AndroidUtilities.dp(54), getString(R.string.Delete));
 	}
 
 	private boolean addOrRemoveSelectedDialog(ArrayList<TLRPC.Message> messages, CallCell cell) {
@@ -1188,18 +1160,15 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void showOrUpdateActionMode() {
-		boolean updateAnimated = false;
-		if (simpleActionBar.isActionModeShowed()) {
+		if (header.isSelecting()) {
 			if (selectedIds.isEmpty()) {
 				hideActionMode(true);
 				return;
 			}
-			updateAnimated = true;
 		} else {
-			createActionMode();
-			simpleActionBar.showActionMode();
+			header.setSelecting(true);
 		}
-		simpleActionBar.setActionModeCount(selectedIds.size(), updateAnimated);
+		header.setSelectedCount(selectedIds.size());
 	}
 
 	private void getCalls(int max_id, final int count) {
@@ -1336,13 +1305,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				resumeDelayedFragmentAnimation();
 			}
 			firstLoaded = true;
-			otherItem.setVisibility(calls.isEmpty() ? View.GONE : View.VISIBLE);
+			checkUi_header();
 			if (emptyView != null) {
 				emptyView.showTextView();
 			}
 			if (listView != null) {
 				listView.adapter.update(true);
 			}
+			loadMissedCalls();
 		}), ConnectionsManager.RequestFlagFailOnServerErrors);
 		getConnectionsManager().bindRequestToGuid(reqId, classGuid);
 	}
@@ -1422,18 +1392,20 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void checkUi_listViewPadding() {
-		BaseFragmentSimpleGlass.setListViewParams(listView, mSystemInsets.top, mSystemInsets.bottom,
-			ActionBar.getCurrentActionBarHeight() + (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)), additionNavigationBarHeight);
+		final int panel = (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7));
+		header.setTopInset(inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout() ? 0 : mSystemInsets.top);
+		header.setGap(panel);
+		AndroidUtilities.setViewLayoutMargins(listLayout, 0, header.getListMargin(), 0, 0);
+		listView.setPadding(0, header.getListPadding() + dp(9), 0, navigationBarHeight + additionNavigationBarHeight + dp(88));
 
-		actionBarBackground.getLayoutParams().height = mSystemInsets.top
-			+ ActionBar.getCurrentActionBarHeight() + simpleActionBar.getExtraHeight()
-			+ (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7));
+		// the panel's glass starts 21dp in
+		((ViewGroup.MarginLayoutParams) topPanelLayout.getLayoutParams()).topMargin = header.getBarBottom() - dp(14) - dp(7);
+		emptyView.setPadding(0, header.getListPadding(), 0, navigationBarHeight + additionNavigationBarHeight);
+	}
 
-		// its glass 7dp under the header's buttons
-		((ViewGroup.MarginLayoutParams) topPanelLayout.getLayoutParams()).topMargin = BaseFragmentSimpleGlass.getPillGlassTop(mSystemInsets.top) - dp(14) - dp(7);
-		((ViewGroup.MarginLayoutParams) emptyView.getLayoutParams()).topMargin = mSystemInsets.top + ActionBar.getCurrentActionBarHeight();
-
-		emptyView.setPadding(0, 0, 0, navigationBarHeight + additionNavigationBarHeight);
+	@Override
+	public int getNavigationBarColor() {
+		return EntryStyle.navigationBarColor();
 	}
 
 	@Override
@@ -1443,7 +1415,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 	@Override
 	public boolean onBackPressed(boolean invoked) {
-		if (simpleActionBar.isActionModeShowed()) {
+		if (header.isSelecting()) {
 			if (invoked) hideActionMode(true);
 			return false;
 		}
@@ -1860,9 +1832,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 		getUserConfig().setShowCallsTab(visible);
 		listView.adapter.update(true);
-		if (otherItem != null) {
-			otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
-		}
 		NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
 	}
 
@@ -1913,14 +1882,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
     private void cellDelegateThemeColors() {
         if (listView != null) {
-        	int count = listView.getChildCount();
-        	for (int a = 0; a < count; a++) {
-        		View child = listView.getChildAt(a);
-        		if (child instanceof CallCell) {
-        			CallCell cell = (CallCell) child;
-        			cell.profileSearchCell.update(0);
-        		}
-        	}
+            listView.adapter.update(true);
         }
     }
 

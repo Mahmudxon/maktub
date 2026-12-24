@@ -72,6 +72,7 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.bots.ChannelAffiliateProgramsFragment;
 import org.telegram.ui.Wallet.WalletDiamondView;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 
@@ -810,7 +811,12 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
                 AmountUtils.Amount.fromNano(requiredAmount.asNano() - balance.asNano(), AmountUtils.Currency.TON).asFormatString()));
 
             // Gram are never topped up via Fragment: no hint on where to add funds, the sheet only closes.
-            headerView.subtitleView.setVisibility(View.GONE);
+            if (OfficialAppNote.needed()) {
+                headerView.subtitleView.setText(getString(R.string.MaktubPurchaseGram));
+                headerView.subtitleView.setPadding(dp(24), 0, dp(24), 0);
+            } else {
+                headerView.subtitleView.setVisibility(View.GONE);
+            }
             actionBar.setTitle(getTitle());
 
             footerView = new FrameLayout(context);

@@ -19,11 +19,14 @@ import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.EntryStyle;
 
 public class CodeFieldContainer extends LinearLayout {
     public final static int TYPE_PASSCODE = 10;
 
     Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     float strokeWidth;
     public boolean ignoreOnTextChange;
@@ -37,10 +40,43 @@ public class CodeFieldContainer extends LinearLayout {
         setOrientation(HORIZONTAL);
     }
 
+    private boolean fillWidth;
+
+    /** The cells share the full width of the container, as on the sign-in sheets. */
+    public void setFillWidth(boolean fillWidth) {
+        this.fillWidth = fillWidth;
+        setGravity(Gravity.CENTER);
+        setLayoutDirection(LAYOUT_DIRECTION_LTR);
+    }
+
+    private void layoutCells(int width) {
+        int count = 0;
+        for (int i = 0; codeField != null && i < codeField.length; i++) {
+            if (codeField[i].getVisibility() != GONE) {
+                count++;
+            }
+        }
+        if (count == 0 || width <= 0) {
+            return;
+        }
+        final int gap = AndroidUtilities.dp(8);
+        final int cell = Math.min((width - gap * (count - 1)) / count, AndroidUtilities.dp(72));
+        for (int i = 0; i < codeField.length; i++) {
+            final LayoutParams lp = (LayoutParams) codeField[i].getLayoutParams();
+            lp.width = cell;
+            lp.height = AndroidUtilities.dp(EntryStyle.cellHeight());
+            lp.rightMargin = i != codeField.length - 1 ? gap : 0;
+            codeField[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
+        }
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (fillWidth) {
+            layoutCells(MeasureSpec.getSize(widthMeasureSpec));
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        paint.setStrokeWidth(strokeWidth = AndroidUtilities.dp(1.5f));
+        paint.setStrokeWidth(strokeWidth = AndroidUtilities.dp(2));
     }
 
     @Override
@@ -57,17 +93,21 @@ public class CodeFieldContainer extends LinearLayout {
                     }
                 }
                 float successProgress = codeField.getSuccessProgress();
-                int focusClr = ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteInputField), Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), codeField.getFocusedProgress());
+                final float radius = Math.min(AndroidUtilities.dp(EntryStyle.cellRadius()), child.getWidth() * .32f);
+                fillPaint.setColor(MaktubTokens.color(MaktubTokens.FIELD));
+                AndroidUtilities.rectTmp.set(child.getLeft(), child.getTop(), child.getRight(), child.getBottom());
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, fillPaint);
+                int focusClr = Theme.multAlpha(MaktubTokens.color(MaktubTokens.PRIMARY), codeField.getFocusedProgress());
                 int errorClr = ColorUtils.blendARGB(focusClr, Theme.getColor(Theme.key_text_RedBold), codeField.getErrorProgress());
                 paint.setColor(ColorUtils.blendARGB(errorClr, Theme.getColor(Theme.key_checkbox), successProgress));
                 AndroidUtilities.rectTmp.set(child.getLeft(), child.getTop(), child.getRight(), child.getBottom());
-                AndroidUtilities.rectTmp.inset(strokeWidth, strokeWidth);
+                AndroidUtilities.rectTmp.inset(strokeWidth / 2f, strokeWidth / 2f);
                 if (successProgress != 0) {
                     float offset = -Math.max(0, strokeWidth * (codeField.getSuccessScaleProgress() - 1f));
                     AndroidUtilities.rectTmp.inset(offset, offset);
                 }
 
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(4), AndroidUtilities.dp(4), paint);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, radius - strokeWidth / 2f, radius - strokeWidth / 2f, paint);
             }
         }
         super.dispatchDraw(canvas);

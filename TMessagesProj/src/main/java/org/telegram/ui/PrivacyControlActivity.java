@@ -1831,7 +1831,7 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
                     setAvatarCell.setBackgroundDrawable(Theme.getSelectorDrawable(false));
                     setAvatarCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
                     cameraDrawable = new RLottieDrawable(R.raw.camera_outline, dp(50), dp(50), false, null);
-                    setAvatarCell.imageView.setTranslationX(-dp(8));
+                    setAvatarCell.imageView.setTranslationX(0);
                     setAvatarCell.imageView.setAnimation(cameraDrawable);
                     view = setAvatarCell;
                     break;
@@ -2148,8 +2148,7 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
                     } else if (position == giftTypesInfoRow) {
                         privacyCell.setText(LocaleController.getString(R.string.PrivacyGiftsTypeInfo));
                     }
-                    ThemeBind.backgroundColor(privacyCell, Theme.key_windowBackgroundGray);
-                    break;
+                                        break;
                 case 2:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == sectionRow) {

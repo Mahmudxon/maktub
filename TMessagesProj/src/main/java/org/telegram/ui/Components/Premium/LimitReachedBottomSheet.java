@@ -111,6 +111,7 @@ import org.telegram.ui.Stories.ChannelBoostUtilities;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.StoryRecorder;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -656,7 +657,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 dismiss();
                 return;
             }
-            if (UserConfig.getInstance(currentAccount).isPremium() || MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() || isVeryLargeFile) {
+            if (OfficialAppNote.needed() || UserConfig.getInstance(currentAccount).isPremium() || MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() || isVeryLargeFile) {
                 dismiss();
                 return;
             }
@@ -674,6 +675,10 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         });
         premiumButtonView.overlayTextView.setOnClickListener(v -> {
             if (premiumButtonSetSubscribe) {
+                if (OfficialAppNote.needed()) {
+                    dismiss();
+                    return;
+                }
                 if (parentFragment == null) return;
                 BaseFragment.BottomSheetParams params = new BaseFragment.BottomSheetParams();
                 params.transitionFromLeft = true;
@@ -933,7 +938,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
     public void updatePremiumButtonText() {
         if (premiumButtonSetSubscribe) {
-            premiumButtonView.setOverlayText(getString(R.string.InvitePremiumBlockedSubscribe), false, false);
+            premiumButtonView.setOverlayText(getString(OfficialAppNote.needed() ? R.string.OK : R.string.InvitePremiumBlockedSubscribe), false, false);
         } else if (type == TYPE_BOOSTS_FOR_USERS || type == TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS || isMiniBoostBtnForAdminAvailable()) {
             if (BoostRepository.isMultiBoostsAvailable()) {
                 premiumButtonView.buttonTextView.setText(canApplyBoost != null && canApplyBoost.alreadyActive ?
@@ -964,7 +969,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             spannableStringBuilder.setSpan(new ColoredImageSpan(R.drawable.msg_copy_filled), 0, 1, 0);
             spannableStringBuilder.append(getString(R.string.CopyLink));
             premiumButtonView.buttonTextView.setText(spannableStringBuilder);
-        } else if (UserConfig.getInstance(currentAccount).isPremium() || MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() || isVeryLargeFile) {
+        } else if (OfficialAppNote.needed() || UserConfig.getInstance(currentAccount).isPremium() || MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() || isVeryLargeFile) {
             premiumButtonView.buttonTextView.setText(getString(R.string.OK));
             premiumButtonView.hideIcon();
         } else {
@@ -1020,7 +1025,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
     private void updateButton() {
         if (premiumButtonSetSubscribe) {
-            premiumButtonView.setOverlayText(getString(R.string.InvitePremiumBlockedSubscribe), false, false);
+            premiumButtonView.setOverlayText(getString(OfficialAppNote.needed() ? R.string.OK : R.string.InvitePremiumBlockedSubscribe), false, false);
         } else if (type == TYPE_BOOSTS_FOR_USERS || type == TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS || isMiniBoostBtnForAdminAvailable()) {
             if (!canApplyBoost.canApply && !canApplyBoost.empty || canApplyBoost.boostedNow || canApplyBoost.alreadyActive) {
                 if (canApplyBoost.canApply) {
@@ -1940,7 +1945,11 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         params.allowNestedScroll = false;
                         parentFragment.showAsSheet(new PremiumPreviewFragment("invite_privacy"), params);
                     });
-                    addView(premiumButtonView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 4 + backgroundPaddingLeft / AndroidUtilities.density, 0, 4 + backgroundPaddingLeft / AndroidUtilities.density, 18));
+                    if (OfficialAppNote.needed()) {
+                        addView(new OfficialAppNote(context, R.string.MaktubPurchasePremium, resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 20, 18));
+                    } else {
+                        addView(premiumButtonView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 4 + backgroundPaddingLeft / AndroidUtilities.density, 0, 4 + backgroundPaddingLeft / AndroidUtilities.density, 18));
+                    }
 
                     TextView or = new TextView(context) {
                         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1987,6 +1996,9 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 } else {
                     ((MarginLayoutParams) description.getLayoutParams()).bottomMargin = dp(8);
                     premiumButtonSetSubscribe = true;
+                    if (OfficialAppNote.needed()) {
+                        addView(new OfficialAppNote(context, R.string.MaktubPurchasePremium, resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 20, 8));
+                    }
                 }
 
                 updatePremiumButtonText();
@@ -2181,6 +2193,10 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 ((MarginLayoutParams) title.getLayoutParams()).bottomMargin = dp(6);
                 ((MarginLayoutParams) title.getLayoutParams()).topMargin = dp(12);
             }
+            if (OfficialAppNote.needed() && isPremiumLimit() && !premiumLocked && !isVeryLargeFile && !UserConfig.getInstance(currentAccount).isPremium()) {
+                ((MarginLayoutParams) description.getLayoutParams()).bottomMargin = dp(8);
+                addView(new OfficialAppNote(context, R.string.MaktubPurchasePremium, resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 12));
+            }
             updatePremiumButtonText();
         }
 
@@ -2222,6 +2238,12 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
     protected int channelColorLevelMin() {
         return 0;
+    }
+
+    /** A limit that Premium raises: not boosts of a chat and not a privacy restriction. */
+    private boolean isPremiumLimit() {
+        return type != TYPE_FEATURES && type != TYPE_BOOSTS_FOR_USERS && type != TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS && !isMiniBoostBtnForAdminAvailable()
+            && type != TYPE_ADD_MEMBERS_RESTRICTED && type != TYPE_CALL_RESTRICTED;
     }
 
     private String getBoostsTitleString() {
@@ -2583,7 +2605,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             if (type != TYPE_BOOSTS_FOR_USERS || ChatObject.hasAdminRights(getChat())) {
                 topPadding = .24f;
                 linkRow = rowCount++;
-                if (MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get()) {
+                if (!OfficialAppNote.needed() && MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get()) {
                     bottomRow = rowCount++;
                 }
             }

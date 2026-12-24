@@ -53,6 +53,8 @@ import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -272,6 +274,7 @@ public class DataSettingsActivity extends BaseFragment {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(LocaleController.getString(R.string.DataSettings));
+        simpleActionBar.setLargeTitle(true);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -663,10 +666,10 @@ public class DataSettingsActivity extends BaseFragment {
                     TextCell textCell = (TextCell) holder.itemView;
                     if (position == storageUsageRow) {
                         if (storageUsageLoading) {
-                            textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.StorageUsage), "", false, R.drawable.msg_filled_storageusage, 0xFF4F85F6, 0xFF3568E8, false);
+                            SettingsRows.value(textCell, LocaleController.getString(R.string.StorageUsage), "", SettingsIcons.DATA, false, true);
                             textCell.setDrawLoading(true, 45, updateStorageUsageAnimated);
                         } else {
-                            textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.StorageUsage), storageUsageSize <= 0 ? "" : AndroidUtilities.formatFileSize(storageUsageSize), true, R.drawable.msg_filled_storageusage, 0xFF4F85F6, 0xFF3568E8, false);
+                            SettingsRows.value(textCell, LocaleController.getString(R.string.StorageUsage), storageUsageSize <= 0 ? "" : AndroidUtilities.formatFileSize(storageUsageSize), SettingsIcons.DATA, true, true);
                             textCell.setDrawLoading(false, 45, updateStorageUsageAnimated);
                         }
                         updateStorageUsageAnimated = false;
@@ -680,7 +683,7 @@ public class DataSettingsActivity extends BaseFragment {
                             statsController.getSentBytesCount(1, StatsController.TYPE_TOTAL) +
                             statsController.getSentBytesCount(2, StatsController.TYPE_TOTAL)
                         );
-                        textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.NetworkUsage), AndroidUtilities.formatFileSize(size), true, R.drawable.msg_filled_datausage, 0xFF55CA47, 0xFF27B434, false);
+                        SettingsRows.value(textCell, LocaleController.getString(R.string.NetworkUsage), AndroidUtilities.formatFileSize(size), SettingsIcons.MOBILE_DATA, true, storageNumRow >= 0);
                     } else if (position == storageNumRow) {
                         String dir = storageDirs.get(0).getAbsolutePath();
                         if (!TextUtils.isEmpty(SharedConfig.storageCacheDir)) {
@@ -693,14 +696,13 @@ public class DataSettingsActivity extends BaseFragment {
                             }
                         }
                         final String value = dir == null || dir.contains("/storage/emulated/") ? LocaleController.getString(R.string.InternalStorage) : LocaleController.getString(R.string.SdCard);
-                        textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.StoragePath), value, true, R.drawable.msg_filled_sdcard, 0xFFF09F1B, 0xFFE18A11, false);
+                        SettingsRows.value(textCell, LocaleController.getString(R.string.StoragePath), value, SettingsIcons.FILE, true, false);
                     }
-                    // the same text inset as the colorful rows of the main settings screen, which have no dividers
-                    textCell.setOffsetFromImage(64);
                     break;
                 }
                 case 1: {
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
+                    textCell.setOpensScreen(position == proxyRow);
                     textCell.setCanDisable(false);
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     if (position == useLessDataForCallsRow) {
@@ -912,7 +914,7 @@ public class DataSettingsActivity extends BaseFragment {
                     view = new TextSettingsCell(mContext);
                     break;
                 case 2:
-                    view = new HeaderCell(mContext, 22);
+                    view = new HeaderCell(mContext);
                     break;
                 case 3:
                     view = new TextCheckCell(mContext);

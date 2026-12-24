@@ -116,7 +116,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.Paint.PersistColorPalette;
 import org.telegram.ui.Gifts.GiftRecipientSheet;
-import org.telegram.ui.Components.ProfileGooeyView;
 import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -128,6 +127,14 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.voip.VoIPHelper;
+import org.telegram.messenger.ads.FeedAds;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.settings.SettingsHeaderView;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsProfileCard;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
@@ -160,7 +167,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private SizeNotifierFrameLayout contentView;
     private UniversalRecyclerView listView;
 
-    private ActionBarMenuItem searchItem, otherItem;
+    private ActionBarMenuItem searchItem;
     private String query;
     private ProfileActivity.SearchAdapter search;
 
@@ -171,17 +178,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TLRPC.FileLocation avatarBig;
     private ImageLocation uploadingImageLocation;
 
-    private FrameLayout topView;
+    private View headerSpace;
+    private SettingsHeaderView headerView;
+    private SettingsProfileCard profileCard;
     private FrameLayout avatarContainer;
-    private FrameLayout avatarTouchView;
-    private ProfileGooeyView avatarGooey;
     private AvatarDrawable avatarDrawable;
     private BackupImageView avatarView;
-    private FrameLayout cameraButton;
-    private FrameLayout cameraBackground;
-    private ImageView cameraImageView;
-    private TextView titleView;
-    private TextView subtitleView;
     private TextView versionView;
     public boolean hasMainTabs;
 
@@ -239,8 +241,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         contentView = new SizeNotifierFrameLayout(context) {
             @Override
             protected void dispatchDraw(Canvas canvas) {
-                // the place of the avatar in the list also changes without scroll: item animations, adapter updates
-                updateAvatarHide();
                 super.dispatchDraw(canvas);
                 glassEngine.invalidate();
                 if (!hasMainTabs) {
@@ -260,23 +260,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         };
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        leftButtonIsBack = true; // the view may be rebuilt (theme, language): checkUi_menuItems swaps it to QR again
-        simpleActionBar.setTitle(getString(R.string.Settings));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
-                    if (hasMainTabs) {
-                        // no back on the main tab: the left button opens the QR code (with the search open, the action bar closes it instead)
-                        final Bundle args = new Bundle();
-                        args.putLong("user_id", getUserConfig().getClientUserId());
-                        args.putBoolean(QrShareActivity.ARG_IMMEDIATE, true);
-                        presentFragment(new QrShareActivity(args));
-                    } else {
-                        finishFragment();
-                    }
-                } else if (id == 2) {
-                    presentSettingFragment(new LogoutActivity());
+                    finishFragment();
                 }
             }
         });
@@ -307,10 +295,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         });
         searchItem.setSearchFieldHint(getString(R.string.Search));
 
-        otherItem = menu.addItem(1, R.drawable.ic_ab_other);
-        otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
-        otherItem.addSubItem(2, R.drawable.msg_leave, getString(R.string.LogOut));
-
         search = new ProfileActivity.SearchAdapter(this, context) {
             @Override
             public void notifyDataSetChanged() {
@@ -330,7 +314,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 updateActionBarVisible();
-                updateAvatarHide();
+                updateHeaderProgress();
                 if (listView.scrollingByUser) {
                     AndroidUtilities.hideKeyboard(fragmentView);
                 }
@@ -339,15 +323,39 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    snapAvatarHide();
+                    snapHeader();
                 }
             }
         });
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         actionBarFadeView = new View(context);
-        actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));
+        actionBarFadeView.setBackground(new SettingsHeaderView.PageFade(resourceProvider));
         contentView.addView(actionBarFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+
+        headerSpace = new View(context);
+        headerView = new SettingsHeaderView(context, !hasMainTabs, resourceProvider, new SettingsHeaderView.Delegate() {
+            @Override
+            public void onBackClick() {
+                finishFragment();
+            }
+
+            @Override
+            public void onSearchClick() {
+                simpleActionBar.setVisibility(View.VISIBLE); // a hidden field takes no focus
+                simpleActionBar.openSearchField(true);
+            }
+
+            @Override
+            public void onQrClick() {
+                final Bundle args = new Bundle();
+                args.putLong("user_id", getUserConfig().getClientUserId());
+                args.putBoolean(QrShareActivity.ARG_IMMEDIATE, true);
+                presentFragment(new QrShareActivity(args));
+            }
+        });
+        contentView.addView(headerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        // only the search is left of the bar, the header has the rest
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
         imageUpdater = new ImageUpdater(true, ImageUpdater.FOR_TYPE_USER, true);
@@ -355,19 +363,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         imageUpdater.parentFragment = this;
         imageUpdater.setDelegate(this);
 
-        topView = new FrameLayout(context);
-
-        // the avatar is drawn above the list, where it can hide into the camera cutout as in the profile;
-        // this view in the list takes its touches, its place and its press scale
-        avatarTouchView = new FrameLayout(context) {
-            @Override
-            public void setScaleX(float scaleX) {
-                super.setScaleX(scaleX);
-                updateAvatarHide();
-            }
-        };
-        topView.addView(avatarTouchView, LayoutHelper.createFrame(120, 120, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 23 - 12, 0, 0));
-        avatarTouchView.setOnClickListener(v -> {
+        profileCard = new SettingsProfileCard(context, resourceProvider, v -> presentSettingFragment(new UserInfoActivity()));
+        profileCard.setOnClickListener(v -> {
+            final Bundle args = new Bundle();
+            args.putLong("user_id", getUserConfig().getClientUserId());
+            args.putBoolean("my_profile", true);
+            presentSettingFragment(new ProfileActivity(args, null));
+        });
+        avatarContainer = profileCard.avatarContainer;
+        avatarContainer.setOnClickListener(v -> {
             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
             if (user == null) {
                 user = UserConfig.getInstance(currentAccount).getCurrentUser();
@@ -381,24 +385,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             }, 0);
         });
-        ScaleStateListAnimator.apply(avatarTouchView);
-        topView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateAvatarHide());
-
-        avatarGooey = new ProfileGooeyView(context) {
-            @Override
-            public boolean dispatchTouchEvent(MotionEvent ev) {
-                return false;
-            }
-        };
-        avatarContainer = new FrameLayout(context);
-        avatarContainer.setPivotX(0);
-        avatarContainer.setPivotY(0);
-        avatarGooey.addView(avatarContainer, LayoutHelper.createFrame(90, 90, Gravity.TOP | Gravity.LEFT));
-        contentView.addView(avatarGooey, contentView.indexOfChild(listView) + 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        ScaleStateListAnimator.apply(avatarContainer);
 
         avatarDrawable = new AvatarDrawable();
         avatarView = new BackupImageView(context);
-        avatarView.setRoundRadius(dp(90));
+        avatarView.setRoundRadius(dp(SettingsProfileCard.AVATAR_SIZE));
         avatarContainer.addView(avatarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         avatarProgressView = new RadialProgressView(context) {
@@ -417,43 +408,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 super.onDraw(canvas);
             }
         };
-        avatarProgressView.setSize(AndroidUtilities.dp(26));
+        avatarProgressView.setSize(AndroidUtilities.dp(22));
         avatarProgressView.setProgressColor(0xffffffff);
         avatarProgressView.setNoProgress(false);
         avatarContainer.addView(avatarProgressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         showAvatarProgress(false, false);
-
-        cameraButton = new FrameLayout(context);
-        ThemeBind.fillBackground(cameraButton, Theme.createCircleDrawable(dp(32), getThemedColor(Theme.key_windowBackgroundGray)), ThemeBind.of(Theme.key_windowBackgroundGray), getResourceProvider());
-        cameraButton.setPadding(dp(2), dp(2), dp(2), dp(2));
-        cameraBackground = new FrameLayout(context);
-        ThemeBind.fillBackground(cameraBackground, Theme.createCircleDrawable(dp(30), getThemedColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton), getResourceProvider());
-        cameraImageView = new ImageView(context);
-        cameraImageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        cameraImageView.setImageResource(R.drawable.filled_premium_camera);
-        cameraBackground.addView(cameraImageView, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
-        cameraButton.addView(cameraBackground, LayoutHelper.createFrame(30, 30));
-        // over the avatar, so it scales and hides with it; its touches go to the place of the avatar in the list
-        // over the avatar layer, not in it: the goo is made of the avatar only. It follows the avatar
-        // (at its bottom right, past its edge), its touches go to the place of the avatar in the list
-        cameraButton.setPivotX(0);
-        cameraButton.setPivotY(0);
-        contentView.addView(cameraButton, contentView.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.TOP));
-
-        titleView = new TextView(context);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
-        titleView.setTypeface(AndroidUtilities.bold());
-        titleView.setGravity(Gravity.CENTER);
-        titleView.setSingleLine();
-        titleView.setEllipsize(TextUtils.TruncateAt.END);
-        topView.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 16, 138.333f - 12, 16, 0));
-
-        subtitleView = new TextView(context);
-        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        subtitleView.setGravity(Gravity.CENTER);
-        subtitleView.setSingleLine();
-        subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-        topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 168 - 12, 0, 0));
 
         versionView = new TextView(context);
         versionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -481,7 +440,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         listView.adapter.update(false);
         setInfo();
         updateColors();
-        checkUi_menuItems();
+        updateSearchFactor(0);
 
         simpleActionBar.setBackground(null);
         updateActionBarFadeHeight(mSystemInsets.top);
@@ -526,16 +485,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         avatarDrawable.setInfo(user);
         avatarView.setForUserOrChat(user, avatarDrawable);
-        titleView.setText(UserObject.getUserName(user));
-        final StringBuilder sb = new StringBuilder();
-        if (user != null) {
-            sb.append(PhoneFormat.getInstance().format("+" + user.phone));
-        }
-        final String username = UserObject.getPublicUsername(user);
-        if (username != null) {
-            sb.append(" • @").append(username);
-        }
-        subtitleView.setText(sb);
+        profileCard.setUser(user);
 
         versionView.setText(getVersionName());
     }
@@ -544,8 +494,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private int lastNavigationBarColor;
 
     public void updateColors() {
-        titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        headerView.updateColors();
+        profileCard.updateColors();
         searchItem.updateColor();
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
@@ -579,7 +529,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             final View firstChild = listView.getChildAt(0);
             visible = (
                 listView.getChildAdapterPosition(firstChild) > 0 ||
-                firstChild.getY() + firstChild.getHeight() < simpleActionBar.getHeight()
+                firstChild.getY() + firstChild.getHeight() < listView.getPaddingTop() - dp(12) + ActionBar.getCurrentActionBarHeight()
             );
         } else {
             visible = false;
@@ -594,7 +544,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (!animated) {
             setActionBarVisibilityFactor(visible ? 1f : 0f);
         } else {
-            actionBarVisibleAnimator = ValueAnimator.ofFloat(simpleActionBar.getTitlesAlpha(), visible ? 1.0f : 0.0f);
+            actionBarVisibleAnimator = ValueAnimator.ofFloat(actionBarFadeView.getAlpha(), visible ? 1.0f : 0.0f);
             actionBarVisibleAnimator.addUpdateListener(a -> {
                 final float t = (float) a.getAnimatedValue();
                 setActionBarVisibilityFactor(t);
@@ -613,98 +563,52 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
     }
 
+    @Override
+    public void onBecomeFullyVisible() {
+        super.onBecomeFullyVisible();
+        FeedAds.getInstance().refreshPrivacyOptions(getParentActivity(), () -> {
+            if (listView != null) {
+                listView.adapter.update(true);
+            }
+        });
+    }
+
     private void setActionBarVisibilityFactor(float factor) {
-        simpleActionBar.setTitlesAlpha(factor);
         if (actionBarFadeView != null) {
             actionBarFadeView.setAlpha(factor);
         }
     }
 
-    /**
-     * Moves the avatar after its place in the list and hides it into the camera cutout while the list
-     * scrolls it up, as the profile does with its collapsing header.
-     */
-    private void updateAvatarHide() {
-        if (avatarGooey == null || avatarContainer == null) {
-            return;
-        }
-        float y = avatarTouchView.getHeight() / 2f;
-        float alpha = 1f;
-        View view = avatarTouchView;
-        while (view != null && view != fragmentView && view.getParent() instanceof View) {
-            y += view.getY();
-            alpha *= view.getAlpha();
-            view = (View) view.getParent();
-        }
-        if (view != fragmentView || !avatarTouchView.isAttachedToWindow() || avatarTouchView.getHeight() == 0) {
-            if (avatarHideShown != 0) {
-                avatarHideShown = 0;
-                avatarGooey.setHideProgress(1f);
-                cameraButton.setAlpha(0f);
+    /** How far the list has scrolled the large title away, px; the whole way when its place is off the screen. */
+    private float getHeaderScroll() {
+        final float extra = dp(SettingsHeaderView.EXPANDED_EXTRA);
+        for (int i = 0; i < listView.getChildCount(); i++) {
+            final View child = listView.getChildAt(i);
+            if (listView.getChildAdapterPosition(child) == 0) {
+                return MathUtils.clamp(listView.getPaddingTop() - child.getY(), 0, extra);
             }
-            return;
         }
-        // the center of the avatar: with the list at its top, and in the cutout
-        final float shownY = y - getListItemTop(topView) + listView.getPaddingTop();
-        final float hiddenY = avatarGooey.getHiddenAvatarCenterY(-dp(16));
-        // the avatar goes with the list, it must not run into the name below it
-        final float shown = MathUtils.clamp((y - hiddenY) / Math.max(1, shownY - hiddenY), 0f, 1f);
-        final float centerY = Math.max(y, hiddenY);
-        avatarListY = y;
-        avatarShownY = shownY;
-        avatarHiddenY = hiddenY;
-
-        final float size = dp(90);
-        final float scale = AndroidUtilities.lerp(dp(avatarGooey.getHiddenAvatarSizeDp()), size, shown) / size * avatarTouchView.getScaleX();
-        final float translationX = avatarGooey.getWidth() / 2f - size * scale / 2f;
-        if (centerY == avatarHideCenterY && scale == avatarHideScale && shown == avatarHideShown && alpha == avatarGooey.getAlpha() && translationX == avatarContainer.getTranslationX()) {
-            return; // called on each draw: no invalidation without changes
-        }
-        avatarHideCenterY = centerY;
-        avatarHideScale = scale;
-        avatarHideShown = shown;
-        avatarGooey.setAlpha(alpha);
-        avatarContainer.setScaleX(scale);
-        avatarContainer.setScaleY(scale);
-        avatarContainer.setTranslationX(translationX);
-        avatarContainer.setTranslationY(centerY - size * scale / 2f);
-        cameraButton.setAlpha(alpha * MathUtils.clamp(AndroidUtilities.ilerp(shown, 0.75f, 1f), 0f, 1f));
-        cameraButton.setScaleX(scale);
-        cameraButton.setScaleY(scale);
-        cameraButton.setTranslationX(translationX + dp(60) * scale);
-        cameraButton.setTranslationY(centerY - size * scale / 2f + dp(60) * scale);
-        avatarGooey.setHideProgress(1f - shown);
+        return listView.getChildCount() == 0 ? 0 : extra;
     }
 
-    private float avatarHideCenterY, avatarHideScale, avatarHideShown = -1;
-    /** The center of the avatar in the list, at the top of the list and in the cutout, from the last update. */
-    private float avatarListY, avatarShownY, avatarHiddenY;
-
-    /** The list does not stop with the avatar half hidden: it scrolls on to the shown or the hidden avatar. */
-    private void snapAvatarHide() {
-        if (avatarGooey == null || searchItem != null && searchItem.isSearchFieldVisible2() || avatarHideShown <= 0 || avatarHideShown >= 1) {
-            return;
-        }
-        if (avatarHideShown >= 0.5f) {
-            listView.smoothScrollBy(0, (int) -(avatarShownY - avatarListY), CubicBezierInterpolator.EASE_OUT_QUINT);
-        } else {
-            listView.smoothScrollBy(0, (int) Math.ceil(avatarListY - avatarHiddenY), CubicBezierInterpolator.EASE_OUT_QUINT);
+    private void updateHeaderProgress() {
+        if (SettingsHeaderView.EXPANDED_EXTRA > 0 && !searchItem.isSearchFieldVisible2()) {
+            headerView.setProgress(getHeaderScroll() / dp(SettingsHeaderView.EXPANDED_EXTRA));
         }
     }
 
-    /** Top of the list item holding {@code view}, in the list. */
-    private float getListItemTop(View view) {
-        float top = 0;
-        while (view != null && view != listView && view.getParent() instanceof View) {
-            top += view.getY();
-            view = (View) view.getParent();
+    /** The list does not stop with the large title half hidden. */
+    private void snapHeader() {
+        final float extra = dp(SettingsHeaderView.EXPANDED_EXTRA), scroll = getHeaderScroll();
+        if (searchItem.isSearchFieldVisible2() || scroll <= 0 || scroll >= extra) {
+            return;
         }
-        return top;
+        listView.smoothScrollBy(0, (int) (scroll < extra / 2f ? -scroll : Math.ceil(extra - scroll)), CubicBezierInterpolator.EASE_OUT_QUINT);
     }
 
     private void updateActionBarFadeHeight(int insetTop) {
         if (actionBarFadeView == null) return;
-        int height = insetTop + ActionBar.getCurrentActionBarHeight();
+        int height = insetTop + ActionBar.getCurrentActionBarHeight() + dp(SettingsHeaderView.PageFade.FADE);
         ViewGroup.LayoutParams params = actionBarFadeView.getLayoutParams();
         if (params.height != height) {
             params.height = height;
@@ -720,7 +624,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
-        items.add(UItem.asCustomShadow(topView, 200 - 12));
+        items.add(UItem.asCustomShadow(headerSpace, Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density) + SettingsHeaderView.EXPANDED_EXTRA - (SettingsHeaderView.EXPANDED_EXTRA > 0 ? 0 : 12)));
+        items.add(UItem.asCustom(profileCard, LayoutHelper.WRAP_CONTENT));
+        items.add(UItem.asShadow(null));
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -794,16 +700,29 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
-        items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
-        items.add(SettingCell.Factory.of(5, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.SettingsNotifications), getString(R.string.SettingsNotificationsInfo)));
-        items.add(SettingCell.Factory.of(6, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
-        items.add(SettingCell.Factory.of(7, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
-        items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
-        items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
-        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
+        // the own profile and the account's details are behind the card at the top
+        items.add(row(3, R.drawable.settings_privacy, R.string.SettingsPrivacySecurity, getString(R.string.MaktubSettingsPrivacyInfo)));
+        items.add(row(5, R.drawable.settings_sounds, R.string.SettingsNotifications, getString(R.string.MaktubSettingsNotificationsInfo)));
+        items.add(row(6, R.drawable.settings_data, R.string.SettingsData, getString(R.string.MaktubSettingsDataInfo)));
+        items.add(UItem.asShadow(null));
 
+        final int sessions = getMessagesController().lastKnownSessionsCount;
+        items.add(row(2, R.drawable.settings_chat, R.string.SettingsChat, getString(R.string.MaktubSettingsChatInfo)));
+        items.add(row(7, R.drawable.settings_folders, R.string.SettingsFolders, getFolderNames()));
+        if (sessions > 0) {
+            items.add(SettingCell.Factory.ofValue(8, R.drawable.settings_devices, getString(R.string.SettingsDevices), LocaleController.formatPluralString("MaktubActiveSessions", sessions)));
+        } else {
+            items.add(row(8, R.drawable.settings_devices, R.string.SettingsDevices, getString(R.string.SettingsDevicesInfo)));
+        }
+        items.add(SettingCell.Factory.ofValue(10, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
+        items.add(UItem.asShadow(null));
+
+        // not in the design: calls have no tab of their own, the rest are Telegram's settings and the ads' duty
+        items.add(row(27, R.drawable.settings_calls, R.string.Calls, null));
+        items.add(row(9, R.drawable.settings_power, R.string.SettingsPowerSaving, getString(R.string.SettingsPowerSavingInfo)));
+        if (FeedAds.getInstance().isPrivacyOptionsRequired()) {
+            items.add(row(28, R.drawable.settings_policy, R.string.MaktubAdPrivacy, getString(R.string.MaktubAdPrivacyInfo)));
+        }
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
@@ -848,7 +767,29 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
         }
 
+        items.add(UItem.asShadow(null));
+        items.add(row(29, R.drawable.msg_leave, R.string.LogOut, null));
+
         items.add(UItem.asCustomShadow(versionView));
+    }
+
+    private static UItem row(int id, int icon, int title, CharSequence subtitle) {
+        return SettingCell.Factory.of(id, SettingCell.TINTED, SettingCell.TINTED, icon, getString(title), subtitle);
+    }
+
+    /** "New, Groups, Channels", or what folders are for when there are none. */
+    private CharSequence getFolderNames() {
+        final StringBuilder names = new StringBuilder();
+        for (MessagesController.DialogFilter filter : getMessagesController().getDialogFilters()) {
+            if (filter.isDefault() || TextUtils.isEmpty(filter.name)) {
+                continue;
+            }
+            if (names.length() > 0) {
+                names.append(", ");
+            }
+            names.append(filter.name);
+        }
+        return names.length() > 0 ? names : getString(R.string.SettingsFoldersInfo);
     }
 
     private void presentSettingFragment(BaseFragment fragment) {
@@ -907,8 +848,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
         switch (item.id) {
-            case 1:
-                presentSettingFragment(new UserInfoActivity());
+            case 27: {
+                final Bundle args = new Bundle();
+                args.putBoolean("needFinishFragment", false);
+                presentSettingFragment(new CallLogActivity(args));
+                break;
+            }
+            case 28:
+                FeedAds.getInstance().showPrivacyOptions(getParentActivity());
+                break;
+            case 29:
+                presentSettingFragment(new LogoutActivity());
                 break;
             case 2:
                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
@@ -1058,6 +1008,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         navigationBarHeight = systemInsets.bottom;
         updateActionBarFadeHeight(systemInsets.top);
+        headerView.setTopInset(systemInsets.top);
         BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight);
         return WindowInsetsCompat.CONSUMED;
     }
@@ -1256,16 +1207,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     public static class SettingCell extends LinearLayout implements Theme.Colorable {
 
+        /** In place of an icon color: the icon is a glyph, painted by the skin. */
+        public static final int TINTED = 1;
+
         private final Theme.ResourcesProvider resourcesProvider;
-        private final Background iconBackground;
         private final FrameLayout iconLayout;
         private final ImageView iconView;
         private final LinearLayout textLayout;
         private final TextView titleView;
         private final TextView subtitleView;
         private final TextView valueView;
+        private final ImageView arrowView;
         private final boolean mini;
+        private int icon;
         private boolean hasBackground = true;
+        private boolean valueSubtitle;
+        private boolean needDivider;
 
         public SettingCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             this(context, resourcesProvider, false);
@@ -1277,45 +1234,85 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             this.resourcesProvider = resourcesProvider;
             this.mini = mini;
             setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            // supportsRtl is off in the manifest: the sides, the order and the gravity are mirrored by hand
+            final boolean rtl = LocaleController.isRTL;
+            final boolean chip = MaktubSkin.current() == MaktubSkin.DEFAULT;
+            final int side = chip ? 12 : MaktubTokens.cardPadding();
+            final int paddingStart = dp(mini ? 9 : side), paddingEnd = dp(mini ? 9 : chip ? 14 : side), paddingVertical = dp(mini ? 0 : 10);
+            setPadding(rtl ? paddingEnd : paddingStart, paddingVertical, rtl ? paddingStart : paddingEnd, paddingVertical);
 
             iconLayout = new FrameLayout(context);
-            iconLayout.setBackground(iconBackground = new Background());
-
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iconLayout.addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            iconLayout.addView(iconView, LayoutHelper.createFrame(chip ? 22 : 24, chip ? 22 : 24, Gravity.CENTER));
+            final int iconSize = chip ? mini ? 32 : 40 : 24;
+            final LayoutParams iconParams = new LayoutParams(dp(iconSize), dp(iconSize));
+            final int iconGap = dp(MaktubSkin.isOneUi() ? 16 : 14);
+            iconParams.leftMargin = rtl ? iconGap : 0;
+            iconParams.rightMargin = rtl ? 0 : iconGap;
+            addView(iconLayout, iconParams);
 
             textLayout = new LinearLayout(context);
             textLayout.setOrientation(VERTICAL);
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textRowTitle());
+            titleView.setTypeface(MaktubFonts.weight(500));
+            titleView.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
             subtitleView = new TextView(context);
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isOneUi() ? 14 : 13);
+            subtitleView.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
+            textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
+            addView(textLayout, rtl ? 0 : -1, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
             valueView = new TextView(context);
-            valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            if (LocaleController.isRTL) {
-                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 18, 0));
-            } else {
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
-                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
-            }
+            valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textBody());
+            valueView.setSingleLine();
+            valueView.setEllipsize(TextUtils.TruncateAt.END);
+            valueView.setMaxWidth(dp(190));
+            final LayoutParams valueParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            valueParams.leftMargin = rtl ? 0 : dp(10);
+            valueParams.rightMargin = rtl ? dp(10) : 0;
+            addView(valueView, rtl ? 0 : -1, valueParams);
+
+            // HyperOS marks the rows that open a page
+            arrowView = new ImageView(context);
+            arrowView.setScaleType(ImageView.ScaleType.CENTER);
+            arrowView.setScaleX(rtl ? -1 : 1);
+            arrowView.setVisibility(MaktubSkin.isHyperOs() && !mini ? VISIBLE : GONE);
+            final LayoutParams arrowParams = new LayoutParams(dp(18), dp(18));
+            arrowParams.leftMargin = rtl ? -dp(4) : dp(10);
+            arrowParams.rightMargin = rtl ? dp(10) : -dp(4);
+            addView(arrowView, rtl ? 0 : -1, arrowParams);
             updateColors();
+        }
+
+        private int color(int token) {
+            return MaktubTokens.color(token, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
         }
 
         @Override
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-            valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-            iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+            subtitleView.setTextColor(valueSubtitle && MaktubSkin.isOneUi() ? color(MaktubTokens.TERTIARY) : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            valueView.setTextColor(color(MaktubTokens.ON_SURFACE_VARIANT));
+            if (arrowView.getVisibility() == VISIBLE) {
+                arrowView.setImageDrawable(SettingsIcons.create(SettingsIcons.CHEVRON, 18, Theme.multAlpha(color(MaktubTokens.ON_SURFACE), 0.34f)));
+            }
+            final boolean chip = hasBackground && MaktubSkin.current() == MaktubSkin.DEFAULT;
+            iconLayout.setBackground(chip ? Theme.createCircleDrawable(dp(40), color(MaktubTokens.PRIMARY_CONTAINER)) : null);
+            final int ink = color(chip ? MaktubTokens.ON_PRIMARY_CONTAINER : MaktubTokens.ON_SURFACE);
+            final String path = hasBackground ? SettingsIcons.pathFor(icon) : null;
+            if (path != null) {
+                iconView.setColorFilter(null);
+                iconView.setImageDrawable(SettingsIcons.create(path, chip ? 22 : 24, ink));
+            } else {
+                iconView.setImageResource(icon);
+                iconView.setColorFilter(hasBackground ? new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_IN) : null);
+            }
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
@@ -1324,8 +1321,23 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             colors.add(Theme.key_windowBackgroundWhiteBlueText);
         }
 
-        private boolean twoLines;
+        /** The line under a row that is not the last of its card, One UI only. */
+        public void setNeedDivider(boolean needDivider) {
+            if (this.needDivider != needDivider) {
+                this.needDivider = needDivider;
+                invalidate();
+            }
+        }
 
+        @Override
+        protected void dispatchDraw(@NonNull Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (needDivider) {
+                MaktubRows.drawDivider(canvas, this, MaktubTokens.cardPadding() + (icon != 0 ? 24 + 16 : 0), Theme.dividerPaint);
+            }
+        }
+
+        /** An icon without colors is a picture of its own and is shown as it is; the others are painted by the skin. */
         public void set(
             int iconColorTop, int iconColorBottom, int icon,
             CharSequence title,
@@ -1333,16 +1345,21 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             CharSequence value
         ) {
             hasBackground = iconColorTop != 0 || iconColorBottom != 0;
+            this.icon = icon;
             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
-            titleView.setTranslationX(icon == 0 ? dp(2) : 0);
-            subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
-
-            iconBackground.setColor(iconColorTop, iconColorBottom);
-            iconView.setImageResource(icon);
             titleView.setText(title);
-            subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
+            subtitleView.setVisibility(!TextUtils.isEmpty(subtitle) ? View.VISIBLE : View.GONE);
             subtitleView.setText(subtitle);
+            valueSubtitle = false;
             setValue(value);
+            updateColors();
+        }
+
+        /** The current choice of the row: at its end in HyperOS, under the title in the others. */
+        public void setChoice(int icon, CharSequence title, CharSequence choice) {
+            final boolean atEnd = MaktubSkin.isHyperOs();
+            set(TINTED, TINTED, icon, title, atEnd ? null : choice, atEnd ? choice : null);
+            valueSubtitle = true;
             updateColors();
         }
 
@@ -1353,9 +1370,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            setMinimumHeight(dp(mini ? 44 : MaktubTokens.rowHeight()));
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? 60 : 50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             );
         }
 
@@ -1419,6 +1437,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                ((SettingCell) view).setNeedDivider(divider);
+                if (item.accent) {
+                    ((SettingCell) view).setChoice(item.iconResId, item.text, item.textValue);
+                    return;
+                }
                 int iconColorTop    = (int) item.longValue;
                 int iconColorBottom = (int) (item.longValue >>> 32);
                 ((SettingCell) view).set(
@@ -1443,6 +1466,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 item.subtext = subtitle;
                 item.textValue = value;
                 item.longValue = ((long) iconColorBottom << 32) | (iconColorTop & 0xFFFFFFFFL);
+                return item;
+            }
+
+            /** A row that shows its current choice, see {@link SettingCell#setChoice}. */
+            public static UItem ofValue(int id, int icon, CharSequence title, CharSequence choice) {
+                final UItem item = of(id, TINTED, TINTED, icon, title, null, choice);
+                item.accent = true;
                 return item;
             }
 
@@ -1724,26 +1754,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_SEARCH_PAGE_VISIBLE) {
-            checkUi_menuItems();
+            updateSearchFactor(factor);
         }
     }
 
-    private boolean leftButtonIsBack = true;
-
-    private void checkUi_menuItems() {
-        if (!hasMainTabs) {
-            return;
-        }
-        // the main tab has no back: the left button is the QR code, turning into back while the search is open
-        // (the bar swaps the icons inside the glass circle, so the title does not move)
-        final boolean back = simpleActionBar.isSearchFieldVisible();
-        if (back != leftButtonIsBack) {
-            leftButtonIsBack = back;
-            simpleActionBar.setBackButtonImageAnimated(back ? R.drawable.ic_ab_back : R.drawable.outline_header_qr_24);
-            simpleActionBar.setBackButtonContentDescription(getString(back ? R.string.AccDescrGoBack : R.string.QrCode));
-        }
+    /** The header gives way to the search field and comes back after it. */
+    private void updateSearchFactor(float factor) {
+        headerView.setAlpha(1f - factor);
+        headerView.setVisibility(factor < 1f ? View.VISIBLE : View.INVISIBLE);
+        simpleActionBar.setAlpha(factor);
+        simpleActionBar.setVisibility(factor > 0 || simpleActionBar.isSearchFieldVisible() ? View.VISIBLE : View.GONE);
     }
-
 
     /* Blur */
 

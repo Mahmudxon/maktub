@@ -1,5 +1,6 @@
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -303,7 +304,7 @@ public class PasskeysActivity extends BaseFragment {
                 Paint dividerPaint = Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider);
                 if (dividerPaint == null)
                     dividerPaint = Theme.dividerPaint;
-                canvas.drawRect(dp(LocaleController.isRTL ? 0 : 72), getMeasuredHeight() - 1, getWidth() - dp(LocaleController.isRTL ? 72 : 0), getMeasuredHeight(), dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 72, dividerPaint);
             }
         }
 

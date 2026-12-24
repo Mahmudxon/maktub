@@ -52,6 +52,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
     private final RectF backgroundRect = new RectF();
     private final Rect cornerSrc = new Rect();
     private final RectF cornerDst = new RectF();
+    private final SectionRowGaps rowGaps = new SectionRowGaps();
     private Bitmap cornerBitmap;
     private BitmapShader cornerBitmapShader;
     private float[] opaqueIntervals = new float[32];
@@ -145,6 +146,10 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
+        if (RecyclerListView.isOutsideText(view) && !isSectionItem(view)) {
+            outRect.left = outRect.right = padding;
+            return;
+        }
         if (!isSectionItem(view)) return;
         outRect.left = outRect.right = padding;
         final RecyclerView.ViewHolder holder = recyclerView.getChildViewHolder(view);
@@ -703,6 +708,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
             collectingCornerVertices = false;
             flushCornerVertices(canvas);
         }
+        rowGaps.draw(canvas, parent, this::isSectionItem, backgroundPaint.getColor());
         if (saveCount >= 0) canvas.restoreToCount(saveCount);
     }
 

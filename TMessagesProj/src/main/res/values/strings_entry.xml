@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubLoginTitle">Welcome to Maktub</string>
+    <string name="MaktubLoginText">Enter your phone number and we\'ll send you a confirmation code</string>
+    <string name="MaktubCodeLabel">Confirmation code</string>
+    <string name="MaktubRecoveryTitle">Recovery code</string>
+    <string name="MaktubNewChat">New chat</string>
+    <string name="MaktubSecretChat">Secret chat</string>
+    <string name="MaktubContactsCount_one">%1$d contact</string>
+    <string name="MaktubContactsCount_other">%1$d contacts</string>
+</resources>

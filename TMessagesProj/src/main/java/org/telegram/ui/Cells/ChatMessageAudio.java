@@ -173,7 +173,7 @@ class ChatMessageAudio {
 
     void drawMusic(Canvas canvas, float buttonX, float buttonY) {
         if (cell.currentMessageObject.isOutOwner()) {
-            Theme.chat_audioTitlePaint.setColor(cell.getThemedColor(Theme.key_chat_outAudioTitleText));
+            Theme.chat_audioTitlePaint.setColor(cell.getThemedColor(Theme.key_chat_messageTextOut));
             Theme.chat_audioPerformerPaint.setColor(cell.getThemedColor(cell.isDrawSelectionBackground() ? Theme.key_chat_outAudioPerformerSelectedText : Theme.key_chat_outAudioPerformerText));
             Theme.chat_audioTimePaint.setColor(cell.getThemedColor(cell.isDrawSelectionBackground() ? Theme.key_chat_outAudioDurationSelectedText : Theme.key_chat_outAudioDurationText));
             cell.radialProgress.setProgressColor(cell.getThemedColor(cell.isDrawSelectionBackground() || cell.buttonPressed != 0 ? Theme.key_chat_outAudioSelectedProgress : Theme.key_chat_outAudioProgress));
@@ -185,7 +185,7 @@ class ChatMessageAudio {
 
             cell.seekBar.setColors(Theme.adaptHue(cell.getThemedColor(Theme.key_chat_inAudioSeekbar), cell.linkLine.getColor()), Theme.adaptHue(cell.getThemedColor(Theme.key_chat_inAudioCacheSeekbar), cell.linkLine.getColor()), Theme.adaptHue(cell.getThemedColor(Theme.key_chat_inAudioSeekbarFill), cell.linkLine.getColor()), Theme.adaptHue(cell.getThemedColor(Theme.key_chat_inAudioSeekbarFill), cell.linkLine.getColor()), Theme.adaptHue(cell.getThemedColor(Theme.key_chat_inAudioSeekbarSelected), cell.linkLine.getColor()));
         } else {
-            Theme.chat_audioTitlePaint.setColor(cell.getThemedColor(Theme.key_chat_inAudioTitleText));
+            Theme.chat_audioTitlePaint.setColor(cell.getThemedColor(Theme.key_chat_messageTextIn));
             Theme.chat_audioPerformerPaint.setColor(cell.getThemedColor(cell.isDrawSelectionBackground() ? Theme.key_chat_inAudioPerformerSelectedText : Theme.key_chat_inAudioPerformerText));
             Theme.chat_audioTimePaint.setColor(cell.getThemedColor(cell.isDrawSelectionBackground() ? Theme.key_chat_inAudioDurationSelectedText : Theme.key_chat_inAudioDurationText));
             cell.radialProgress.setProgressColor(cell.getThemedColor(cell.isDrawSelectionBackground() || cell.buttonPressed != 0 ? Theme.key_chat_inAudioSelectedProgress : Theme.key_chat_inAudioProgress));

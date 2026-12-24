@@ -1629,7 +1629,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 view = new ProfileSearchCell(mContext).showPremiumBlock(dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD);
                 break;
             case VIEW_TYPE_GRAY_SECTION:
-                view = new GraySectionCell(mContext);
+                view = new GraySectionCell(mContext).setSearchStyle();
                 break;
             case VIEW_TYPE_DIALOG_CELL:
             case VIEW_TYPE_PUBLIC_POST:
@@ -1734,7 +1734,6 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_PROFILE_CELL: {
                 ProfileSearchCell cell = (ProfileSearchCell) holder.itemView;
-                ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
                 long oldDialogId = cell.getDialogId();
 
                 TLRPC.User user = null;
@@ -2150,7 +2149,6 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             case VIEW_TYPE_DIALOG_CELL:
             case VIEW_TYPE_PUBLIC_POST: {
                 DialogCell cell = (DialogCell) holder.itemView;
-                ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
                 cell.useSeparator = (position != getItemCount() - 1);
                 MessageObject messageObject = (MessageObject) getItem(position);
                 boolean isLocalForum = searchForumResultMessages.contains(messageObject);
@@ -2169,7 +2167,6 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             }
             case VIEW_TYPE_HASHTAG_CELL: {
                 HashtagSearchCell cell = (HashtagSearchCell) holder.itemView;
-                ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
                 cell.setText(searchResultHashtags.get(position - 1));
                 cell.setNeedDivider(position != searchResultHashtags.size());
                 break;

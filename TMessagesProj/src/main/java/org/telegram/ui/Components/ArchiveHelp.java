@@ -1,5 +1,9 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -45,45 +49,43 @@ public class ArchiveHelp extends FrameLayout implements NotificationCenter.Notif
         layout.setOrientation(LinearLayout.VERTICAL);
         addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
-        ImageView archiveIcon = new ImageView(context);
-        ThemeBind.fillBackground(archiveIcon, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_avatar_backgroundSaved, resourcesProvider)), ThemeBind.of(Theme.key_avatar_backgroundSaved), resourcesProvider);
-        archiveIcon.setImageResource(R.drawable.large_archive);
-        archiveIcon.setScaleType(ImageView.ScaleType.CENTER);
-        layout.addView(archiveIcon, LayoutHelper.createLinear(80, 80, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, (buttonCallback != null ? 14 : 0), 0, 14));
+        final int textGravity = MaktubSkin.isHyperOs() ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT;
+        final int side = MaktubTokens.cardPadding() + 12;
+
 
         TextView titleTextView = new TextView(context);
-        titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textDialogTitle());
         ThemeBind.textColor(titleTextView, Theme.key_dialogTextBlack, resourcesProvider);
-        titleTextView.setTypeface(AndroidUtilities.bold());
-        titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        titleTextView.setTypeface(MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
+        titleTextView.setGravity(textGravity);
         titleTextView.setText(LocaleController.getString(R.string.ArchiveHintHeader1));
-        layout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
+        layout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, side, buttonCallback != null ? 26 : 0, side, 6));
 
         subtitleTextView = new LinkSpanDrawable.LinksTextView(context);
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(subtitleTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
-        subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        subtitleTextView.setGravity(textGravity);
         updateText();
-        layout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 25));
+        layout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, side, 0, side, 14));
 
         layout.addView(
             makeHint(R.drawable.msg_archive_archive, LocaleController.getString("ArchiveHintSection1"), LocaleController.getString("ArchiveHintSection1Info"), resourcesProvider),
-            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 32, 0, 32, 16)
+            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 0, 0, 0, 0)
         );
         layout.addView(
             makeHint(R.drawable.msg_archive_hide, LocaleController.getString("ArchiveHintSection2"), LocaleController.getString("ArchiveHintSection2Info"), resourcesProvider),
-            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 32, 0, 32, 16)
+            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 0, 0, 0, 0)
         );
         layout.addView(
             makeHint(R.drawable.msg_archive_stories, LocaleController.getString("ArchiveHintSection3"), LocaleController.getString("ArchiveHintSection3Info"), resourcesProvider),
-            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 32, 0, 32, 16)
+            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 0, 0, 0, 0)
         );
 
         if (buttonCallback != null) {
             ButtonWithCounterView button = new ButtonWithCounterView(context, resourcesProvider).setRound();
             button.setText(LocaleController.getString("GotIt"), false);
             button.setOnClickListener(e -> buttonCallback.run());
-            layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 14, 18, 14, 0));
+            layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubSkin.current() == MaktubSkin.DEFAULT ? 52 : 50, 14, 14, 14, 10));
         }
     }
 
@@ -113,28 +115,38 @@ public class ArchiveHelp extends FrameLayout implements NotificationCenter.Notif
     }
 
     private FrameLayout makeHint(int resId, CharSequence title, CharSequence subtitle, Theme.ResourcesProvider resourcesProvider) {
+        final int left = MaktubTokens.cardPadding();
+        final int textLeft = MaktubRows.textLeftWithIcon();
         FrameLayout hint = new FrameLayout(getContext());
+        hint.setPadding(0, dp(9), 0, dp(9));
 
         ImageView imageView = new ImageView(getContext());
-        ThemeBind.colorFilter(imageView, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
+        imageView.setScaleType(ImageView.ScaleType.CENTER);
         imageView.setImageResource(resId);
-        hint.addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.LEFT | Gravity.TOP, 0, 8, 0, 0));
+        if (MaktubRows.hasIconTile()) {
+            ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
+            imageView.setBackground(Theme.createCircleDrawable(dp(40), MaktubTokens.color(MaktubTokens.PRIMARY_CONTAINER, MaktubRows.isDark(resourcesProvider))));
+            hint.addView(imageView, LayoutHelper.createFrame(40, 40, Gravity.LEFT | Gravity.CENTER_VERTICAL, left + 8, 0, 0, 0));
+        } else {
+            ThemeBind.colorFilter(imageView, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.SRC_IN);
+            hint.addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.LEFT | Gravity.CENTER_VERTICAL, left + 8, 0, 0, 0));
+        }
 
         LinearLayout textLayout = new LinearLayout(getContext());
         textLayout.setOrientation(LinearLayout.VERTICAL);
         TextView textView1 = new TextView(getContext());
         ThemeBind.textColor(textView1, Theme.key_dialogTextBlack, resourcesProvider);
-        textView1.setTypeface(AndroidUtilities.bold());
-        textView1.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(14));
+        textView1.setTypeface(MaktubRows.titleTypeface());
+        textView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textRowTitle());
         textView1.setText(title);
-        textLayout.addView(textView1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2.6f, 0, 0));
+        textLayout.addView(textView1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView textView2 = new TextView(getContext());
         ThemeBind.textColor(textView2, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
-        textView2.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(14));
+        textView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubRows.subtitleSize());
         textView2.setText(subtitle);
-        textLayout.addView(textView2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2.6f, 0, 0));
-        hint.addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 41, 0, 0, 0));
+        textLayout.addView(textView2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
+        hint.addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, textLeft + 10, 0, 24, 0));
 
         return hint;
     }

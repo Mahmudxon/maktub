@@ -53,6 +53,10 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, FactorAnimator.Target, Theme.Colorable {
+    /** Telegram's glass bars on inner screens; the app's own bottom bar is MaktubTabsView, of another height. */
+    public static final int TABS_HEIGHT = 56;
+    public static final int TABS_HEIGHT_WITH_MARGINS = TABS_HEIGHT + 8 * 2;
+
     private final TextView textView;
     private final RLottieImageView imageView;
     private BackupImageView backupImageView;

@@ -13,6 +13,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
+import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Spannable;
@@ -24,6 +25,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
@@ -48,6 +50,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.IdenticonDrawable;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.URLSpanReplacement;
@@ -61,6 +64,7 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
     private TextView codeTextView;
     private TextView emojiTextView;
     private FrameLayout container;
+    private FrameLayout imageContainer;
     private LinearLayout linearLayout1;
     private LinearLayout linearLayout;
 
@@ -127,13 +131,27 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         linearLayout.setWeightSum(100);
         parentFrameLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        FrameLayout frameLayout = new FrameLayout(context);
+        imageContainer = new FrameLayout(context);
+        final FrameLayout frameLayout = imageContainer;
         frameLayout.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(20), AndroidUtilities.dp(20), AndroidUtilities.dp(20));
         linearLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 50.0f));
 
-        ImageView identiconView = new ImageView(context);
+        ImageView identiconView = new ImageView(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                final int size = Math.min(AndroidUtilities.dp(240), Math.min(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec)));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY));
+            }
+        };
+        identiconView.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(20));
+            }
+        });
+        identiconView.setClipToOutline(true);
         identiconView.setScaleType(ImageView.ScaleType.FIT_XY);
-        frameLayout.addView(identiconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        frameLayout.addView(identiconView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         container = new FrameLayout(context) {
             @Override
@@ -146,7 +164,8 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
                 }
             }
         };
-        ThemeBind.backgroundColor(container, Theme.key_windowBackgroundWhite);
+        ThemeBind.fillBackground(container, Theme.createRoundRectDrawable(AndroidUtilities.dp(MaktubTokens.radiusCard()), Theme.getColor(Theme.key_windowBackgroundWhite)), ThemeBind.of(Theme.key_windowBackgroundWhite), null);
+        container.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(18), AndroidUtilities.dp(8), AndroidUtilities.dp(18));
         linearLayout.addView(container, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 50.0f));
 
         linearLayout1 = new LinearLayout(context);
@@ -155,9 +174,10 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         container.addView(linearLayout1, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         codeTextView = new TextView(context);
-        ThemeBind.textColor(codeTextView, Theme.key_windowBackgroundWhiteGrayText4);
+        ThemeBind.textColor(codeTextView, Theme.key_windowBackgroundWhiteBlackText);
         codeTextView.setGravity(Gravity.CENTER);
-        codeTextView.setTypeface(Typeface.MONOSPACE);
+        codeTextView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        codeTextView.setLineSpacing(AndroidUtilities.dp(4), 1f);
         codeTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         /*codeTextView.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -172,7 +192,8 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteGrayText4);
         ThemeBind.linkTextColor(textView, Theme.key_windowBackgroundWhiteLinkText);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textCaption() + 1);
+        textView.setLineSpacing(AndroidUtilities.dp(2), 1f);
         textView.setLinksClickable(true);
         textView.setClickable(true);
         textView.setGravity(Gravity.CENTER);
@@ -227,6 +248,7 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
             textView.setText(hash);
         }
 
+        layoutParts(false);
         updateEmojiButton(false);
 
         return fragmentView;
@@ -288,6 +310,20 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         emojiTextView.setTag(!emojiSelected ? Theme.key_chat_emojiPanelIcon : Theme.key_chat_emojiPanelIconSelected);
     }
 
+    /** Upright: the picture is in the middle of what the card at the bottom leaves; on the side they share the width. */
+    private void layoutParts(boolean horizontal) {
+        final int side = MaktubTokens.pageMargin();
+        final LinearLayout.LayoutParams image = LayoutHelper.createLinear(horizontal ? 0 : LayoutHelper.MATCH_PARENT, horizontal ? LayoutHelper.MATCH_PARENT : 0, horizontal ? 50f : 100f);
+        final LinearLayout.LayoutParams card = horizontal ?
+            LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 50, Gravity.CENTER_VERTICAL, side, side, side, side) :
+            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, side, 0, side, 0);
+        if (!horizontal) {
+            card.bottomMargin = AndroidUtilities.dp(16) + AndroidUtilities.navigationBarHeight;
+        }
+        imageContainer.setLayoutParams(image);
+        container.setLayoutParams(card);
+    }
+
     private void fixLayout() {
         ViewTreeObserver obs = fragmentView.getViewTreeObserver();
         obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -300,7 +336,9 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
                 WindowManager manager = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
                 int rotation = manager.getDefaultDisplay().getRotation();
 
-                if (rotation == Surface.ROTATION_270 || rotation == Surface.ROTATION_90) {
+                final boolean horizontal = rotation == Surface.ROTATION_270 || rotation == Surface.ROTATION_90;
+                layoutParts(horizontal);
+                if (horizontal) {
                     linearLayout.setOrientation(LinearLayout.HORIZONTAL);
                 } else {
                     linearLayout.setOrientation(LinearLayout.VERTICAL);

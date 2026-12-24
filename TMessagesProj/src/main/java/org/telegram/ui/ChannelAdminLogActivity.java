@@ -71,6 +71,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.collection.LongSparseArray;
 import androidx.core.content.FileProvider;
+import org.telegram.ui.maktub.group.MaktubLogResources;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
@@ -200,6 +201,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     private ChatActivityChannelButtonsLayout bottomOverlayChat2;
     private FrameLayout emptyViewContainer;
     private ChatAvatarContainer avatarContainer;
+    private final MaktubLogResources logResources = new MaktubLogResources();
     private LinearLayout emptyLayoutView;
     private ImageView emptyImageView;
     private TextView emptyView;
@@ -890,7 +892,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
             }
         } else if (id == NotificationCenter.didSetNewWallpapper) {
             if (fragmentView != null) {
-                contentView.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
+                contentView.setBackgroundImage(logResources.getBackground(), logResources.isBackgroundMotion());
                 progressView2.invalidate();
                 if (emptyView != null) {
                     emptyView.invalidate();
@@ -908,7 +910,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     public View createView(Context context) {
         if (chatMessageCellsCache.isEmpty()) {
             for (int a = 0; a < 8; a++) {
-                chatMessageCellsCache.add(new ChatMessageCell(context, currentAccount));
+                chatMessageCellsCache.add(new ChatMessageCell(context, currentAccount, false, null, logResources));
             }
         }
 
@@ -977,6 +979,16 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         avatarContainer.setChatAvatar(currentChat);
 
         fragmentView = new ChatActivityFragmentView(context) {
+            @Override
+            protected Drawable getNewDrawable() {
+                return logResources.getBackground();
+            }
+
+            @Override
+            protected boolean getNewDrawableMotion() {
+                return logResources.isBackgroundMotion();
+            }
+
             @Override
             protected void onAttachedToWindow() {
                 super.onAttachedToWindow();
@@ -1139,7 +1151,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         contentView = (ChatActivityFragmentView) fragmentView;
 
         contentView.setOccupyStatusBar(!AndroidUtilities.isTablet());
-        contentView.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
+        contentView.setBackgroundImage(logResources.getBackground(), logResources.isBackgroundMotion());
         actionBar.setupGlass(glassBackgroundDrawableFactory, BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider));
         emptyViewContainer = new FrameLayout(context);
         emptyViewContainer.setVisibility(View.INVISIBLE);
@@ -1463,10 +1475,10 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
 
         progressBar = new RadialProgressView(context);
         progressBar.setSize(dp(28));
-        progressBar.setProgressColor(Theme.getColor(Theme.key_chat_serviceText));
+        progressBar.setProgressColor(logResources.getColor(Theme.key_chat_serviceText));
         progressView.addView(progressBar, LayoutHelper.createFrame(32, 32, Gravity.CENTER));
 
-        floatingDateView = new ChatActionCell(context);
+        floatingDateView = new ChatActionCell(context, false, logResources);
         floatingDateView.setAlpha(0.0f);
         floatingDateView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         contentView.addView(floatingDateView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 4, 0, 0));
@@ -2392,9 +2404,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                     if (messageObject.getDocument() != null) {
                         String mime = messageObject.getDocument().mime_type;
                         if (mime != null) {
-                            if (messageObject.getDocumentName().toLowerCase().endsWith("attheme")) {
-                                return 10;
-                            } else if (mime.endsWith("/xml")) {
+                            if (mime.endsWith("/xml")) {
                                 return 5;
                             } else if (mime.endsWith("/png") || mime.endsWith("/jpg") || mime.endsWith("/jpeg")) {
                                 return 6;
@@ -2887,7 +2897,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                     view = chatMessageCellsCache.get(0);
                     chatMessageCellsCache.remove(0);
                 } else {
-                    view = new ChatMessageCell(mContext, currentAccount);
+                    view = new ChatMessageCell(mContext, currentAccount, false, null, logResources);
                 }
                 ChatMessageCell chatMessageCell = (ChatMessageCell) view;
                 chatMessageCell.setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {
@@ -2910,10 +2920,8 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                             if (LaunchActivity.instance != null) {
                                 LaunchActivity.instance.checkAppUpdate(true, null);
                             }
-                        } else if (BuildVars.isHuaweiStoreApp()) {
-                            Browser.openUrl(getContext(), BuildVars.HUAWEI_STORE_URL);
-                        } else {
-                            Browser.openUrl(getContext(), BuildVars.PLAYSTORE_APP_URL);
+                        } else if (BuildVars.canOpenUpdate()) {
+                            Browser.openUrl(getContext(), BuildVars.getStoreUrl());
                         }
                     }
 
@@ -3180,42 +3188,6 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                             fragment.setMessageObject(message);
                             presentFragment(fragment);
                         } else if (message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT) {
-                            if (message.getDocumentName().toLowerCase().endsWith("attheme")) {
-                                File locFile = null;
-                                if (message.messageOwner.attachPath != null && message.messageOwner.attachPath.length() != 0) {
-                                    File f = new File(message.messageOwner.attachPath);
-                                    if (f.exists()) {
-                                        locFile = f;
-                                    }
-                                }
-                                if (locFile == null) {
-                                    File f = getFileLoader().getPathToMessage(message.messageOwner);
-                                    if (f.exists()) {
-                                        locFile = f;
-                                    }
-                                }
-                                if (chatLayoutManager != null) {
-                                    int lastPosition = chatLayoutManager.findLastVisibleItemPosition();
-                                    if (lastPosition < chatLayoutManager.getItemCount() - 1) {
-                                        scrollToPositionOnRecreate = chatLayoutManager.findFirstVisibleItemPosition();
-                                        RecyclerListView.Holder holder = (RecyclerListView.Holder) chatListView.findViewHolderForAdapterPosition(scrollToPositionOnRecreate);
-                                        if (holder != null) {
-                                            scrollToOffsetOnRecreate = holder.itemView.getTop();
-                                        } else {
-                                            scrollToPositionOnRecreate = -1;
-                                        }
-                                    } else {
-                                        scrollToPositionOnRecreate = -1;
-                                    }
-                                }
-                                Theme.ThemeInfo themeInfo = Theme.applyThemeFile(locFile, message.getDocumentName(), null, true);
-                                if (themeInfo != null) {
-                                    presentFragment(new ThemePreviewActivity(themeInfo));
-                                    return;
-                                } else {
-                                    scrollToPositionOnRecreate = -1;
-                                }
-                            }
                             try {
                                 AndroidUtilities.openForView(message, getParentActivity(), null, false);
                             } catch (Exception e) {
@@ -3267,7 +3239,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                 });
                 chatMessageCell.setAllowAssistant(true);
             } else if (viewType == 1) {
-                view = new ChatActionCell(mContext) {
+                view = new ChatActionCell(mContext, false, logResources) {
                     @Override
                     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                         super.onInitializeAccessibilityNodeInfo(info);
@@ -3401,10 +3373,8 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                             if (LaunchActivity.instance != null) {
                                 LaunchActivity.instance.checkAppUpdate(true, null);
                             }
-                        } else if (BuildVars.isHuaweiStoreApp()) {
-                            Browser.openUrl(getContext(), BuildVars.HUAWEI_STORE_URL);
-                        } else {
-                            Browser.openUrl(getContext(), BuildVars.PLAYSTORE_APP_URL);
+                        } else if (BuildVars.canOpenUpdate()) {
+                            Browser.openUrl(getContext(), BuildVars.getStoreUrl());
                         }
                     }
                 });
@@ -4042,7 +4012,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
             return 0;
         }
         if (dummyMessageCell == null) {
-            dummyMessageCell = new ChatMessageCell(getParentActivity(), currentAccount);
+            dummyMessageCell = new ChatMessageCell(getParentActivity(), currentAccount, false, null, logResources);
         }
         dummyMessageCell.isChat = currentChat != null;
         dummyMessageCell.isMegagroup = ChatObject.isChannel(currentChat) && currentChat.megagroup;
@@ -4290,7 +4260,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         try {
             super.onThemeColorsChanged();
             if (progressBar != null) {
-                progressBar.setProgressColor(Theme.getColor(Theme.key_chat_serviceText));
+                progressBar.setProgressColor(logResources.getColor(Theme.key_chat_serviceText));
             }
         } catch (Exception e) {
             FileLog.e(e);

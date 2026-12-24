@@ -153,6 +153,7 @@ import org.telegram.ui.Components.WallpaperCheckBoxView;
 import org.telegram.ui.Components.WallpaperParallaxEffect;
 import org.telegram.ui.Stories.recorder.PreviewView;
 import org.telegram.ui.Stories.recorder.SliderView;
+import org.telegram.ui.maktub.MaktubTokens;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -1458,6 +1459,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 page2.addView(bottomOverlayChat, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
                 applyButton1 = new BlurButton(context);
+                applyButton1.filled = true;
                 ScaleStateListAnimator.apply(applyButton1, 0.033f, 1.2f);
                 updateApplyButton1(false);
                 applyButton1.setOnClickListener(view -> applyWallpaperBackground(false));
@@ -1477,10 +1479,10 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         applyButton2.setText(Emoji.replaceEmoji(applyButton2.getText(), applyButton2.text.getFontMetricsInt(), false));
                     } catch (Exception ignore) {}
                     applyButton2.setOnClickListener(view -> applyWallpaperBackground(true));
-                    bottomOverlayChat.addView(applyButton1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 48 + 10));
+                    bottomOverlayChat.addView(applyButton1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 48 + 10));
                     bottomOverlayChat.addView(applyButton2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
                 } else {
-                    bottomOverlayChat.addView(applyButton1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+                    bottomOverlayChat.addView(applyButton1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
                 }
 
                 if (shouldShowBrightnessControll) {
@@ -5805,6 +5807,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         private AnimatedFloat subtextShownT = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
         private final Drawable rippleDrawable = Theme.createRadSelectorDrawable(0x10ffffff, 8, 8);
         private final ColorFilter colorFilter;
+        /** The main action: the filled button of the design instead of the glass one. */
+        boolean filled;
 
         public BlurButton(Context context) {
             super(context);
@@ -5844,24 +5848,29 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             final float r = getHeight() / 2f;
             AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
 
-            Theme.applyServiceShaderMatrixForView(this, backgroundImage, themeDelegate);
+            if (filled) {
+                dimPaint.setColor(MaktubTokens.color(MaktubTokens.FILL));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dimPaint);
+            } else {
+                Theme.applyServiceShaderMatrixForView(this, backgroundImage, themeDelegate);
 
-            Paint paint = themeDelegate.getPaint(Theme.key_paint_chatActionBackground);
+                Paint paint = themeDelegate.getPaint(Theme.key_paint_chatActionBackground);
 
-            final ColorFilter wasColorFilter = paint.getColorFilter();
-            paint.setColorFilter(colorFilter);
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
-            paint.setColorFilter(wasColorFilter);
+                final ColorFilter wasColorFilter = paint.getColorFilter();
+                paint.setColorFilter(colorFilter);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                paint.setColorFilter(wasColorFilter);
 
-            if (shouldShowBrightnessControll && dimAmount > 0) {
-                dimPaint2.setColor(ColorUtils.setAlphaComponent(Color.BLACK, (int) (255 * dimAmount * progressToDarkTheme)));
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dimPaint2);
+                if (shouldShowBrightnessControll && dimAmount > 0) {
+                    dimPaint2.setColor(ColorUtils.setAlphaComponent(Color.BLACK, (int) (255 * dimAmount * progressToDarkTheme)));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dimPaint2);
+                }
+
+                dimPaint.setColor(0x1effffff);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dimPaint);
             }
 
-            dimPaint.setColor(0x1effffff);
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dimPaint);
-
-            final int textColor = Color.WHITE;
+            final int textColor = filled ? MaktubTokens.color(MaktubTokens.ON_FILL) : Color.WHITE;
 
             if (loadingT > 0) {
                 if (loadingDrawable == null) {

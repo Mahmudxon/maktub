@@ -29,6 +29,7 @@ import androidx.core.view.GestureDetectorCompat;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.maktub.entry.EntryStyle;
 
 public class CustomPhoneKeyboardView extends ViewGroup {
     public final static int KEYBOARD_HEIGHT_DP = 230;
@@ -268,6 +269,20 @@ public class CustomPhoneKeyboardView extends ViewGroup {
             defaultColor, pressedColor, pressedColor);
     }
 
+    private int keyToken = -1;
+
+    /** Keys in a Maktub colour, corners as in the rest of the design (the sign-in screens). */
+    public void setKeyToken(int token) {
+        keyToken = token;
+        for (View v : views) {
+            if (v != null) {
+                ThemeBind.clear(v);
+                v.setBackground(new EntryStyle.Fill(token, 18));
+            }
+        }
+        ThemeBind.colorFilter(backButton, Theme.key_windowBackgroundWhiteBlackText, PorterDuff.Mode.SRC_ATOP);
+    }
+
     // background recolored in place on theme changes (content: listSelector, ripple: listSelector with alpha 30)
     private static void setButtonBackground(View v, int index) {
         ThemeBind.selectorBackground(v, getButtonDrawable(index), ThemeBind.of(Theme.key_listSelector), ThemeBind.alpha(Theme.key_listSelector, 30));
@@ -289,7 +304,9 @@ public class CustomPhoneKeyboardView extends ViewGroup {
         for (int a = 0; a < views.length; a++) {
             View v = views[a];
             if (v != null) {
-                if (v.getBackground() != null) {
+                if (keyToken >= 0) {
+                    v.invalidate();
+                } else if (v.getBackground() != null) {
                     if (selectorChanged) {
                         Theme.setSelectorDrawableColor(v.getBackground(), defaultColor, false);
                         Theme.setSelectorDrawableColor(v.getBackground(), pressedColor, true);

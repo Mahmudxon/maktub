@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -51,6 +54,14 @@ public class RadioCell extends FrameLayout {
 
     public RadioCell(Context context, boolean dialog, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        padding = MaktubRows.padding(padding);
+        rowPadding = padding;
+        this.resourcesProvider = resourcesProvider;
+        textKey = dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText;
+        final boolean atStart = MaktubSkin.isOneUi();
+        final int ring = MaktubSkin.isOneUi() ? 22 : 24;
+        final int textStart = atStart ? padding + ring + 16 : padding;
+        final int textEnd = atStart ? padding : padding + ring + 12;
         this.resourcesProvider = resourcesProvider;
 
         textView = new TextView(context);
@@ -59,22 +70,22 @@ public class RadioCell extends FrameLayout {
         } else {
             ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         }
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        MaktubRows.title(textView);
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, padding, 0, padding, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? textEnd : textStart, 0, LocaleController.isRTL ? textStart : textEnd, 0));
 
         radioButton = new RadioButton(context);
-        radioButton.setSize(AndroidUtilities.dp(20));
+        radioButton.setSize(AndroidUtilities.dp(ring));
         if (dialog) {
             ThemeBind.radioColors(radioButton, Theme.key_dialogRadioBackground, Theme.key_dialogRadioBackgroundChecked, resourcesProvider);
         } else {
             ThemeBind.radioColors(radioButton, Theme.key_radioBackground, Theme.key_radioBackgroundChecked, resourcesProvider);
         }
-        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, (LocaleController.isRTL ? padding + 1 : 0), 14, (LocaleController.isRTL ? 0 : padding + 1), 0));
+        addView(radioButton, LayoutHelper.createFrame(ring, ring, (LocaleController.isRTL == atStart ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, padding, 0, padding, 0));
     }
 
     public void setRadioIcon(Drawable icon) {
@@ -83,20 +94,29 @@ public class RadioCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(MaktubTokens.rowHeight()) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+    }
 
-        int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
-        radioButton.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(22), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(22), MeasureSpec.EXACTLY));
-        textView.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+    private int rowPadding;
+    private int textKey;
+    private boolean customTextColor;
+
+    /** HyperOS marks the chosen row by its title as well. */
+    private void updateTitleColor() {
+        if (MaktubSkin.isHyperOs() && !customTextColor) {
+            ThemeBind.textColor(textView, radioButton.isChecked() ? Theme.key_windowBackgroundWhiteBlueText : textKey, resourcesProvider);
+        }
     }
 
     public void setTextColor(int color) {
+        customTextColor = true;
         textView.setTextColor(color);
     }
 
     public void setText(CharSequence text, boolean checked, boolean divider) {
         textView.setText(text);
         radioButton.setChecked(checked, false);
+        updateTitleColor();
         needDivider = divider;
         setWillNotDraw(!divider);
     }
@@ -107,6 +127,7 @@ public class RadioCell extends FrameLayout {
 
     public void setChecked(boolean checked, boolean animated) {
         radioButton.setChecked(checked, animated);
+        updateTitleColor();
     }
 
     public void setEnabled(boolean value, ArrayList<Animator> animators) {
@@ -126,7 +147,7 @@ public class RadioCell extends FrameLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         if (needDivider) {
-            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, MaktubSkin.isOneUi() ? rowPadding + 22 + 16 : rowPadding, Theme.dividerPaint);
         }
     }
 

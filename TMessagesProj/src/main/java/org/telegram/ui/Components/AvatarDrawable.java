@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
@@ -15,6 +18,8 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuff;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Shader;
@@ -38,6 +43,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubTheme;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
@@ -622,7 +628,14 @@ public class AvatarDrawable extends Drawable {
                 idColorsThemed = false; // colors replaced since (peer colors, setColor, avatar type): leave them
             }
         }
-        namePaint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_avatar_text), alpha));
+        // Maktub's pale (night: deep) avatar tones have an ink of their own; 0 on any other background
+        final boolean neutral = avatarType == AVATAR_TYPE_ANONYMOUS || avatarType == AVATAR_TYPE_MY_NOTES && MaktubSkin.current() != MaktubSkin.DEFAULT;
+        if (neutral || avatarType == AVATAR_TYPE_MY_NOTES) {
+            hasAdvancedGradient = hasGradient = false;
+            color = color2 = neutral ? MaktubTokens.color(MaktubTokens.SEG, MaktubRows.isDark(resourcesProvider)) : getThemedColor(Theme.key_avatar_backgroundSaved);
+        }
+        final int maktubInk = neutral ? MaktubTokens.color(MaktubTokens.ON_SURFACE, MaktubRows.isDark(resourcesProvider)) : hasAdvancedGradient ? 0 : MaktubTheme.avatarInk(getColor(), 0);
+        namePaint.setColor(ColorUtils.setAlphaComponent(maktubInk != 0 ? maktubInk : getThemedColor(Theme.key_avatar_text), alpha));
         Paint backgroundPaint = Theme.avatar_backgroundPaint;
         if (hasAdvancedGradient && advancedGradient != null) {
             advancedGradient.setBounds(bounds.left, bounds.top, bounds.left + size, bounds.top + size);
@@ -691,7 +704,7 @@ public class AvatarDrawable extends Drawable {
 
             if (customIconDrawable != null) {
                 drawable = customIconDrawable;
-            } else if (avatarType == AVATAR_TYPE_SAVED) {
+            } else if (avatarType == AVATAR_TYPE_SAVED || avatarType == AVATAR_TYPE_MY_NOTES) {
                 drawable = Theme.avatarDrawables[0];
             } else if (avatarType == AVATAR_TYPE_FILTER_CONTACTS) {
                 drawable = Theme.avatarDrawables[2];
@@ -746,12 +759,19 @@ public class AvatarDrawable extends Drawable {
                 final int x = (size - w) / 2 + iconTx;
                 final int y = (size - h) / 2 + iconTy;
                 drawable.setBounds(x, y, x + w, y + h);
+                final boolean tint = maktubInk != 0 && customIconDrawable == null;
+                if (tint) {
+                    drawable.setColorFilter(new PorterDuffColorFilter(maktubInk, PorterDuff.Mode.SRC_IN));
+                }
                 if (alpha != 255) {
                     drawable.setAlpha(alpha);
                     drawable.draw(canvas);
                     drawable.setAlpha(255);
                 } else {
                     drawable.draw(canvas);
+                }
+                if (tint) {
+                    drawable.setColorFilter(null); // shared with every other avatar
                 }
             }
         } else if (drawDeleted && Theme.avatarDrawables[1] != null) {

@@ -9554,14 +9554,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private void onShowView() {
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
-            launchActivity.addOnUserLeaveHintListener(onUserLeaveHintListener);
+            launchActivity.addUserLeaveHintListener(onUserLeaveHintListener);
         }
     }
 
     private void onHideView() {
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
-            launchActivity.removeOnUserLeaveHintListener(onUserLeaveHintListener);
+            launchActivity.removeUserLeaveHintListener(onUserLeaveHintListener);
         }
         if (parentFragment != null && parentFragment.getFragmentView() != null) {
             clippingImageProgress = 1f;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubTabFeed">Feed</string>
+    <string name="MaktubUnread_one">%1$d ta o\'qilmagan chat</string>
+    <string name="MaktubUnread_other">%1$d ta o\'qilmagan chat</string>
+    <string name="MaktubNoUnread">Hammasi o\'qilgan</string>
+    <string name="MainTabsChats">Chatlar</string>
+    <string name="MainTabsContacts">Kontaktlar</string>
+    <string name="MainTabsSettings">Sozlamalar</string>
+    <string name="MaktubThemeSystem">Tizim</string>
+    <string name="MaktubThemeDay">Kunduzgi</string>
+    <string name="MaktubThemeNight">Tungi</string>
+    <string name="MaktubThemesNotSupported">Maktubning o\'z kunduzgi va tungi mavzusi bor. Boshqa mavzular qo\'llab-quvvatlanmaydi.</string>
+    <string name="ColorTheme">Rang mavzusi</string>
+    <string name="Theme">Mavzu</string>
+</resources>

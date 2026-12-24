@@ -153,9 +153,25 @@ public class BaseFragmentSimpleGlass {
 
 
 
+    private boolean skinHeader;
+
+    /** The header is the plain bar of the skin: the content is gone under it, it only fades at its lower edge. */
+    public void setSkinHeader(boolean value) {
+        skinHeader = value;
+    }
+
     @NonNull
     public Drawable createActionBarFadeDrawable(View view) {
-        return createActionBarFadeDrawable(glassEngine, glassSourceForFadeDrawable, glassBackgroundSourceColor, view);
+        final Drawable drawable = createActionBarFadeDrawable(glassEngine, glassSourceForFadeDrawable, glassBackgroundSourceColor, view);
+        if (skinHeader) {
+            final GlassFadeBlurredDrawable fade = (GlassFadeBlurredDrawable) drawable;
+            final GlassFadeRangeParams range = new GlassFadeRangeParams(dp(14), GlassFadeRangeParams.Gravity.START, 0, 0);
+            fade.setOverlayAlpha(255);
+            fade.setOverlayRange(range);
+            fade.setOverlayOnlyAlpha(255);
+            fade.setOverlayOnlyRange(range);
+        }
+        return drawable;
     }
 
     /**
@@ -277,10 +293,8 @@ public class BaseFragmentSimpleGlass {
         } else if (header instanceof ActionBar) {
             final ActionBar actionBar = (ActionBar) header;
             actionBar.setAddToContainer(false);
-            actionBar.setCenterTitleAndGlass(true);
             actionBar.setExtraHeight(dp(6));
-            actionBar.doNotDrawCenterGlass = true;
-            actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+            actionBar.setSkinOverContent();
         }
     }
 

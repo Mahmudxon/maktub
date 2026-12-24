@@ -41,6 +41,10 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubFonts;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -53,6 +57,9 @@ import org.telegram.ui.Cells.DialogCell;
 import java.util.ArrayList;
 
 public class LinkActionView extends LinearLayout {
+
+    private static final String ICON_COPY = "M9 9h10.5v10.5H9zM15 9V5A1.5 1.5 0 0 0 13.5 3.5H5A1.5 1.5 0 0 0 3.5 5v8.5A1.5 1.5 0 0 0 5 15h4";
+    private static final String ICON_SHARE = "M8.5 13.5l7 -4M8.5 10.5l7 4M18 8a2.5 2.5 0 1 0 0 -5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0 -5 2.5 2.5 0 0 0 0 5zM18 21a2.5 2.5 0 1 0 0 -5 2.5 2.5 0 0 0 0 5z";
 
     TextView linkView;
     String link;
@@ -87,19 +94,19 @@ public class LinkActionView extends LinearLayout {
         setOrientation(VERTICAL);
         frameLayout = new FrameLayout(context);
         linkView = new TextView(context);
-        linkView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(13), AndroidUtilities.dp(40), AndroidUtilities.dp(13));
+        linkView.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(48), 0);
+        linkView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         linkView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         linkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         linkView.setSingleLine(true);
 
-        int containerPadding = 4;
-        frameLayout.addView(linkView);
+        frameLayout.addView(linkView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52));
         optionsView = new ImageView(context);
         optionsView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_ab_other));
         optionsView.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
         optionsView.setScaleType(ImageView.ScaleType.CENTER);
-        frameLayout.addView(optionsView, LayoutHelper.createFrame(40, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
-        addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, containerPadding, 0, containerPadding, 0));
+        frameLayout.addView(optionsView, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
+        addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(HORIZONTAL);
@@ -108,8 +115,8 @@ public class LinkActionView extends LinearLayout {
         ScaleStateListAnimator.apply(copyView, .025f, 1.2f);
         copyView.setGravity(Gravity.CENTER);
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder();
-        spannableStringBuilder.append("..").setSpan(new ColoredImageSpan(ContextCompat.getDrawable(context, R.drawable.msg_copy_filled)), 0, 1, 0);
-        spannableStringBuilder.setSpan(new DialogCell.FixedWidthSpan(AndroidUtilities.dp(6)), 1, 2, 0);
+        spannableStringBuilder.append("..").setSpan(new ColoredImageSpan(MaktubIcons.create(ICON_COPY, 20, 1.8f, 0xFFFFFFFF)), 0, 1, 0);
+        spannableStringBuilder.setSpan(new DialogCell.FixedWidthSpan(AndroidUtilities.dp(10)), 1, 2, 0);
         spannableStringBuilder.append(LocaleController.getString(R.string.LinkActionCopy));
         copyView.setText(spannableStringBuilder);
         copyView.setContentDescription(LocaleController.getString(R.string.LinkActionCopy));
@@ -117,14 +124,14 @@ public class LinkActionView extends LinearLayout {
         copyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         copyView.setTypeface(AndroidUtilities.bold());
         copyView.setSingleLine(true);
-        linearLayout.addView(copyView, LayoutHelper.createLinear(0, 42, 1f, 0, containerPadding, 0, 4, 0));
+        linearLayout.addView(copyView, LayoutHelper.createLinear(0, buttonHeight(), 1f, 0, 0, 4, 0));
 
         shareView = new TextView(context);
         ScaleStateListAnimator.apply(shareView, .025f, 1.2f);
         shareView.setGravity(Gravity.CENTER);
         spannableStringBuilder = new SpannableStringBuilder();
-        spannableStringBuilder.append("..").setSpan(new ColoredImageSpan(ContextCompat.getDrawable(context, R.drawable.msg_share_filled)), 0, 1, 0);
-        spannableStringBuilder.setSpan(new DialogCell.FixedWidthSpan(AndroidUtilities.dp(6)), 1, 2, 0);
+        spannableStringBuilder.append("..").setSpan(new ColoredImageSpan(MaktubIcons.create(ICON_SHARE, 20, 1.8f, 0xFFFFFFFF)), 0, 1, 0);
+        spannableStringBuilder.setSpan(new DialogCell.FixedWidthSpan(AndroidUtilities.dp(10)), 1, 2, 0);
         spannableStringBuilder.append(LocaleController.getString(R.string.LinkActionShare));
         shareView.setText(spannableStringBuilder);
         shareView.setContentDescription(LocaleController.getString(R.string.LinkActionShare));
@@ -132,7 +139,7 @@ public class LinkActionView extends LinearLayout {
         shareView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         shareView.setTypeface(AndroidUtilities.bold());
         shareView.setSingleLine(true);
-        linearLayout.addView(shareView, LayoutHelper.createLinear(0, 42, 1f, 4, 0, containerPadding, 0));
+        linearLayout.addView(shareView, LayoutHelper.createLinear(0, buttonHeight(), 1f, 4, 0, 0, 0));
 
 
         removeView = new TextView(context);
@@ -148,7 +155,7 @@ public class LinkActionView extends LinearLayout {
         removeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         removeView.setTypeface(AndroidUtilities.bold());
         removeView.setSingleLine(true);
-        linearLayout.addView(removeView, LayoutHelper.createLinear(0, 42, 1f, containerPadding, 0, containerPadding, 0));
+        linearLayout.addView(removeView, LayoutHelper.createLinear(0, buttonHeight(), 1f));
         linearLayout.setClickable(true);
         removeView.setVisibility(View.GONE);
 
@@ -353,7 +360,38 @@ public class LinkActionView extends LinearLayout {
                 copyView.callOnClick();
             }
         });
+        for (TextView button : new TextView[] {copyView, shareView, removeView}) {
+            button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.current() == MaktubSkin.DEFAULT ? 15 : 16);
+            button.setTypeface(MaktubFonts.weight(MaktubSkin.isHyperOs() ? 500 : 600));
+        }
         updateColors();
+    }
+
+    private static int buttonHeight() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 52 : 50;
+    }
+
+    private int appliedBox, appliedTonal;
+
+    /** The box of the link and the second button by the filled one: tonal in the default skin, gray in the others. */
+    private void updateBoxes() {
+        final boolean dark = Theme.isCurrentThemeDark();
+        final boolean tonalSkin = MaktubSkin.current() == MaktubSkin.DEFAULT;
+        final int box = MaktubTokens.color(MaktubTokens.FIELD, dark);
+        final int tonal = tonalSkin ? MaktubTokens.color(MaktubTokens.PRIMARY_CONTAINER, dark) : Theme.multAlpha(MaktubTokens.color(MaktubTokens.ON_SURFACE, dark), .08f);
+        if (appliedBox == box && appliedTonal == tonal) {
+            return;
+        }
+        appliedBox = box;
+        appliedTonal = tonal;
+        final int ripple = Theme.multAlpha(MaktubTokens.color(MaktubTokens.ON_SURFACE, dark), .1f);
+        frameLayout.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(MaktubSkin.isHyperOs() ? 16 : 26), box, ripple));
+        copyView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(buttonRadius(), tonal, ripple));
+        copyView.setTextColor(MaktubTokens.color(tonalSkin ? MaktubTokens.ON_PRIMARY_CONTAINER : MaktubTokens.ON_SURFACE, dark));
+    }
+
+    private static int buttonRadius() {
+        return AndroidUtilities.dp(MaktubSkin.isHyperOs() ? 16 : buttonHeight() / 2f);
     }
 
     public void showBulletin(int resId, CharSequence str) {
@@ -410,12 +448,11 @@ public class LinkActionView extends LinearLayout {
     private boolean colorsBound;
 
     public void updateColors() {
+        updateBoxes();
         if (colorsBound) {
             // already bound (callers run this on every theme frame): recolor in place, no new drawables
-            ThemeBind.update(copyView);
             ThemeBind.update(shareView);
             ThemeBind.update(removeView);
-            ThemeBind.update(frameLayout);
             ThemeBind.update(linkView);
             ThemeBind.update(optionsView);
             ThemeBind.update(avatarsContainer.countTextView);
@@ -427,13 +464,10 @@ public class LinkActionView extends LinearLayout {
         }
         colorsBound = true;
         // bindings: re-applied on theme switches
-        ThemeBind.textColor(copyView, Theme.key_featuredStickers_buttonText);
         ThemeBind.textColor(shareView, Theme.key_featuredStickers_buttonText);
         ThemeBind.textColor(removeView, Theme.key_featuredStickers_buttonText);
-        ThemeBind.selectorBackground(copyView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(21), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed));
-        ThemeBind.selectorBackground(shareView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(21), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed));
-        ThemeBind.selectorBackground(removeView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(21), Theme.getColor(Theme.key_chat_attachAudioBackground), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite), 120)), ThemeBind.of(Theme.key_chat_attachAudioBackground), ThemeBind.alpha(Theme.key_windowBackgroundWhite, 120));
-        ThemeBind.selectorBackground(frameLayout, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(21), Theme.getColor(Theme.key_graySection), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector), (int) (255 * 0.3f))), ThemeBind.of(Theme.key_graySection), ThemeBind.alpha(Theme.key_listSelector, (int) (255 * 0.3f)));
+        ThemeBind.selectorBackground(shareView, Theme.createSimpleSelectorRoundRectDrawable(buttonRadius(), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed));
+        ThemeBind.selectorBackground(removeView, Theme.createSimpleSelectorRoundRectDrawable(buttonRadius(), Theme.getColor(Theme.key_chat_attachAudioBackground), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite), 120)), ThemeBind.of(Theme.key_chat_attachAudioBackground), ThemeBind.alpha(Theme.key_windowBackgroundWhite, 120));
         ThemeBind.textColor(linkView, Theme.key_windowBackgroundWhiteBlackText);
         ThemeBind.colorFilter(optionsView, Theme.key_dialogTextGray3, PorterDuff.Mode.SRC_ATOP);
         //optionsView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
@@ -510,7 +544,7 @@ public class LinkActionView extends LinearLayout {
             LinearLayout linearLayout = new LinearLayout(context);
             linearLayout.setOrientation(HORIZONTAL);
 
-            addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_HORIZONTAL));
+            addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT));
 
             countTextView = new TextView(context);
             countTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -557,10 +591,10 @@ public class LinkActionView extends LinearLayout {
         this.usersCount = usersCount;
         if (usersCount == 0) {
             avatarsContainer.setVisibility(View.GONE);
-            setPadding(AndroidUtilities.dp(19), AndroidUtilities.dp(18), AndroidUtilities.dp(19), AndroidUtilities.dp(18));
+            setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
         } else {
             avatarsContainer.setVisibility(View.VISIBLE);
-            setPadding(AndroidUtilities.dp(19), AndroidUtilities.dp(18), AndroidUtilities.dp(19), AndroidUtilities.dp(10));
+            setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
             avatarsContainer.countTextView.setText(LocaleController.formatPluralString("PeopleJoined", usersCount));
             avatarsContainer.requestLayout();
         }

@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -78,6 +81,23 @@ public class GraySectionCell extends FrameLayout implements Theme.Colorable {
         ViewCompat.setAccessibilityHeading(this, true);
     }
 
+    /** The header of a section of search results: on the page over a card, or on the sheet of the default skin. */
+    public GraySectionCell setSearchStyle() {
+        final int margin = MaktubSkin.current() == MaktubSkin.DEFAULT ? 20 : MaktubTokens.pageMargin() + MaktubTokens.cardPadding();
+        searchStyle = true;
+        layerHeight = 44;
+        final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) textView.getLayoutParams();
+        lp.leftMargin = lp.rightMargin = dp(margin);
+        textView.setPadding(0, dp(8), 0, 0);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textSectionHeader());
+        textView.setTypeface(MaktubFonts.weight(600));
+        rightTextView.setPadding(dp(2), dp(8), dp(2), 0);
+        setRightTextMargin(margin);
+        setNoBackground(true);
+        return this;
+    }
+
+    private boolean searchStyle;
     private boolean noBackground;
     public void setNoBackground(boolean no) {
         this.noBackground = no;
@@ -87,7 +107,7 @@ public class GraySectionCell extends FrameLayout implements Theme.Colorable {
     public void updateColors() {
         setBackgroundColor(noBackground ? 0 : getThemedColor(Theme.key_graySection));
         textView.setTextColor(getThemedColor(Theme.key_graySectionText));
-        rightTextView.setTextColor(getThemedColor(Theme.key_graySectionText));
+        rightTextView.setTextColor(getThemedColor(searchStyle ? Theme.key_windowBackgroundWhiteBlueText : Theme.key_graySectionText));
     }
 
     @Override

@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.text.Layout;
@@ -17,6 +19,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.voip.VoIPService;
+import org.telegram.ui.maktub.MaktubFonts;
 
 public class VoIPTimerView extends View {
 
@@ -42,18 +45,37 @@ public class VoIPTimerView extends View {
         textPaint.setColor(Color.WHITE);
         activePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.9f)));
         inactivePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.4f)));
-        callsDeclineDrawable = ContextCompat.getDrawable(context, R.drawable.calls_decline);
+        callsDeclineDrawable = ContextCompat.getDrawable(context, R.drawable.calls_decline).mutate();
         callsDeclineDrawable.setBounds(0, 0, AndroidUtilities.dp(24), AndroidUtilities.dp(24));
+    }
+
+    public void setLook(int color, float size, int weight) {
+        final int px = AndroidUtilities.dp(size);
+        activePaint.setColor(ColorUtils.setAlphaComponent(color, (int) (255 * 0.9f)));
+        inactivePaint.setColor(ColorUtils.setAlphaComponent(color, (int) (255 * 0.4f)));
+        callsDeclineDrawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        textPaint.setColor(color);
+        textPaint.setTypeface(MaktubFonts.weight(weight));
+        textPaint.setFontFeatureSettings("tnum");
+        if (textPaint.getTextSize() != px) {
+            textPaint.setTextSize(px);
+            if (currentTimeStr != null) {
+                createLayout();
+            }
+        }
+        invalidate();
+    }
+
+    private void createLayout() {
+        timerLayout = new StaticLayout(currentTimeStr, textPaint, (int) Math.ceil(textPaint.measureText(currentTimeStr)), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+        requestLayout();
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final StaticLayout timerLayout = this.timerLayout;
-        if (timerLayout != null) {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), timerLayout.getHeight());
-        } else {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(15));
-        }
+        final int width = timerLayout == null ? 0 : timerLayout.getWidth() + AndroidUtilities.dp(21);
+        setMeasuredDimension(resolveSize(width, widthMeasureSpec), timerLayout == null ? AndroidUtilities.dp(15) : timerLayout.getHeight());
     }
 
     public void updateTimer() {
@@ -65,10 +87,7 @@ public class VoIPTimerView extends View {
         String str = AndroidUtilities.formatLongDuration((int) (service.getCallDuration() / 1000));
         if (currentTimeStr == null || !currentTimeStr.equals(str)) {
             currentTimeStr = str;
-            if (timerLayout == null) {
-                requestLayout();
-            }
-            timerLayout = new StaticLayout(currentTimeStr, textPaint, (int) textPaint.measureText(currentTimeStr), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+            createLayout();
         }
         postDelayed(updater, 300);
 
@@ -80,7 +99,7 @@ public class VoIPTimerView extends View {
         if (getVisibility() != visibility) {
             if (visibility == VISIBLE) {
                 currentTimeStr = "00:00";
-                timerLayout = new StaticLayout(currentTimeStr, textPaint, (int) textPaint.measureText(currentTimeStr), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+                createLayout();
                 updateTimer();
             } else {
                 currentTimeStr = null;

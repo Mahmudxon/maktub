@@ -730,8 +730,8 @@ public class AlertsCreator {
         builder.setTitle(LocaleController.getString(R.string.AppName));
         builder.setMessage(text);
         builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
-        if (updateApp) {
-            builder.setNegativeButton(LocaleController.getString(R.string.UpdateApp), (dialog, which) -> Browser.openUrl(context, BuildVars.PLAYSTORE_APP_URL));
+        if (updateApp && !TextUtils.isEmpty(BuildVars.getStoreUrl())) {
+            builder.setNegativeButton(LocaleController.getString(R.string.UpdateApp), (dialog, which) -> Browser.openUrl(context, BuildVars.getStoreUrl()));
         }
         return builder.show();
     }

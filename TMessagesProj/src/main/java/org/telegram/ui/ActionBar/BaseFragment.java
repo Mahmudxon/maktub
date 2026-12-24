@@ -310,6 +310,9 @@ public abstract class BaseFragment {
                 header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
             }
             BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, getSimpleGlassTopInset(), mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
+            if (simpleActionBar != null && simpleActionBar.getLargeTitle() != null) {
+                simpleActionBar.getLargeTitle().attach(listViewForGlass, scrollViewForGlass);
+            }
 
             if (drawEdgeNavigationBar()) {
                 navigationBarFadeView = new View(context);
@@ -502,6 +505,11 @@ public abstract class BaseFragment {
         return false;
     }
 
+    /** The simple header in the look of the skin; false for one over a map or pictures, it stays on glass. */
+    protected boolean useSkinHeader() {
+        return true;
+    }
+
     /**
      * Whether an {@link org.telegram.ui.Components.ItemOptions} item lifted out of this screen's content passes under the
      * views declaring themselves {@link org.telegram.ui.Components.ItemOptions.ScrimOccluder} (glass pills floating over
@@ -513,6 +521,7 @@ public abstract class BaseFragment {
 
     public SimpleActionBar createSimpleActionBar(Context context) {
         final SimpleActionBar simpleActionBar = new SimpleActionBar(context, getResourceProvider());
+        simpleActionBar.setSkinStyle(useSkinHeader());
         if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
         }
@@ -1556,6 +1565,7 @@ public abstract class BaseFragment {
     protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
         if (simpleGlass == null) {
             simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
+            simpleGlass.setSkinHeader((simpleActionBar != null || getListViewForSimpleGlass() != null || getScrollViewForSimpleGlass() != null) && useSkinHeader());
         }
         return simpleGlass;
     }

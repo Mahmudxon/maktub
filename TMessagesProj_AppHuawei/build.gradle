@@ -110,7 +110,7 @@ android {
     productFlavors {
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                abiFilters(*rootProject.ext.maktubAbis)
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
@@ -157,4 +157,7 @@ telegramApp {
     apkName = "app-huawei.apk"
 }
 
-apply plugin: 'com.google.gms.google-services'
+// Firebase is optional: without a google-services.json for our own package the app builds and runs without push.
+if (rootProject.ext.hasGoogleServices(project)) {
+    apply plugin: 'com.google.gms.google-services'
+}

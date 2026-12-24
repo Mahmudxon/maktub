@@ -8,6 +8,12 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubDialogs;
+import org.telegram.ui.maktub.MaktubShape;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -222,7 +228,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     private int focusableSoftInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
     protected boolean dimBehind = true;
-    protected int dimBehindAlpha = 51;
+    protected int dimBehindAlpha = (int) (0xFF * MaktubDialogs.dim());
 
     protected boolean allowNestedScroll = true;
 
@@ -708,7 +714,10 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             isPortrait = width < height;
 
             if (containerView != null) {
-                if (!fullWidth) {
+                if (isFloating()) {
+                    final int sheetWidth = Math.min(width, dp(480)) - dp(FLOATING_SIDE * 2) + backgroundPaddingLeft * 2;
+                    containerView.measure(MeasureSpec.makeMeasureSpec(sheetWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height - floatingBottom(), MeasureSpec.AT_MOST));
+                } else if (!fullWidth) {
                     int widthSpec;
                     if (AndroidUtilities.isTablet()) {
                         widthSpec = MeasureSpec.makeMeasureSpec((int) Math.min(dp(500), Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) * 0.8f) + backgroundPaddingLeft * 2, MeasureSpec.EXACTLY);
@@ -744,7 +753,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
             layoutCount--;
             if (containerView != null) {
-                int t = (bottom - top) - containerView.getMeasuredHeight();
+                int t = (bottom - top) - containerView.getMeasuredHeight() - floatingBottom();
                 if (lastInsets != null) {
                     left += getLeftInset();
                     right -= getRightInset();
@@ -882,7 +891,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            if (containerView != null && internalPaddingBottom > 0) {
+            if (containerView != null && internalPaddingBottom > 0 && !isFloating()) {
                 internalBackgroundPaint.setColor(internalBackgroundColor);
                 canvas.drawRect(0,
                     getMeasuredHeight() - internalPaddingBottom + containerView.getTranslationY() - 1,
@@ -899,6 +908,10 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 }
             } else {
                 backgroundPaint.setColor(0xff000000);
+            }
+            if (isFloating()) { // nothing below the sheet but the dimmed screen
+                super.dispatchDraw(canvas);
+                return;
             }
             if (drawDoubleNavigationBar && !shouldOverlayCameraViewOverNavBar()) {
                 drawNavigationBar(canvas, 1f);
@@ -955,6 +968,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         @Override
         protected void onDraw(Canvas canvas) {
             boolean restore = false;
+            if (isFloating()) {
+                super.onDraw(canvas);
+                onContainerDraw(canvas);
+                return;
+            }
             if (backgroundPaint.getAlpha() < 255 && drawNavigationBar) {
                 float translation = 0;
                 if (scrollNavBar || Build.VERSION.SDK_INT >= 29 && getAdditionalMandatoryOffsets() > 0) {
@@ -1027,6 +1045,17 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 }
             }
         }
+    }
+
+    private static final int FLOATING_SIDE = 10, FLOATING_BOTTOM = 14;
+
+    /** One UI: a plain sheet of the builder stands apart from the edges of the screen. Subclasses draw their own edges and stay attached. */
+    private boolean isFloating() {
+        return MaktubSkin.isOneUi() && getClass() == BottomSheet.class && !AndroidUtilities.isTablet();
+    }
+
+    private int floatingBottom() {
+        return isFloating() ? dp(FLOATING_BOTTOM) : 0;
     }
 
     protected int getBottomSheetWidth(boolean isPortrait, int width,int height) {
@@ -1215,7 +1244,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             textView.setEllipsize(TextUtils.TruncateAt.END);
             if (type == 0 || type == Builder.CELL_TYPE_CALL) {
                 ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+                MaktubRows.title(textView);
                 addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL));
             } else if (type == 1) {
                 textView.setGravity(Gravity.CENTER);
@@ -1362,7 +1391,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         touchSlop = vc.getScaledTouchSlop();
 
         Rect padding = new Rect();
-        shadowDrawable = new FilterTrackingDrawable(context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate());
+        shadowDrawable = new FilterTrackingDrawable(isFloating() ? MaktubShape.floatingSheet(context) : MaktubShape.sheet(context));
         shadowDrawable.setColorFilter(themedBackgroundFilter = new PorterDuffColorFilter(internalBackgroundColor = getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
         shadowDrawable.getPadding(padding);
         backgroundPaddingLeft = padding.left;
@@ -1571,7 +1600,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 }
             };
             containerView.setBackgroundDrawable(shadowDrawable);
-            containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
+            final boolean handle = getClass() == BottomSheet.class && customView == null && (title != null || items != null);
+            if (handle && shadowDrawable instanceof FilterTrackingDrawable && ((FilterTrackingDrawable) shadowDrawable).getDrawable() instanceof MaktubShape) {
+                ((MaktubShape) ((FilterTrackingDrawable) shadowDrawable).getDrawable()).setHandle(Theme.multAlpha(getThemedColor(Theme.key_dialogTextGray3), 0.4f));
+            }
+            containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(handle ? 18 : 8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
         }
         containerView.setVisibility(View.INVISIBLE);
         container.addView(containerView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -1607,8 +1640,8 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             titleView.setText(title);
             if (bigTitle) {
                 ThemeBind.textColor(titleView, Theme.key_dialogTextBlack, resourcesProvider);
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                titleView.setTypeface(AndroidUtilities.bold());
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isHyperOs() ? 18 : 20);
+                titleView.setTypeface(MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
                 titleView.setPadding(dp(21), dp(multipleLinesTitle ? 14 : 6), dp(21), dp(8));
             } else {
                 ThemeBind.textColor(titleView, Theme.key_dialogTextGray2, resourcesProvider);
@@ -1624,7 +1657,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 titleView.setSingleLine(true);
                 titleView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             }
-            titleView.setGravity(Gravity.CENTER_VERTICAL);
+            titleView.setGravity(bigTitle && MaktubSkin.isHyperOs() ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
             containerView.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, multipleLinesTitle ? ViewGroup.LayoutParams.WRAP_CONTENT : height));
             titleView.setOnTouchListener((v, event) -> true);
             topOffset += height;
@@ -1936,6 +1969,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 containerView.setTranslationY(getContainerViewHeight()
                     + keyboardHeight
                     + dp(10)
+                    + floatingBottom()
                     + Math.max(0, Math.min(AndroidUtilities.navigationBarHeight, getBottomInset())));
             }
             onContainerViewTranslation();
@@ -2087,6 +2121,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         final ObjectAnimator anim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, getContainerViewHeight()
                 + keyboardHeight
                 + dp(10)
+                    + floatingBottom()
                 + Math.max(0, Math.min(AndroidUtilities.navigationBarHeight, getBottomInset())));
         anim.addUpdateListener(a -> onContainerViewTranslation());
         currentSheetAnimation.playTogether(
@@ -2243,6 +2278,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                         final ObjectAnimator anim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, getContainerViewHeight()
                             + (forceKeyboardOnDismiss ? lastKeyboardHeight : keyboardHeight)
                             + dp(10)
+                    + floatingBottom()
                             + Math.max(0, Math.min(AndroidUtilities.navigationBarHeight, getBottomInset()))
                         );
                         anim.addUpdateListener(a -> onContainerViewTranslation());

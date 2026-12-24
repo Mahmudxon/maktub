@@ -186,17 +186,6 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         reactionsRow = rowCount++;
         notificationsSection2Row = rowCount++;
 
-        callsSectionRow = rowCount++;
-        callsVibrateRow = rowCount++;
-        callsRingtoneRow = rowCount++;
-        eventsSection2Row = rowCount++;
-
-        badgeNumberSection = rowCount++;
-        badgeNumberShowRow = rowCount++;
-        badgeNumberMutedRow = rowCount++;
-        badgeNumberMessagesRow = rowCount++;
-        badgeNumberSection2Row = rowCount++;
-
         inappSectionRow = rowCount++;
         inappSoundRow = rowCount++;
         inappVibrateRow = rowCount++;
@@ -209,10 +198,21 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         }
         callsSection2Row = rowCount++;
 
+        callsSectionRow = rowCount++;
+        callsVibrateRow = rowCount++;
+        callsRingtoneRow = rowCount++;
+        eventsSection2Row = rowCount++;
+
         eventsSectionRow = rowCount++;
         contactJoinedRow = rowCount++;
         pinnedMessageRow = rowCount++;
         otherSection2Row = rowCount++;
+
+        badgeNumberSection = rowCount++;
+        badgeNumberShowRow = rowCount++;
+        badgeNumberMutedRow = rowCount++;
+        badgeNumberMessagesRow = rowCount++;
+        badgeNumberSection2Row = rowCount++;
 
         otherSectionRow = rowCount++;
         notificationsServiceRow = rowCount++;
@@ -481,6 +481,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(getString(R.string.NotificationsAndSounds));
+        simpleActionBar.setLargeTitle(true);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -971,7 +972,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case 3:
-                    view = new NotificationsCheckCell(mContext, 21, 64, true, resourceProvider);
+                    view = new NotificationsCheckCell(mContext, 21, 64, false, resourceProvider);
                     break;
                 case 4:
                     view = new ShadowSectionCell(mContext, resourceProvider);

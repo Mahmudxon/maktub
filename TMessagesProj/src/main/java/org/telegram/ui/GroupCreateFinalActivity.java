@@ -47,6 +47,9 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
+import org.telegram.ui.maktub.group.MaktubPhotoViews;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -463,7 +466,6 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         fragmentView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fragmentView.setOnTouchListener((v, event) -> true);
 
-        shadowDrawable = context.getResources().getDrawable(R.drawable.greydivider_top).mutate();
 
         LinearLayout linearLayout = new LinearLayout(context) {
             @Override
@@ -481,8 +483,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         sizeNotifierFrameLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         editTextContainer = new FrameLayout(context);
-        ThemeBind.fillBackground(editTextContainer, Theme.createRoundRectDrawableShadowed(dp(16), getThemedColor(Theme.key_windowBackgroundWhite)), ThemeBind.of(Theme.key_windowBackgroundWhite), getResourceProvider());
-        linearLayout.addView(editTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 9, 0, 9, 0));
+        linearLayout.addView(editTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 0));
 
         avatarImage = new BackupImageView(context) {
             @Override
@@ -501,11 +502,11 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                 super.invalidate(l, t, r, b);
             }
         };
-        avatarImage.setRoundRadius(dp(chatType == ChatObject.CHAT_TYPE_FORUM ? 16 : 32));
+        avatarImage.setRoundRadius(dp(chatType == ChatObject.CHAT_TYPE_FORUM ? 24 : 48));
         avatarDrawable.setInfo(5, null, null);
         avatarImage.setImageDrawable(avatarDrawable);
         avatarImage.setContentDescription(getString(R.string.ChoosePhoto));
-        editTextContainer.addView(avatarImage, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 16, LocaleController.isRTL ? 16 : 0, 16));
+        editTextContainer.addView(avatarImage, MaktubPhotoViews.layoutParams());
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(0x55000000);
@@ -519,7 +520,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                 }
             }
         };
-        editTextContainer.addView(avatarOverlay, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 16, LocaleController.isRTL ? 16 : 0, 16));
+        editTextContainer.addView(avatarOverlay, MaktubPhotoViews.layoutParams());
         avatarOverlay.setOnClickListener(view -> {
             imageUpdater.openMenu(avatar != null, () -> {
                 avatar = null;
@@ -566,7 +567,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         avatarEditor.setEnabled(false);
         avatarEditor.setClickable(false);
         avatarEditor.setPadding(dp(0), 0, 0, dp(1));
-        editTextContainer.addView(avatarEditor, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 15, 16, LocaleController.isRTL ? 15 : 0, 16));
+        editTextContainer.addView(avatarEditor, MaktubPhotoViews.layoutParams());
 
         avatarProgressView = new RadialProgressView(context) {
             @Override
@@ -578,12 +579,11 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         avatarProgressView.setSize(dp(30));
         avatarProgressView.setProgressColor(0xffffffff);
         avatarProgressView.setNoProgress(false);
-        editTextContainer.addView(avatarProgressView, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 16, LocaleController.isRTL ? 16 : 0, 16));
+        editTextContainer.addView(avatarProgressView, MaktubPhotoViews.layoutParams());
 
         showAvatarProgress(false, false);
 
         editText = new EditTextEmoji(context, sizeNotifierFrameLayout, this, EditTextEmoji.STYLE_FRAGMENT, false);
-        editText.setHint(chatType == ChatObject.CHAT_TYPE_CHAT || chatType == ChatObject.CHAT_TYPE_MEGAGROUP || chatType == ChatObject.CHAT_TYPE_FORUM ? getString(R.string.EnterGroupNamePlaceholder) : getString(R.string.EnterListName));
         if (nameToSet != null) {
             editText.setText(nameToSet);
             editText.setSelection(editText.getText().length());
@@ -593,7 +593,13 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         InputFilter[] inputFilters = new InputFilter[1];
         inputFilters[0] = new InputFilter.LengthFilter(100);
         editText.setFilters(inputFilters);
-        editTextContainer.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, LocaleController.isRTL ? 5 : 96, 0, LocaleController.isRTL ? 96 : 5, 0));
+        MaktubPhotoViews.setEmptyPhoto(avatarDrawable, avatarEditor, Theme.isCurrentThemeDark());
+        editTextContainer.addView(MaktubPhotoViews.createLabel(context, avatarOverlay, getResourceProvider()), LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 30, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 8 + MaktubPhotoViews.SIZE + 8, 0, 0));
+        MaktubPhotoViews.setFieldStyle(editText);
+        final boolean broadcastList = chatType != ChatObject.CHAT_TYPE_CHAT && chatType != ChatObject.CHAT_TYPE_MEGAGROUP && chatType != ChatObject.CHAT_TYPE_FORUM;
+        final MaktubFieldLayout nameField = new MaktubFieldLayout(context, editText, getString(broadcastList ? R.string.EnterListName : R.string.GroupName), true, true, true, getResourceProvider());
+        ThemeBind.fillBackground(nameField, Theme.createRoundRectDrawable(dp(MaktubTokens.radiusCard()), getThemedColor(Theme.key_windowBackgroundWhite)), ThemeBind.of(Theme.key_windowBackgroundWhite), getResourceProvider());
+        editTextContainer.addView(nameField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, 8 + MaktubPhotoViews.SIZE + 8 + 30 + 16, 0, 0));
 
         listView = new RecyclerListView(context);
         listView.setSections();

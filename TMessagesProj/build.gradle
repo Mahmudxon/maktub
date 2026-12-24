@@ -34,6 +34,14 @@ idea {
 repositories {
     mavenCentral()
     google()
+    // Yandex Mobile Ads (Feed ads); Maven Central has only older versions.
+    maven {
+        url 'https://ads.maven.yandex.net/'
+        content {
+            includeGroup 'com.yandex.android'
+            includeGroupAndSubgroups 'com.yandex.ads'
+        }
+    }
 }
 
 configurations {
@@ -123,6 +131,31 @@ dependencies {
 
     implementation 'com.google.android.recaptcha:recaptcha:18.7.1'
 
+    // Feed ads, see .maktub/ADS.md. These are the last versions for minSdk 23: play-services-ads 25.5.0
+    // and the Meta adapter 6.22.1.0 require 24. Meta serves only through AdMob bidding.
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation('com.google.ads.mediation:facebook:6.22.0.1') {
+        exclude group: 'com.google.android.libraries.ads.mobile.sdk', module: 'ads-mobile-sdk'
+    }
+    implementation 'com.facebook.android:audience-network-sdk:6.22.0'
+    // mobileads brings AppMetrica. Its modules that read the location, watch for screenshots and report purchases
+    // have no place in a messenger; it looks them up by name and works without them.
+    def withoutTracking = { dependency ->
+        ['analytics-location', 'analytics-screenshot', 'analytics-billing', 'analytics-billing-interface', 'analytics-billing-v6', 'analytics-billing-v8'].each {
+            dependency.exclude group: 'io.appmetrica.analytics', module: it
+        }
+    }
+    implementation('com.yandex.android:mobileads:8.8.1') { withoutTracking(it) }
+    // mobileads asks for a version range; pinned so that builds are reproducible.
+    implementation('io.appmetrica.analytics:analytics') {
+        version { strictly '8.6.0' }
+        withoutTracking(it)
+    }
+    // The ad SDKs ask for 1.9.0, where ComponentActivity.addOnUserLeaveHintListener is final and LaunchActivity,
+    // which has its own, does not load. None of them uses anything newer than 1.6.0.
+    implementation('androidx.activity:activity') { version { strictly '1.6.0' } }
+
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
@@ -162,6 +195,15 @@ android {
 
         multiDexEnabled true
 
+        buildConfigField "int", "TELEGRAM_API_ID", rootProject.ext.telegramApi('TELEGRAM_API_ID')
+        buildConfigField "String", "TELEGRAM_API_HASH", "\"" + rootProject.ext.telegramApi('TELEGRAM_API_HASH') + "\""
+
+        ndk {
+            abiFilters(*rootProject.ext.maktubAbis)
+        }
+
+        adsConfig(delegate, false)
+
         externalNativeBuild {
             cmake {
                 version '3.22.1'
@@ -174,6 +216,7 @@ android {
     buildTypes {
         debug {
             jniDebuggable true
+            adsConfig(delegate, true)
             shrinkResources false
             multiDexEnabled true
             ndk.debugSymbolLevel = 'FULL'
@@ -255,6 +298,19 @@ android {
 }
 
 
+// Feed ads: ids come from local.properties (keys in .maktub/ADS.md). Only debug builds fall back to the
+// networks' published test ids; elsewhere a network without an id is off.
+def adsConfig(target, boolean testIds) {
+    def id = { String key, String testId -> (getProps(key) ?: (testIds ? testId : '')).trim() }
+    def field = { String name, String value -> target.buildConfigField "String", name, "\"" + value + "\"" }
+    def admobAppId = id('ADS_ADMOB_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
+    field('ADS_PROVIDERS', (getProps('ADS_PROVIDERS') ?: 'admob,yandex,meta').trim())
+    field('ADS_ADMOB_APP_ID', admobAppId)
+    field('ADS_ADMOB_NATIVE_ID', id('ADS_ADMOB_NATIVE_ID', 'ca-app-pub-3940256099942544/2247696110'))
+    field('ADS_YANDEX_NATIVE_ID', id('ADS_YANDEX_NATIVE_ID', 'demo-native-app-yandex'))
+    target.manifestPlaceholders['adsAdmobAppId'] = admobAppId
+}
+
 def getProps(String propName) {
     def propsFile = rootProject.file('local.properties')
     if (propsFile.exists()) {
@@ -265,7 +321,10 @@ def getProps(String propName) {
         return "";
     }
 }
-apply plugin: 'com.google.gms.google-services'
+// Firebase is optional: without a google-services.json for our own package the app builds and runs without push.
+if (rootProject.ext.hasGoogleServices(project)) {
+    apply plugin: 'com.google.gms.google-services'
+}
 
 task checkVisibility {
     doFirst {

@@ -1,5 +1,6 @@
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -434,7 +435,7 @@ public class SessionBottomSheet extends BottomSheet {
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
             if (needDivider) {
-                canvas.drawRect(dp(64), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight(), Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 64, Theme.dividerPaint);
             }
         }
 

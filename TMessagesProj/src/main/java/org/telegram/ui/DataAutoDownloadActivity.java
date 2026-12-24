@@ -778,7 +778,7 @@ public class DataAutoDownloadActivity extends BaseFragment {
                     if (animateChecked) {
                         view.setChecked(count != 0);
                     }
-                    view.setTextAndValueAndCheck(text, builder, count != 0, 0, true, position != storiesRow);
+                    view.setTextAndValueAndIconAndCheck(text, builder, position == photosRow ? R.drawable.msg_photos : position == videosRow ? R.drawable.msg_video : position == storiesRow ? R.drawable.msg_menu_stories : R.drawable.msg_sendfile, count != 0, 0, true, position != storiesRow);
                     break;
                 }
                 case 5: {
@@ -874,7 +874,7 @@ public class DataAutoDownloadActivity extends BaseFragment {
                     break;
                 }
                 case 4: {
-                    view = new NotificationsCheckCell(mContext);
+                    view = new NotificationsCheckCell(mContext, 21, 64, true);
                     break;
                 }
                 case 5:

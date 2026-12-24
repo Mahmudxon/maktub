@@ -1247,6 +1247,11 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     }
 
     @Override
+    protected boolean useSkinHeader() {
+        return false; // over the map
+    }
+
+    @Override
     protected boolean useSimpleActionBar() {
         return true;
     }

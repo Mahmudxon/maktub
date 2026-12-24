@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubPurchasePremium">You can subscribe to Premium only in the official Telegram app</string>
+    <string name="MaktubPurchaseStars">You can buy Stars only in the official Telegram app</string>
+    <string name="MaktubPurchaseGiftPremium">You can gift Premium for money only in the official Telegram app</string>
+    <string name="MaktubPurchaseGiftStars">You can gift Stars only in the official Telegram app</string>
+    <string name="MaktubPurchaseGiveaway">You can buy giveaways only in the official Telegram app</string>
+    <string name="MaktubPurchaseGram">You can buy Gram only in the official Telegram app</string>
+</resources>

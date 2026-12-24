@@ -404,7 +404,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
         if (sets.size() > 0) {
             adapter.whiteSectionStart();
-            if (currentType == TYPE_EMOJIPACKS || !featured.isEmpty() && currentType == TYPE_IMAGE) {
+            if (currentType == TYPE_EMOJIPACKS || currentType == TYPE_IMAGE) {
                 items.add(UItem.asHeader(getString(currentType == TYPE_EMOJIPACKS ? R.string.ChooseStickerMyEmojiPacks : R.string.ChooseStickerMyStickerSets)));
             }
 

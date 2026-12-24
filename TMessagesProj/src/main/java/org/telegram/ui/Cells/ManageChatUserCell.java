@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -108,8 +109,7 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
 
         nameTextView = new SimpleTextView(context);
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        nameTextView.setTextSize(17);
-        nameTextView.setTypeface(AndroidUtilities.bold());
+        MaktubRows.title(nameTextView);
         nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + 18 : (68 + namePadding), 11.5f, LocaleController.isRTL ? (68 + namePadding) : 28 + 18, 0));
         NotificationCenter.listenEmojiLoading(nameTextView);
@@ -428,7 +428,7 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
             if (dividerColor >= 0) {
                 Theme.dividerExtraPaint.setColor(Theme.getColor(dividerColor, resourcesProvider));
             }
-            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(68), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(68) : 0), getMeasuredHeight() - 1, dividerColor >= 0 ? Theme.dividerExtraPaint : Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, 68, dividerColor >= 0 ? Theme.dividerExtraPaint : Theme.dividerPaint);
         }
     }
 

@@ -30,10 +30,12 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.maktub.calls.CallButtonsLayout;
+import org.telegram.ui.maktub.calls.CallStyle;
 
 public class VoIPFloatingLayout extends FrameLayout {
 
-    private final float FLOATING_MODE_SCALE = 0.23f;
+    private final float FLOATING_MODE_SCALE = 0.24f;
     float starX;
     float starY;
     float startMovingFromX;
@@ -50,6 +52,7 @@ public class VoIPFloatingLayout extends FrameLayout {
     final RectF rectF = new RectF();
     final Paint xRefPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     Paint mutedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint framePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     Drawable mutedDrawable;
 
     public float relativePositionToSetX = -1f;
@@ -125,7 +128,7 @@ public class VoIPFloatingLayout extends FrameLayout {
                         if (!floatingMode) {
                             outline.setRect(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
                         } else {
-                            outline.setRoundRect(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), floatingMode ? AndroidUtilities.dp(4) : 0);
+                            outline.setRoundRect(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), floatingMode ? AndroidUtilities.dp(CallStyle.cameraRadius()) : 0);
                         }
                     }
                 }
@@ -160,7 +163,7 @@ public class VoIPFloatingLayout extends FrameLayout {
         if (getMeasuredHeight() != lastH && getMeasuredWidth() != lastW) {
             path.reset();
             rectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-            path.addRoundRect(rectF, AndroidUtilities.dp(4), AndroidUtilities.dp(4), Path.Direction.CW);
+            path.addRoundRect(rectF, AndroidUtilities.dp(CallStyle.cameraRadius()), AndroidUtilities.dp(CallStyle.cameraRadius()), Path.Direction.CW);
             path.toggleInverseFillType();
         }
         lastH = getMeasuredHeight();
@@ -172,8 +175,8 @@ public class VoIPFloatingLayout extends FrameLayout {
     private void updatePadding() {
         leftPadding = AndroidUtilities.dp(16);
         rightPadding = AndroidUtilities.dp(16);
-        topPadding = uiVisible ? AndroidUtilities.dp(60) : AndroidUtilities.dp(16);
-        bottomPadding = (uiVisible ? AndroidUtilities.dp(100) : AndroidUtilities.dp(16)) + bottomOffset;
+        topPadding = AndroidUtilities.dp(uiVisible ? (CallStyle.isGrid() ? 156 : 108) : 16);
+        bottomPadding = AndroidUtilities.dp(uiVisible ? CallButtonsLayout.height(false) + 16 : 16) + bottomOffset;
     }
 
     @Override
@@ -309,6 +312,15 @@ public class VoIPFloatingLayout extends FrameLayout {
         );
         mutedDrawable.draw(canvas);
         canvas.restore();
+        if (toFloatingModeProgress > 0) {
+            final float width = AndroidUtilities.dp(CallStyle.cameraFrameWidth()) / getScaleX();
+            final float radius = (overrideCornerRadius >= 0 ? overrideCornerRadius : AndroidUtilities.dp(CallStyle.cameraRadius()) / getScaleX()) - width / 2f;
+            framePaint.setStyle(Paint.Style.STROKE);
+            framePaint.setStrokeWidth(width);
+            framePaint.setColor(CallStyle.cameraFrameColor());
+            framePaint.setAlpha((int) (framePaint.getAlpha() * toFloatingModeProgress));
+            canvas.drawRoundRect(width / 2f, width / 2f, getMeasuredWidth() - width / 2f, getMeasuredHeight() - width / 2f, radius, radius, framePaint);
+        }
         if (switchingToFloatingMode) {
             invalidate();
         }

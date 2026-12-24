@@ -315,6 +315,8 @@ public class ChatLinkActivity extends BaseFragment implements NotificationCenter
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(getString(R.string.Discussion));
+        simpleActionBar.setLargeTitle(false);
+        simpleActionBar.setLargeSubtitle(currentChat != null ? currentChat.title : null);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -679,17 +681,13 @@ public class ChatLinkActivity extends BaseFragment implements NotificationCenter
     @SuppressWarnings("FieldCanBeLocal")
     public class HintInnerCell extends FrameLayout {
 
-        private EmptyView emptyView;
         private TextView messageTextView;
 
         public HintInnerCell(Context context) {
             super(context);
 
-            emptyView = new EmptyView(context);
-            addView(emptyView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 10, 0, 0));
-
             messageTextView = new TextView(context);
-            ThemeBind.textColor(messageTextView, Theme.key_chats_message);
+            ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteGrayText);
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             messageTextView.setGravity(Gravity.CENTER);
             if (isChannel) {
@@ -708,7 +706,7 @@ public class ChatLinkActivity extends BaseFragment implements NotificationCenter
                 }
             }
 
-            addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 52, 143, 52, 18));
+            addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 32, 12, 32, 16));
         }
 
         @Override

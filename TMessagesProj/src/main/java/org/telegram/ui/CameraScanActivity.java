@@ -1,6 +1,7 @@
 package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.Manifest;
 import android.animation.Animator;
@@ -14,11 +15,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.ImageFormat;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Path;
 import android.graphics.Point;
 import android.graphics.PointF;
@@ -85,10 +86,14 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.EntryStyle;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.AnimationProperties;
 import org.telegram.ui.Components.CubicBezierInterpolator;
-import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkPath;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.TypefaceSpan;
@@ -96,7 +101,6 @@ import org.telegram.ui.Components.URLSpanNoUnderline;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.HashSet;
 
 public class CameraScanActivity extends BaseFragment {
 
@@ -113,7 +117,9 @@ public class CameraScanActivity extends BaseFragment {
     private ImageView galleryButton;
     private ImageView flashButton;
     private AnimatorSet flashAnimator;
-    private float backShadowAlpha = .5f;
+    private static final float SHADE = MaktubSkin.isHyperOs() ? .5f : .15f;
+    private static final int FRAME = 272;
+    private float backShadowAlpha = SHADE;
     protected boolean shownAsBottomSheet = false;
 
     private SpringAnimation qrAppearing = null;
@@ -242,14 +248,26 @@ public class CameraScanActivity extends BaseFragment {
                 cameraDelegate.onDismiss();
             }
         };
-        bottomSheet.setUseLightStatusBar(false);
-        AndroidUtilities.setLightNavigationBar(bottomSheet, false);
-        AndroidUtilities.setNavigationBarColor(bottomSheet, 0xff000000, false);
-        bottomSheet.setUseLightStatusBar(false);
+        final boolean light = type != TYPE_MRZ && inCard() && !Theme.isCurrentThemeDark();
+        AndroidUtilities.setLightNavigationBar(bottomSheet, light);
+        AndroidUtilities.setNavigationBarColor(bottomSheet, type != TYPE_MRZ && inCard() ? MaktubTokens.color(MaktubTokens.PAGE) : 0xff000000, false);
+        bottomSheet.setUseLightStatusBar(light);
+        AndroidUtilities.setLightStatusBar(bottomSheet.getWindow(), light);
         bottomSheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         bottomSheet.show();
         return bottomSheet;
     }
+
+    /** QR: the camera is a card on the page, only in HyperOS it fills the screen. */
+    private static boolean inCard() {
+        return !MaktubSkin.isHyperOs();
+    }
+
+    private static int foreground() {
+        return inCard() ? MaktubTokens.color(MaktubTokens.ON_SURFACE) : 0xffffffff;
+    }
+
+    private final Rect cameraRect = new Rect();
 
     public CameraScanActivity(int type) {
         super();
@@ -333,9 +351,6 @@ public class CameraScanActivity extends BaseFragment {
                         cameraView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (width * 0.704f), MeasureSpec.EXACTLY));
                     }
                 } else {
-                    if (cameraView != null) {
-                        cameraView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-                    }
                     recognizedMrzView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
                     if (galleryButton != null) {
                         galleryButton.measure(MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
@@ -343,10 +358,22 @@ public class CameraScanActivity extends BaseFragment {
                     flashButton.measure(MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
                 }
                 titleTextView.measure(MeasureSpec.makeMeasureSpec(width - dp(72), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                if (currentType == TYPE_QR_WEB_BOT) {
-                    descriptionText.measure(MeasureSpec.makeMeasureSpec(width - dp(72), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
-                } else {
+                if (currentType == TYPE_MRZ) {
                     descriptionText.measure(MeasureSpec.makeMeasureSpec((int) (width * 0.9f), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
+                } else {
+                    descriptionText.measure(MeasureSpec.makeMeasureSpec(width - dp(72), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.UNSPECIFIED));
+                    if (inCard()) {
+                        final int margin = dp(MaktubTokens.pageMargin()), top = actionBar.getMeasuredHeight() + dp(8);
+                        final int under = dp(16 + (MaktubSkin.isOneUi() ? 16 : 24 + 60 + 16)) + hintHeight() + AndroidUtilities.navigationBarHeight;
+                        final int room = Math.max(dp(200), height - top - under);
+                        final int cardHeight = Math.min(room, MaktubSkin.isOneUi() ? dp(600) : width - 2 * margin);
+                        cameraRect.set(margin, top, width - margin, top + cardHeight);
+                    } else {
+                        cameraRect.set(0, 0, width, height);
+                    }
+                    if (cameraView != null) {
+                        cameraView.measure(MeasureSpec.makeMeasureSpec(cameraRect.width(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(cameraRect.height(), MeasureSpec.EXACTLY));
+                    }
                 }
 
                 setMeasuredDimension(width, height);
@@ -369,37 +396,37 @@ public class CameraScanActivity extends BaseFragment {
                 } else {
                     actionBar.layout(0, 0, actionBar.getMeasuredWidth(), actionBar.getMeasuredHeight());
                     if (cameraView != null) {
-                        cameraView.layout(0, 0, cameraView.getMeasuredWidth(), cameraView.getMeasuredHeight());
+                        cameraView.layout(cameraRect.left, cameraRect.top, cameraRect.right, cameraRect.bottom);
                     }
-                    int size = (int) (Math.min(width, height) / 1.5f);
-                    if (currentType == TYPE_QR) {
-                        y = (height - size) / 2 - titleTextView.getMeasuredHeight() - dp(30);
-                    } else {
-                        y = (height - size) / 2 - titleTextView.getMeasuredHeight() - dp(64);
-                    }
-                    titleTextView.layout(dp(36), y, dp(36) + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
-                    if (currentType == TYPE_QR_WEB_BOT) {
+                    y = inCard() ? cameraRect.bottom + dp(16) : frameCenterY(height) + dp(FRAME / 2 + 34);
+                    if (titleTextView.getVisibility() != GONE) {
+                        titleTextView.layout(dp(36), y, dp(36) + titleTextView.getMeasuredWidth(), y + titleTextView.getMeasuredHeight());
                         y += titleTextView.getMeasuredHeight() + dp(8);
-                        descriptionText.layout(dp(36), y, dp(36) + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
                     }
-                    recognizedMrzView.layout(0, getMeasuredHeight() - recognizedMrzView.getMeasuredHeight(), getMeasuredWidth(), getMeasuredHeight());
+                    descriptionText.layout(dp(36), y, dp(36) + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
+                    final int textBottom = inCard() ? cameraRect.bottom : height - AndroidUtilities.navigationBarHeight;
+                    recognizedMrzView.layout(0, textBottom - recognizedMrzView.getMeasuredHeight(), getMeasuredWidth(), textBottom);
 
                     int x;
                     if (needGalleryButton) {
-                        x = width / 2 + dp(35);
+                        x = width / 2 + dp(12);
                     } else {
                         x = width / 2 - flashButton.getMeasuredWidth() / 2;
                     }
-                    y = (height - size) / 2 + size + dp(80);
+                    if (MaktubSkin.current() == MaktubSkin.DEFAULT) {
+                        y = cameraRect.bottom + dp(16 + 24) + hintHeight();
+                    } else {
+                        y = cameraRect.bottom - dp(inCard() ? 32 : 48) - flashButton.getMeasuredHeight() - (inCard() ? 0 : AndroidUtilities.navigationBarHeight);
+                    }
                     flashButton.layout(x, y, x + flashButton.getMeasuredWidth(), y + flashButton.getMeasuredHeight());
 
                     if (galleryButton != null) {
-                        x = width / 2 - dp(35) - galleryButton.getMeasuredWidth();
+                        x = width / 2 - dp(12) - galleryButton.getMeasuredWidth();
                         galleryButton.layout(x, y, x + galleryButton.getMeasuredWidth(), y + galleryButton.getMeasuredHeight());
                     }
                 }
 
-                if (currentType != TYPE_QR_WEB_BOT) {
+                if (currentType == TYPE_MRZ) {
                     y = (int) (height * 0.74f);
                     int x = (int) (width * 0.05f);
                     descriptionText.layout(x, y, x + descriptionText.getMeasuredWidth(), y + descriptionText.getMeasuredHeight());
@@ -408,88 +435,89 @@ public class CameraScanActivity extends BaseFragment {
                 updateNormalBounds();
             }
 
-            Path path = new Path();
+            private final Path path = new Path();
+            private final Path cardPath = new Path();
+
+            private int hintHeight() {
+                int height = titleTextView.getVisibility() == GONE ? 0 : titleTextView.getMeasuredHeight();
+                if (!TextUtils.isEmpty(descriptionText.getText())) {
+                    height += descriptionText.getMeasuredHeight() + (height == 0 ? 0 : dp(8));
+                }
+                return height;
+            }
+
+            private Path card() {
+                final float radius = dp(EntryStyle.pick(24, 28, 0));
+                cardPath.rewind();
+                cardPath.addRoundRect(new RectF(cameraRect), radius, radius, Path.Direction.CW);
+                return cardPath;
+            }
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                if (isQr() && inCard()) {
+                    paint.setColor(0xFF191C1F);
+                    canvas.drawPath(card(), paint);
+                    paint.setColor(0xFF000000);
+                }
+                super.dispatchDraw(canvas);
+            }
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                boolean result = super.drawChild(canvas, child, drawingTime);
-                if (isQr() && child == cameraView) {
-                    RectF bounds = getBounds();
-                    int sizex = (int) (child.getWidth() * bounds.width()),
-                        sizey = (int) (child.getHeight() * bounds.height()),
-                        cx = (int) (child.getWidth() * bounds.centerX()),
-                        cy = (int) (child.getHeight() * bounds.centerY());
+                if (!isQr() || child != cameraView) {
+                    return super.drawChild(canvas, child, drawingTime);
+                }
+                canvas.save();
+                if (inCard()) {
+                    canvas.clipPath(card());
+                }
+                final boolean result = super.drawChild(canvas, child, drawingTime);
+                canvas.translate(child.getLeft(), child.getTop());
 
-//                    PointF[] points = getPoints();
-//                    path.rewind();
-//                    for (int i = 0; i < points.length; ++i) {
-//                        float x = child.getWidth() * points[i].x;
-//                        float y = child.getHeight() * points[i].y;
-//                        if (i == 0) path.moveTo(x, y);
-//                        else path.lineTo(x, y);
-//                    }
-//                    Theme.DEBUG_RED.setAlpha(40);
-//                    canvas.drawPath(path, Theme.DEBUG_RED);
+                final RectF bounds = getBounds();
+                final float appearing = Math.min(1, qrAppearingValue), scale = .5f + qrAppearingValue * .5f;
+                final float w = child.getWidth() * bounds.width() * scale, h = child.getHeight() * bounds.height() * scale;
+                final float cx = child.getWidth() * bounds.centerX(), cy = child.getHeight() * bounds.centerY();
+                final float left = cx - w / 2, top = cy - h / 2, right = cx + w / 2, bottom = cy + h / 2;
 
-                    sizex *= (.5f + qrAppearingValue * .5f);
-                    sizey *= (.5f + qrAppearingValue * .5f);
-                    int x = cx - sizex / 2,
-                        y = cy - sizey / 2;
+                // dark until the camera shows a picture, then only a light shade around the frame
+                paint.setAlpha((int) (255 * (1f - (1f - backShadowAlpha) * appearing)));
+                canvas.drawRect(0, 0, child.getWidth(), top, paint);
+                canvas.drawRect(0, bottom, child.getWidth(), child.getHeight(), paint);
+                canvas.drawRect(0, top, left, bottom, paint);
+                canvas.drawRect(right, top, child.getWidth(), bottom, paint);
+                paint.setAlpha((int) (255 * Math.max(0, 1f - qrAppearingValue)));
+                canvas.drawRect(left, top, right, bottom, paint);
+                paint.setAlpha(255);
 
-                    paint.setAlpha((int) (255 * (1f - (1f - backShadowAlpha) * Math.min(1, qrAppearingValue))));
-                    canvas.drawRect(0, 0, child.getMeasuredWidth(), y, paint);
-                    canvas.drawRect(0, y + sizey, child.getMeasuredWidth(), child.getMeasuredHeight(), paint);
-                    canvas.drawRect(0, y, x, y + sizey, paint);
-                    canvas.drawRect(x + sizex, y, child.getMeasuredWidth(), y + sizey, paint);
-                    paint.setAlpha((int) (255 * Math.max(0, 1f - qrAppearingValue)));
-                    canvas.drawRect(x, y, x + sizex, y + sizey, paint);
-
-                    final int lineWidth = AndroidUtilities.lerp(0, dp(4), Math.min(1, qrAppearingValue * 20f)),
-                              halfLineWidth = lineWidth / 2;
-                    final int lineLength = AndroidUtilities.lerp(Math.min(sizex, sizey), dp(20), Math.min(1.2f, (float) Math.pow(qrAppearingValue, 1.8f)));
-
-                    cornerPaint.setAlpha((int) (255 * Math.min(1, qrAppearingValue)));
-
-                    path.reset();
-                    path.arcTo(aroundPoint(x, y + lineLength, halfLineWidth), 0, 180);
-                    path.arcTo(aroundPoint((int) (x + lineWidth * 1.5f), (int) (y + lineWidth * 1.5f), lineWidth * 2), 180, 90);
-                    path.arcTo(aroundPoint(x + lineLength, y, halfLineWidth), 270, 180);
-                    path.lineTo(x + halfLineWidth, y + halfLineWidth);
-                    path.arcTo(aroundPoint((int) (x + lineWidth * 1.5f), (int) (y + lineWidth * 1.5f), lineWidth), 270, -90);
-                    path.close();
-                    canvas.drawPath(path, cornerPaint);
-
-                    path.reset();
-                    path.arcTo(aroundPoint(x + sizex, y + lineLength, halfLineWidth), 180, -180);
-                    path.arcTo(aroundPoint((int) (x + sizex - lineWidth * 1.5f), (int) (y + lineWidth * 1.5f), lineWidth * 2), 0, -90);
-                    path.arcTo(aroundPoint(x + sizex- lineLength, y, halfLineWidth), 270, -180);
-                    path.arcTo(aroundPoint((int) (x + sizex - lineWidth * 1.5f), (int) (y + lineWidth * 1.5f), lineWidth), 270, 90);
-                    path.close();
-                    canvas.drawPath(path, cornerPaint);
-
-                    path.reset();
-                    path.arcTo(aroundPoint(x, y + sizey - lineLength, halfLineWidth), 0, -180);
-                    path.arcTo(aroundPoint((int) (x + lineWidth * 1.5f), (int) (y + sizey - lineWidth * 1.5f), lineWidth * 2), 180, -90);
-                    path.arcTo(aroundPoint(x + lineLength, y + sizey, halfLineWidth), 90, -180);
-                    path.arcTo(aroundPoint((int) (x + lineWidth * 1.5f), (int) (y + sizey - lineWidth * 1.5f), lineWidth), 90, 90);
-                    path.close();
-                    canvas.drawPath(path, cornerPaint);
-
-                    path.reset();
-                    path.arcTo(aroundPoint(x + sizex, y + sizey - lineLength, halfLineWidth), 180, 180);
-                    path.arcTo(aroundPoint((int) (x + sizex - lineWidth * 1.5f), (int) (y + sizey - lineWidth * 1.5f), lineWidth * 2), 0, 90);
-                    path.arcTo(aroundPoint(x + sizex - lineLength, y + sizey, halfLineWidth), 90, 180);
-                    path.arcTo(aroundPoint((int) (x + sizex - lineWidth * 1.5f), (int) (y + sizey - lineWidth * 1.5f), lineWidth), 90, -90);
-                    path.close();
-
+                cornerPaint.setStyle(Paint.Style.STROKE);
+                cornerPaint.setStrokeCap(Paint.Cap.ROUND);
+                cornerPaint.setStrokeWidth(dpf2(EntryStyle.pick(3, 5, 4)));
+                cornerPaint.setAlpha((int) (255 * appearing));
+                final float side = Math.min(w, h);
+                if (MaktubSkin.current() == MaktubSkin.DEFAULT) {
+                    final float radius = Math.min(dp(16), side / 4);
+                    canvas.drawRoundRect(left, top, right, bottom, radius, radius, cornerPaint);
+                } else {
+                    final float radius = Math.min(dp(32), side / 4), arm = Math.min(dp(24), side / 8);
+                    path.rewind();
+                    corner(left, top, 1, 1, radius, arm);
+                    corner(right, top, -1, 1, radius, arm);
+                    corner(right, bottom, -1, -1, radius, arm);
+                    corner(left, bottom, 1, -1, radius, arm);
                     canvas.drawPath(path, cornerPaint);
                 }
+                canvas.restore();
                 return result;
             }
 
-            private RectF aroundPoint(int x, int y, int r) {
-                AndroidUtilities.rectTmp.set(x - r, y - r, x + r, y + r);
-                return AndroidUtilities.rectTmp;
+            private void corner(float x, float y, int dx, int dy, float radius, float arm) {
+                path.moveTo(x, y + dy * (radius + arm));
+                path.lineTo(x, y + dy * radius);
+                final float k = radius * .4477f; // a quarter of a circle as a curve
+                path.cubicTo(x, y + dy * k, x + dx * k, y, x + dx * radius, y);
+                path.lineTo(x + dx * (radius + arm), y);
             }
         };
         viewGroup.setOnTouchListener((v, event) -> true);
@@ -507,20 +535,31 @@ public class CameraScanActivity extends BaseFragment {
         } else {
             actionBar.setBackgroundDrawable(null);
             actionBar.setAddToContainer(false);
-            actionBar.setTitleColor(0xffffffff);
-            actionBar.setItemsColor(0xffffffff, false);
-            actionBar.setItemsBackgroundColor(0x22ffffff, false);
-            viewGroup.setBackgroundColor(0xFF000000);
+            actionBar.setTitleColor(foreground());
+            actionBar.setItemsColor(foreground(), false);
+            if (!inCard()) {
+                // the button of the skin follows the theme, here it lies on the picture of the camera
+                final org.telegram.ui.Components.CombinedDrawable back = new org.telegram.ui.Components.CombinedDrawable(
+                    Theme.createCircleDrawable(dp(40), 0x33ffffff), MaktubIcons.create("M15 4.500L7.500 12l7.500 7.500", 24, 1.8f, 0xffffffff));
+                back.setCustomSize(dp(40), dp(40));
+                back.setIconSize(dp(24), dp(24));
+                actionBar.setBackButtonDrawable(back);
+                if (actionBar.getBackButton() != null) {
+                    actionBar.getBackButton().clearColorFilter();
+                }
+            }
+            actionBar.setItemsBackgroundColor(Theme.multAlpha(foreground(), .13f), false);
+            viewGroup.setBackgroundColor(inCard() ? MaktubTokens.color(MaktubTokens.PAGE) : 0xFF000000);
             viewGroup.addView(actionBar);
         }
 
-        if (currentType == TYPE_QR_LOGIN || currentType == TYPE_QR_WEB_BOT) {
+        if (isQr()) {
             actionBar.setTitle(LocaleController.getString(R.string.AuthAnotherClientScan));
         }
 
         Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         selectionPaint.setPathEffect(LinkPath.getRoundedEffect());
-        selectionPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, 40));
+        selectionPaint.setColor(Theme.multAlpha(foreground(), .12f));
         titleTextView = new TextView(context) {
             LinkPath textPath;
             private LinkSpanDrawable<URLSpanNoUnderline> pressedLink;
@@ -630,9 +669,7 @@ public class CameraScanActivity extends BaseFragment {
             if (needGalleryButton) {
                 //titleTextView.setText(LocaleController.getString(R.string.WalletScanCode));
             } else {
-                if (currentType == TYPE_QR || currentType == TYPE_QR_WEB_BOT) {
-                    titleTextView.setText(LocaleController.getString(R.string.AuthAnotherClientScan));
-                } else {
+                if (currentType == TYPE_QR_LOGIN) {
                     String text = LocaleController.getString(R.string.AuthAnotherClientInfo5);
                     SpannableStringBuilder spanned = new SpannableStringBuilder(text);
 
@@ -658,18 +695,19 @@ public class CameraScanActivity extends BaseFragment {
                         }
                     }
 
-                    titleTextView.setLinkTextColor(0xffffffff);
+                    titleTextView.setLinkTextColor(foreground());
 
-                    titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-                    titleTextView.setLineSpacing(dp(2), 1.0f);
+                    EntryStyle.text(titleTextView, EntryStyle.pick(14, 15, 15), EntryStyle.pick(20, 21, 22), 400, 0);
                     titleTextView.setPadding(0, 0, 0, 0);
                     titleTextView.setText(spanned);
                 }
             }
-            titleTextView.setTextColor(0xffffffff);
-            if (currentType == TYPE_QR_WEB_BOT) {
-                descriptionText.setTextColor(0x99ffffff);
-            }
+            titleTextView.setVisibility(currentType == TYPE_QR_LOGIN && !needGalleryButton ? View.VISIBLE : View.GONE); // else it only repeats the title of the bar
+            final int hintColor = inCard() ? MaktubTokens.color(MaktubTokens.ON_SURFACE_VARIANT) : 0xffffffff;
+            titleTextView.setTextColor(hintColor);
+            ThemeBind.clear(descriptionText);
+            descriptionText.setTextColor(hintColor);
+            EntryStyle.text(descriptionText, EntryStyle.pick(14, 15, 15), EntryStyle.pick(20, 21, 22), 400, 0);
             recognizedMrzView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             recognizedMrzView.setPadding(dp(10), 0, dp(10), dp(10));
             if (needGalleryButton) {
@@ -745,7 +783,14 @@ public class CameraScanActivity extends BaseFragment {
             flashButton = new ImageView(context);
             flashButton.setScaleType(ImageView.ScaleType.CENTER);
             flashButton.setImageResource(R.drawable.qr_flashlight);
-            flashButton.setBackgroundDrawable(Theme.createCircleDrawable(dp(60), 0x22ffffff));
+            // the default skin has the button under the card, the others over the picture
+            final int flashColor = MaktubSkin.current() == MaktubSkin.DEFAULT ? foreground() : 0xffffffff;
+            flashButton.setColorFilter(flashColor);
+            flashButton.setBackgroundDrawable(Theme.createCircleDrawable(dp(60), ColorUtils.setAlphaComponent(flashColor, 0x22)));
+            if (galleryButton != null) {
+                galleryButton.setColorFilter(flashColor);
+                galleryButton.setBackground(Theme.createCircleDrawable(dp(60), ColorUtils.setAlphaComponent(flashColor, 0x22)));
+            }
             viewGroup.addView(flashButton);
             flashButton.setOnClickListener(currentImage -> {
                 if (cameraView == null) {
@@ -815,7 +860,7 @@ public class CameraScanActivity extends BaseFragment {
                 descriptionText.setAlpha(1f - recognizedT);
             }
             flashButton.setAlpha(1f - recognizedT);
-            backShadowAlpha = .5f + recognizedT * .25f;
+            backShadowAlpha = SHADE + recognizedT * .25f;
             fragmentView.invalidate();
         });
         recognizedAnimator.setDuration((long) (300 * Math.abs(recognizedT - newRecognizedT)));
@@ -961,15 +1006,15 @@ public class CameraScanActivity extends BaseFragment {
         if (normalBounds == null) {
             normalBounds = new RectF();
         }
-        int width = fragmentView.getWidth(),
-            height = fragmentView.getHeight(),
-            side = (int) (Math.min(width, height) / 1.5f);
-        normalBounds.set(
-            (width - side) / 2f / (float) width,
-            (height - side) / 2f / (float) height,
-            (width + side) / 2f / (float) width,
-            (height + side) / 2f / (float) height
-        );
+        // parts of the camera picture, which is smaller than the screen when it is a card
+        final float width = Math.max(1, cameraRect.width()), height = Math.max(1, cameraRect.height());
+        final float side = Math.min(MaktubSkin.current() == MaktubSkin.DEFAULT ? Math.min(width, height) - dp(64) : dp(FRAME), Math.min(width, height) - dp(32));
+        final float cy = inCard() ? height / 2f : frameCenterY((int) height);
+        normalBounds.set((width - side) / 2f / width, (cy - side / 2f) / height, (width + side) / 2f / width, (cy + side / 2f) / height);
+    }
+
+    private static int frameCenterY(int height) {
+        return (int) (height * .45f);
     }
 
     private RectF getBounds() {

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -66,6 +68,8 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     public int heightDp = 50;
     public int imageLeft = 21;
     private boolean inDialogs;
+    /** A row of a card in the skin's look; menus and dialogs of Telegram keep their own measures. */
+    private boolean rowStyle;
     private boolean prioritizeTitleOverValue;
     private Theme.ResourcesProvider resourcesProvider;
     private boolean attached;
@@ -95,18 +99,27 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         super(context);
 
         this.resourcesProvider = resourcesProvider;
-        leftPadding = left;
+        rowStyle = !dialog;
+        leftPadding = rowStyle ? MaktubRows.padding(left) : left;
+        if (rowStyle) {
+            setWillNotDraw(false);
+            heightDp = MaktubTokens.rowHeight();
+        }
 
         textView = new SimpleTextView(context);
         ThemeBind.textColor(textView, dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        textView.setTextSize(16);
+        if (rowStyle) {
+            MaktubRows.title(textView);
+        } else {
+            textView.setTextSize(16);
+        }
         textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         textView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
         subtitleView = new SimpleTextView(context);
         ThemeBind.textColor(subtitleView, dialog ? Theme.key_dialogTextGray : Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-        subtitleView.setTextSize(13);
+        subtitleView.setTextSize(rowStyle ? MaktubRows.subtitleSize() : 13);
         subtitleView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         subtitleView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
@@ -114,7 +127,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueTextView = new AnimatedTextView(context, false, true, true);
         ThemeBind.textColor(valueTextView, dialog ? Theme.key_dialogTextBlue2 : Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
         valueTextView.setPadding(0, dp(18), 0, dp(18));
-        valueTextView.setTextSize(dp(16));
+        valueTextView.setTextSize(dp(rowStyle ? MaktubRows.valueSize() : 16));
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
         valueTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueTextView.setTranslationY(dp(-2));
@@ -124,7 +137,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueSpoilersTextView.setEllipsizeByGradient(18, false);
         ThemeBind.textColor(valueSpoilersTextView, dialog ? Theme.key_dialogTextBlue2 : Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
         valueSpoilersTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
-        valueSpoilersTextView.setTextSize(16);
+        valueSpoilersTextView.setTextSize(rowStyle ? MaktubRows.valueSize() : 16);
         valueSpoilersTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueSpoilersTextView.setVisibility(GONE);
         addView(valueSpoilersTextView);
@@ -141,7 +154,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (needCheck) {
             checkBox = new Switch(context, resourcesProvider);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+            addView(checkBox, LayoutHelper.createFrame(MaktubRows.switchWidth(), MaktubRows.switchHeight(), (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, MaktubRows.switchMargin(), 0, MaktubRows.switchMargin(), 0));
         }
 
         setFocusable(true);
@@ -182,13 +195,53 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         }
     }
 
+    private float valueMaxWidth() {
+        return rowStyle && MaktubRows.valueUnderTitle() ? AndroidUtilities.displaySize.x - dp(140) : AndroidUtilities.displaySize.x / 2.5f;
+    }
+
+    /** The current value stands under the title, except on HyperOS and in rows that have a line there already. */
+    private boolean isValueUnder() {
+        return rowStyle && !inDialogs && MaktubRows.valueUnderTitle() && !hasSubtitle()
+            && (checkBox == null || checkBox.getVisibility() != VISIBLE)
+            && (valueTextView.getVisibility() == VISIBLE && !TextUtils.isEmpty(valueText) || valueSpoilersTextView.getVisibility() == VISIBLE);
+    }
+
+    private boolean hasSubtitle() {
+        return subtitleView.getVisibility() == VISIBLE && !TextUtils.isEmpty(subtitleView.getText());
+    }
+
+    private boolean hasArrow() {
+        return rowStyle && !inDialogs && MaktubRows.arrowSpace() > 0 && valueImageView.getVisibility() != VISIBLE
+            && (checkBox == null || checkBox.getVisibility() != VISIBLE)
+            && (opensScreen || valueTextView.getVisibility() == VISIBLE && !TextUtils.isEmpty(valueText));
+    }
+
+    private boolean opensScreen;
+
+    /** The row leads to another screen: HyperOS ends it with an arrow even without a value. Stays until changed, so set it on every bind. */
+    public void setOpensScreen(boolean value) {
+        if (opensScreen != value) {
+            opensScreen = value;
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    private boolean hasIconSlot() {
+        return rowStyle && !inDialogs && imageView.getVisibility() == VISIBLE;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (rowStyle) {
+            measureRow(MeasureSpec.getSize(widthMeasureSpec));
+            return;
+        }
         int width = MeasureSpec.getSize(widthMeasureSpec);
         int height = dp(heightDp);
 
         if (lastWidth != 0 && lastWidth != width && valueText != null) {
-            valueTextView.setText(TextUtils.ellipsize(valueText, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), false);
+            valueTextView.setText(TextUtils.ellipsize(valueText, valueTextView.getPaint(), valueMaxWidth(), TextUtils.TruncateAt.END), false);
         }
         lastWidth = width;
 
@@ -217,6 +270,107 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         setMeasuredDimension(width, height + (needDivider ? 1 : 0));
     }
 
+    private void measureRow(int width) {
+        final int height = dp(heightDp);
+        if (lastWidth != 0 && lastWidth != width && valueText != null) {
+            valueTextView.setText(TextUtils.ellipsize(valueText, valueTextView.getPaint(), valueMaxWidth(), TextUtils.TruncateAt.END), false);
+        }
+        lastWidth = width;
+
+        final int line = MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY);
+        final boolean under = isValueUnder();
+        final boolean rtl = LocaleController.isRTL;
+        final int gravity = (under != rtl ? Gravity.LEFT : Gravity.RIGHT);
+        valueTextView.setPadding(0, 0, 0, 0);
+        valueTextView.setTranslationY(0);
+        valueTextView.setGravity(gravity | Gravity.CENTER_VERTICAL);
+        valueSpoilersTextView.setGravity(gravity);
+
+        int end = dp(leftPadding);
+        if (hasArrow()) {
+            end += dp(MaktubRows.arrowSpace());
+        }
+        if (valueImageView.getVisibility() == VISIBLE) {
+            valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            end += valueImageView.getMeasuredWidth() + dp(8);
+        }
+        if (checkBox != null) {
+            checkBox.measure(MeasureSpec.makeMeasureSpec(dp(MaktubRows.switchWidth()), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(MaktubRows.switchHeight()), MeasureSpec.EXACTLY));
+            if (checkBox.getVisibility() == VISIBLE) {
+                end = dp(MaktubRows.switchSpace());
+            }
+        }
+        if (emojiDrawable != null) {
+            end += dp(28);
+        }
+        final int free = Math.max(0, width - end - dp(imageView.getVisibility() == VISIBLE ? offsetFromImage : leftPadding));
+        final int freeSpec = MeasureSpec.makeMeasureSpec(free, MeasureSpec.AT_MOST);
+        if (under) {
+            valueTextView.measure(MeasureSpec.makeMeasureSpec(free, MeasureSpec.EXACTLY), line);
+            valueSpoilersTextView.measure(freeSpec, line);
+            textView.measure(freeSpec, line);
+        } else if (prioritizeTitleOverValue) {
+            textView.measure(freeSpec, line);
+            final int rest = Math.max(0, free - textView.getTextWidth() - dp(12));
+            valueTextView.measure(MeasureSpec.makeMeasureSpec(rest, MeasureSpec.EXACTLY), line);
+            valueSpoilersTextView.measure(MeasureSpec.makeMeasureSpec(rest, MeasureSpec.AT_MOST), line);
+        } else {
+            valueTextView.measure(MeasureSpec.makeMeasureSpec(free, MeasureSpec.EXACTLY), line);
+            valueSpoilersTextView.measure(freeSpec, line);
+            int value = 0;
+            if (valueTextView.getVisibility() == VISIBLE) value = Math.max(value, valueTextView.width());
+            if (valueSpoilersTextView.getVisibility() == VISIBLE) value = Math.max(value, valueSpoilersTextView.getTextWidth());
+            textView.measure(MeasureSpec.makeMeasureSpec(Math.max(0, free - (value > 0 ? value + dp(12) : 0)), MeasureSpec.AT_MOST), line);
+        }
+        subtitleView.measure(freeSpec, line);
+        if (imageView.getVisibility() == VISIBLE) {
+            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+        }
+        setMeasuredDimension(width, height + (needDivider ? 1 : 0));
+    }
+
+    private static void layoutAt(View view, int width, int start, int top) {
+        final int left = LocaleController.isRTL ? width - start - view.getMeasuredWidth() : start;
+        view.layout(left, top, left + view.getMeasuredWidth(), top + view.getMeasuredHeight());
+    }
+
+    private void layoutRow(int width, int height) {
+        final int start = dp(imageView.getVisibility() == VISIBLE ? offsetFromImage : leftPadding);
+        final int end = dp(leftPadding + (hasArrow() ? MaktubRows.arrowSpace() : 0)) + (valueImageView.getVisibility() == VISIBLE ? valueImageView.getMeasuredWidth() + dp(8) : 0);
+        final boolean under = isValueUnder();
+        if (under || hasSubtitle()) {
+            final int second = under ? Math.max(valueSpoilersTextView.getVisibility() == VISIBLE ? valueSpoilersTextView.getTextHeight() : 0, dp(MaktubRows.valueSize() + 3)) : subtitleView.getTextHeight();
+            final int gap = dp(3);
+            final int top = (height - textView.getTextHeight() - gap - second) / 2;
+            layoutAt(textView, width, start, top);
+            final int secondTop = top + textView.getTextHeight() + gap;
+            layoutAt(subtitleView, width, start, secondTop);
+            if (under) {
+                layoutAt(valueTextView, width, start, secondTop + (second - valueTextView.getMeasuredHeight()) / 2);
+                layoutAt(valueSpoilersTextView, width, start, secondTop);
+            }
+        } else {
+            layoutAt(textView, width, start, (height - textView.getTextHeight()) / 2);
+        }
+        if (!under) {
+            layoutAt(valueTextView, width, width - end - valueTextView.getMeasuredWidth(), (height - valueTextView.getMeasuredHeight()) / 2);
+            layoutAt(valueSpoilersTextView, width, width - end - valueSpoilersTextView.getMeasuredWidth(), (height - valueSpoilersTextView.getTextHeight()) / 2);
+        }
+        if (imageView.getVisibility() == VISIBLE) {
+            imageView.setTranslationX(0);
+            final int contentWidth = imageView.getMeasuredWidth() - imageView.getPaddingLeft() - imageView.getPaddingRight();
+            final int contentHeight = imageView.getMeasuredHeight() - imageView.getPaddingTop() - imageView.getPaddingBottom();
+            final int slot = hasIconSlot() ? dp(MaktubRows.iconLeft()) + (dp(MaktubRows.iconSlot()) - contentWidth) / 2 - imageView.getPaddingLeft() : dp(imageLeft);
+            layoutAt(imageView, width, slot, (height - contentHeight) / 2 - imageView.getPaddingTop());
+        }
+        if (valueImageView.getVisibility() == VISIBLE) {
+            layoutAt(valueImageView, width, width - dp(leftPadding) - valueImageView.getMeasuredWidth(), (height - valueImageView.getMeasuredHeight()) / 2);
+        }
+        if (checkBox != null && checkBox.getVisibility() == VISIBLE) {
+            layoutAt(checkBox, width, width - dp(MaktubRows.switchMargin()) - checkBox.getMeasuredWidth(), (height - checkBox.getMeasuredHeight()) / 2);
+        }
+    }
+
     @Override
     public void setEnabled(boolean enabled) {
         setEnabled(enabled, true);
@@ -243,9 +397,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     public void updateEmojiBounds() {
         if (emojiDrawable == null) return;
         emojiDrawable.setBounds(
-            getWidth() - emojiDrawable.getIntrinsicWidth() - AndroidUtilities.dp(18),
+            getWidth() - emojiDrawable.getIntrinsicWidth() - AndroidUtilities.dp(rowStyle ? leftPadding : 18),
             (getHeight() - emojiDrawable.getIntrinsicHeight()) / 2,
-            getWidth() - AndroidUtilities.dp(18),
+            getWidth() - AndroidUtilities.dp(rowStyle ? leftPadding : 18),
             (getHeight() + emojiDrawable.getIntrinsicHeight()) / 2
         );
     }
@@ -254,6 +408,11 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         int height = bottom - top;
         int width = right - left;
+
+        if (rowStyle) {
+            layoutRow(width, height);
+            return;
+        }
 
         int viewTop = (height - Math.max(valueSpoilersTextView.getTextHeight(), valueTextView.getTextHeight())) / 2 + 1;
         int viewLeft = LocaleController.isRTL ? dp(leftPadding - 6) : width - valueTextView.getMeasuredWidth() - dp(leftPadding - 6);
@@ -308,6 +467,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     protected int processColor(int color) {
         return color;
     }
+
+    /** The icon is a line icon of ours and not a picture: it stands on the circle of the default skin. */
+    private boolean iconTile;
 
     private int lastIconKeyColor;
     private android.graphics.ColorFilter lastIconKeyFilter;
@@ -387,7 +549,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -409,13 +571,14 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = null, false);
         imageView.setImageResource(resId);
+        iconTile = true;
         imageView.setVisibility(VISIBLE);
         valueTextView.setVisibility(GONE);
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
         imageView.setPadding(0, dp(7), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -431,7 +594,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -444,17 +607,20 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = null, false);
         imageView.setColorFilter(null);
+        iconTile = false;
         if (drawable instanceof RLottieDrawable) {
             imageView.setAnimation((RLottieDrawable) drawable);
+            iconTile = false;
         } else {
             imageView.setImageDrawable(drawable);
+            iconTile = false;
         }
         imageView.setVisibility(VISIBLE);
         valueTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
         imageView.setPadding(0, dp(6), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -467,17 +633,20 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = value, false);
         imageView.setColorFilter(null);
+        iconTile = false;
         if (drawable instanceof RLottieDrawable) {
             imageView.setAnimation((RLottieDrawable) drawable);
+            iconTile = false;
         } else {
             imageView.setImageDrawable(drawable);
+            iconTile = false;
         }
         imageView.setVisibility(VISIBLE);
         valueTextView.setVisibility(VISIBLE);
         valueImageView.setVisibility(GONE);
         imageView.setPadding(0, dp(6), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -501,13 +670,13 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setText(text);
         textView.setRightDrawable(null);
         valueText = value;
-        valueTextView.setText(valueText == null ? null : TextUtils.ellipsize(valueText, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), animated);
+        valueTextView.setText(valueText == null ? null : TextUtils.ellipsize(valueText, valueTextView.getPaint(), valueMaxWidth(), TextUtils.TruncateAt.END), animated);
         valueTextView.setVisibility(VISIBLE);
         valueSpoilersTextView.setVisibility(GONE);
         imageView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -517,7 +686,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setValue(CharSequence value, boolean animated) {
-        valueTextView.setText(value == null ? "" : TextUtils.ellipsize(valueText = value, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), animated);
+        valueTextView.setText(value == null ? "" : TextUtils.ellipsize(valueText = value, valueTextView.getPaint(), valueMaxWidth(), TextUtils.TruncateAt.END), animated);
     }
 
     public void setTextAndValueAndColorfulIcon(String text, CharSequence value, boolean animated, int resId, int colorTop, int colorBottom, boolean divider) {
@@ -525,13 +694,13 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
-        valueTextView.setText(value == null ? "" : TextUtils.ellipsize(valueText = value, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), animated);
+        valueTextView.setText(value == null ? "" : TextUtils.ellipsize(valueText = value, valueTextView.getPaint(), valueMaxWidth(), TextUtils.TruncateAt.END), animated);
         valueTextView.setVisibility(VISIBLE);
         valueSpoilersTextView.setVisibility(GONE);
         setColorfulIcon(colorTop, colorBottom, resId);
         valueImageView.setVisibility(GONE);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -552,14 +721,14 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (checkBox == null) {
             checkBox = new Switch(getContext(), resourcesProvider);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+            addView(checkBox, LayoutHelper.createFrame(MaktubRows.switchWidth(), MaktubRows.switchHeight(), (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, MaktubRows.switchMargin(), 0, MaktubRows.switchMargin(), 0));
         }
         if (checkBox != null) {
             checkBox.setVisibility(VISIBLE);
             checkBox.setChecked(checked, false);
         }
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -579,8 +748,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setTranslationY(0);
         imageView.setPadding(0, dp(7), 0, 0);
         imageView.setImageResource(resId);
+        iconTile = true;
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -600,7 +770,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         setColorfulIcon(color, resId);
         valueImageView.setVisibility(GONE);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -621,6 +791,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         if (value != null) {
             int availableWidth = (int) Math.max(1, AndroidUtilities.displaySize.x - (dp(offsetFromImage) + HintView2.measureCorrectly(text, textView.getTextPaint()) + dp(16)));
+            if (rowStyle) { // the value has a line of its own, or the title gives way to it
+                availableWidth = (int) Math.max(availableWidth, valueMaxWidth());
+            }
             valueTextView.setText(value == null ? "" : TextUtils.ellipsize(valueText = value, valueTextView.getPaint(), availableWidth, TextUtils.TruncateAt.END), animated);
         } else {
             valueTextView.setText("", animated);
@@ -632,8 +805,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setTranslationY(0);
         imageView.setPadding(0, dp(7), 0, 0);
         imageView.setImageResource(resId);
+        iconTile = true;
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -666,10 +840,22 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
 
     public void setColorfulIcon(int colorTop, int colorBottom, int resId) {
         offsetFromImage = getOffsetFromImage(true);
+        if (rowStyle && !inDialogs) { // the design has no coloured squares: the icon is of one colour
+            imageView.setVisibility(VISIBLE);
+            imageView.setPadding(0, 0, 0, 0);
+            imageView.setBackground(null);
+            imageView.setImageResource(resId);
+            iconTile = true;
+            iconKeyColors = true;
+            imageView.setTag(Theme.key_windowBackgroundWhiteGrayIcon);
+            imageView.setColorFilter(lastIconKeyFilter = new PorterDuffColorFilter(lastIconKeyColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            return;
+        }
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
         imageView.setTranslationX(dp(LocaleController.isRTL ? 0 : -3));
         imageView.setImageResource(resId);
+        iconTile = true;
         iconKeyColors = false;
         imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
 
@@ -692,7 +878,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             checkBox.setVisibility(VISIBLE);
             checkBox.setChecked(checked, false);
         }
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -713,8 +899,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(0, dp(7), 0, 0);
         imageView.setImageResource(resId);
+        iconTile = true;
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -735,8 +922,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(0, dp(7), 0, 0);
         imageView.setImageDrawable(resDrawable);
+        iconTile = false;
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }
@@ -755,7 +943,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(GONE);
         imageView.setPadding(0, dp(7), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -776,7 +964,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(GONE);
         imageView.setPadding(0, dp(7), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -795,7 +983,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(GONE);
         imageView.setPadding(0, dp(7), 0, 0);
         needDivider = divider;
-        setWillNotDraw(!needDivider);
+        setWillNotDraw(!needDivider && !rowStyle);
         if (checkBox != null) {
             checkBox.setVisibility(GONE);
         }
@@ -882,6 +1070,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     protected int getOffsetFromImage(boolean colourful) {
+        if (rowStyle && !inDialogs) {
+            return MaktubRows.textLeftWithIcon();
+        }
         if (compactLayout) {
             return colourful ? 52 : 58;
         }
@@ -890,7 +1081,16 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (hasIconSlot() && iconTile) {
+            MaktubRows.drawIconTile(canvas, this, dp(heightDp), iconKeyColors && imageView.getTag() instanceof Integer && MaktubRows.isDangerKey((int) imageView.getTag()), imageView.getAlpha(), resourcesProvider);
+        }
+        if (hasArrow()) {
+            MaktubRows.drawArrow(canvas, this, dp(heightDp), resourcesProvider);
+        }
+        if (needDivider && rowStyle) {
+            final Paint line = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : null;
+            MaktubRows.drawDivider(canvas, this, imageView.getVisibility() == VISIBLE ? offsetFromImage : leftPadding, line != null ? line : Theme.dividerPaint);
+        } else if (needDivider) {
             Paint paint = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : null;
             if (paint == null) {
                 paint = Theme.dividerPaint;
@@ -932,7 +1132,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     public void setNeedDivider(boolean needDivider) {
         if (this.needDivider != needDivider) {
             this.needDivider = needDivider;
-            setWillNotDraw(!needDivider);
+            setWillNotDraw(!needDivider && !rowStyle);
             invalidate();
         }
     }
@@ -1015,9 +1215,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             paint.setAlpha((int) (255 * alpha));
             int cy = getMeasuredHeight() >> 1;
             AndroidUtilities.rectTmp.set(
-                getMeasuredWidth() - dp(21) - dp(loadingSize),
+                getMeasuredWidth() - dp(rowStyle ? leftPadding : 21) - dp(loadingSize),
                 cy - dp(3),
-                getMeasuredWidth() - dp(21),
+                getMeasuredWidth() - dp(rowStyle ? leftPadding : 21),
                 cy + dp(3)
             );
             if (LocaleController.isRTL) {

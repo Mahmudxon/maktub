@@ -93,7 +93,7 @@ public class ProximitySheet extends FrameLayout {
         touchSlop = vc.getScaledTouchSlop();
 
         Rect padding = new Rect();
-        Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        Drawable shadowDrawable = org.telegram.ui.maktub.MaktubShape.sheet(context);
         ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_dialogBackground, PorterDuff.Mode.MULTIPLY);
         shadowDrawable.getPadding(padding);
         backgroundPaddingLeft = padding.left;

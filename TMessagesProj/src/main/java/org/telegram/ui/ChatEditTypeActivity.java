@@ -56,6 +56,8 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -284,20 +286,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                 if (id == -1) {
                     finishFragment();
                 } else if (id == done_button) {
-                    if (doneButton != null && doneButton.isLoading()) {
-                        return;
-                    }
-                    String publicUsername = ChatObject.getPublicUsername(currentChat);
-                    if (isPrivate && !TextUtils.isEmpty(publicUsername)) {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
-                        builder.setTitle(LocaleController.getString(isChannel ? R.string.MakeChannelPrivateTitle : R.string.MakeGroupPrivateTitle));
-                        builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(isChannel ? R.string.MakeChannelPrivateText : R.string.MakeGroupPrivateText, getMessagesController().linkPrefix + "/" + publicUsername)));
-                        builder.setPositiveButton(LocaleController.getString(R.string.Continue), (dialogInterface, i) -> processDone());
-                        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-                        showDialog(builder.create());
-                        return;
-                    }
-                    processDone();
+                    onDonePressed();
                 }
             }
         });
@@ -331,6 +320,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         FrameLayout frameLayout = new FrameLayout(context);
         frameLayout.addView(scrollView, LayoutHelper.createFrameMatchParent());
         fragmentView = frameLayout;
+        MaktubSaveButton.attach(this, frameLayout, scrollView, doneButton, LocaleController.getString(R.string.Save), this::onDonePressed);
 
         scrollView.setFillViewport(true);
         scrollView.setDrawBackground(true);
@@ -346,6 +336,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         } else {
             simpleActionBar.setTitle(LocaleController.getString(R.string.GroupSettingsTitle));
         }
+        simpleActionBar.setLargeTitle(false);
 
         linearLayoutTypeContainer = new LinearLayout(context);
         linearLayoutTypeContainer.setOrientation(LinearLayout.VERTICAL);
@@ -413,13 +404,15 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
 
         publicContainer = new LinearLayout(context);
         publicContainer.setOrientation(LinearLayout.HORIZONTAL);
-        linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 23, 7, 23, 0));
+        publicContainer.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
+        MaktubFieldLayout.setBox(publicContainer, resourceProvider);
+        linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 12, 12, 12, 12));
 
         editText = new EditTextBoldCursor(context);
         editText.setText(getMessagesController().linkPrefix + "/");
-        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
-        ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
+        ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteGrayText);
         editText.setMaxLines(1);
         editText.setLines(1);
         editText.setEnabled(false);
@@ -428,7 +421,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         editText.setSingleLine(true);
         editText.setInputType(InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         editText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        publicContainer.addView(editText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
+        publicContainer.addView(editText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
         usernameTextView = new EditTextBoldCursor(context) {
             @Override
@@ -443,7 +436,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                 info.setText(sb);
             }
         };
-        usernameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        usernameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         ThemeBind.hintTextColor(usernameTextView, Theme.key_windowBackgroundWhiteHintText);
         ThemeBind.textColor(usernameTextView, Theme.key_windowBackgroundWhiteBlackText);
         usernameTextView.setMaxLines(1);
@@ -457,7 +450,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         ThemeBind.cursorColor(usernameTextView, Theme.key_windowBackgroundWhiteBlackText);
         usernameTextView.setCursorSize(AndroidUtilities.dp(20));
         usernameTextView.setCursorWidth(1.5f);
-        publicContainer.addView(usernameTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36));
+        publicContainer.addView(usernameTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         usernameTextView.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
@@ -599,6 +592,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         usernamesListView.setVisibility(isPrivate || usernames.isEmpty() ? View.GONE : View.VISIBLE);
 
         manageLinksTextView = new TextCell(context);
+        manageLinksTextView.setOpensScreen(true);
         manageLinksTextView.setTextAndIcon(LocaleController.getString(R.string.ManageInviteLinks), R.drawable.msg_link2, false);
         manageLinksTextView.setOnClickListener(v -> {
             ManageLinksActivity fragment = new ManageLinksActivity(chatId, 0, 0);
@@ -738,6 +732,23 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                 generateLink(false);
             }
         }
+    }
+
+    private void onDonePressed() {
+        if (doneButton != null && doneButton.isLoading()) {
+            return;
+        }
+        String publicUsername = ChatObject.getPublicUsername(currentChat);
+        if (isPrivate && !TextUtils.isEmpty(publicUsername)) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(LocaleController.getString(isChannel ? R.string.MakeChannelPrivateTitle : R.string.MakeGroupPrivateTitle));
+            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(isChannel ? R.string.MakeChannelPrivateText : R.string.MakeGroupPrivateText, getMessagesController().linkPrefix + "/" + publicUsername)));
+            builder.setPositiveButton(LocaleController.getString(R.string.Continue), (dialogInterface, i) -> processDone());
+            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+            showDialog(builder.create());
+            return;
+        }
+        processDone();
     }
 
     private void processDone() {

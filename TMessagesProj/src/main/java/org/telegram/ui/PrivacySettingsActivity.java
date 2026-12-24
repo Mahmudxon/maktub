@@ -65,7 +65,8 @@ import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
-import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.Bulletin;
@@ -292,6 +293,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(getString(R.string.PrivacySettings));
+        simpleActionBar.setLargeTitle(true);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -727,8 +729,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
         securitySectionRow = rowCount++;
         passwordRow = rowCount++;
-        autoDeleteMesages = rowCount++;
         passcodeRow = rowCount++;
+        autoDeleteMesages = rowCount++;
         if (getMessagesController().config.settingsDisplayPasskeys.get() && Build.VERSION.SDK_INT >= 28 && BuildVars.SUPPORTS_PASSKEYS) {
             passkeysRow = rowCount++;
         }
@@ -737,7 +739,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         } else {
             emailLoginRow = -1;
         }
-        blockedRow = rowCount++;
         if (currentPassword != null) {
             boolean hasEmail = currentPassword.login_email_pattern != null;
             if (SharedConfig.hasEmailLogin != hasEmail) {
@@ -746,12 +747,20 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             }
         }
         sessionsRow = rowCount++;
+        if (webSessionsActivityPreload != null && webSessionsActivityPreload.getSessionsCount() > 0) {
+            webSessionsRow = rowCount++;
+        } else {
+            webSessionsRow = -1;
+        }
         sessionsDetailRow = rowCount++;
 
         privacySectionRow = rowCount++;
+        blockedRow = rowCount++;
         phoneNumberRow = rowCount++;
         lastSeenRow = rowCount++;
         profilePhotoRow = rowCount++;
+        bioRow = rowCount++;
+        birthdayRow = rowCount++;
         forwardsRow = rowCount++;
         callsRow = rowCount++;
         groupsDetailRow = -1;
@@ -762,9 +771,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             voicesRow = -1;
             noncontactsRow = -1;
         }
-        birthdayRow = rowCount++;
         giftsRow = rowCount++;
-        bioRow = rowCount++;
         musicRow = rowCount++;
         groupsRow = rowCount++;
         privacyShadowRow = rowCount++;
@@ -778,39 +785,32 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             newChatsRow = -1;
             newChatsSectionRow = -1;
         }
-        advancedSectionRow = rowCount++;
-        deleteAccountRow = rowCount++;
-        deleteAccountDetailRow = rowCount++;
+        contactsSectionRow = rowCount++;
+        contactsSyncRow = rowCount++;
+        contactsSuggestRow = rowCount++;
+        contactsDeleteRow = rowCount++;
+        contactsDetailRow = rowCount++;
         botsSectionRow = rowCount++;
         if (getUserConfig().hasSecureData) {
             passportRow = rowCount++;
         } else {
             passportRow = -1;
         }
-        paymentsClearRow = rowCount++;
         if (!biometryBots.isEmpty()) {
             botsBiometryRow = rowCount++;
         } else {
             botsBiometryRow = -1;
         }
-        if (webSessionsActivityPreload != null && webSessionsActivityPreload.getSessionsCount() > 0) {
-            webSessionsRow = rowCount++;
-            botsDetailRow = rowCount++;
-            botsAndWebsitesShadowRow = -1;
-        } else {
-            webSessionsRow = -1;
-            botsDetailRow = -1;
-            botsAndWebsitesShadowRow = rowCount++;
-        }
-        contactsSectionRow = rowCount++;
-        contactsDeleteRow = rowCount++;
-        contactsSyncRow = rowCount++;
-        contactsSuggestRow = rowCount++;
-        contactsDetailRow = rowCount++;
+        paymentsClearRow = rowCount++;
+        botsDetailRow = -1;
+        botsAndWebsitesShadowRow = rowCount++;
         secretSectionRow = rowCount++;
         secretMapRow = rowCount++;
         secretWebpageRow = rowCount++;
         secretDetailRow = rowCount++;
+        advancedSectionRow = rowCount++;
+        deleteAccountRow = rowCount++;
+        deleteAccountDetailRow = rowCount++;
         if (listAdapter != null && notify) {
             listAdapter.notifyDataSetChanged();
         }
@@ -1065,9 +1065,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
-                case 0:
-                    view = new TextSettingsCell(mContext);
-                    break;
                 case 1:
                     view = new TextInfoPrivacyCell(mContext);
                     break;
@@ -1091,161 +1088,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
-                case 0:
-                    boolean showLoading = false;
-                    CharSequence value = null;
-                    int loadingLen = 16;
-                    boolean animated = holder.itemView.getTag() != null && ((Integer) holder.itemView.getTag()) == position;
-                    holder.itemView.setTag(position);
-                    TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
-                    textCell.setBetterLayout(true);
-                    if (position == webSessionsRow) {
-                        textCell.setText(getString("WebSessionsTitle", R.string.WebSessionsTitle), false);
-                    } else if (position == phoneNumberRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_PHONE)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_PHONE);
-                        }
-                        textCell.setTextAndValue(getString("PrivacyPhone", R.string.PrivacyPhone), value, true);
-                    } else if (position == lastSeenRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_LASTSEEN);
-                        }
-                        textCell.setTextAndValue(getString("PrivacyLastSeen", R.string.PrivacyLastSeen), value, true);
-                    } else if (position == groupsRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_INVITE);
-                        }
-                        textCell.setTextAndValue(getString(R.string.PrivacyInvites), value, false);
-                    } else if (position == callsRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_CALLS);
-                        }
-                        textCell.setTextAndValue(getString("Calls", R.string.Calls), value, true);
-                    } else if (position == profilePhotoRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_PHOTO)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_PHOTO);
-                        }
-                        textCell.setTextAndValue(getString("PrivacyProfilePhoto", R.string.PrivacyProfilePhoto), value, true);
-                    } else if (position == bioRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_BIO)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_BIO);
-                        }
-                        textCell.setTextAndValue(getString("PrivacyBio", R.string.PrivacyBio), value, true);
-                    } else if (position == musicRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_MUSIC)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_MUSIC);
-                        }
-                        textCell.setTextAndValue(getString(R.string.PrivacyMusic), value, true);
-                    } else if (position == birthdayRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_BIRTHDAY)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_BIRTHDAY);
-                        }
-                        textCell.setTextAndValue(getString(R.string.PrivacyBirthday), value, true);
-                    } else if (position == giftsRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_GIFTS)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_GIFTS);
-                        }
-                        textCell.setTextAndValue(getString(R.string.PrivacyGifts), value, true);
-                    } else if (position == forwardsRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_FORWARDS)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_FORWARDS);
-                        }
-                        textCell.setTextAndValue(getString("PrivacyForwards", R.string.PrivacyForwards), value, true);
-                    } else if (position == voicesRow) {
-                        if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_VOICE_MESSAGES)) {
-                            showLoading = true;
-                            loadingLen = 30;
-                        } else if (!getUserConfig().isPremium()) {
-                            value = getString(R.string.P2PEverybody);
-                        } else {
-                            value = formatRulesString(getAccountInstance(), ContactsController.PRIVACY_RULES_TYPE_VOICE_MESSAGES);
-                        }
-                        textCell.setTextAndValue(addPremiumStar(getString(R.string.PrivacyVoiceMessages)), value, noncontactsRow != -1);
-                        ImageView imageView = textCell.getValueImageView();
-                        ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, PorterDuff.Mode.MULTIPLY);
-                    } else if (position == noncontactsRow) {
-                        value = getString(feeValue ? R.string.ContactsAndFee : noncontactsValue ? R.string.ContactsAndPremium : R.string.P2PEverybody);
-                        textCell.setTextAndValue(getMessagesController().config.newNoncontactPeersRequirePremiumWithoutOwnpremium.get() && !getMessagesController().config.starsPaidMessagesAvailable.get() ? getString(R.string.PrivacyMessages) : addPremiumStar(getString(R.string.PrivacyMessages)), value, musicRow != -1);
-                    } else if (position == passportRow) {
-                        textCell.setText(getString("TelegramPassport", R.string.TelegramPassport), true);
-                    } else if (position == deleteAccountRow) {
-                        if (getContactsController().getLoadingDeleteInfo()) {
-                            showLoading = true;
-                        } else {
-                            int ttl = getContactsController().getDeleteAccountTTL();
-                            if (ttl <= 182) {
-                                value = formatPluralString("Months", ttl / 30);
-                            } else if (ttl == 365) {
-                                value = formatPluralString("Months", 12);
-                            } else if (ttl == 548) {
-                                value = formatPluralString("Months", 18);
-                            } else if (ttl == 730) {
-                                value = formatPluralString("Months", 24);
-                            } else if (ttl > 30) {
-                                value = formatPluralString("Months", (int) Math.round(ttl / 30.0));
-                            } else {
-                                value = formatPluralString("Days", ttl);
-                            }
-                        }
-                        textCell.setTextAndValue(getString("DeleteAccountIfAwayFor3", R.string.DeleteAccountIfAwayFor3), value, deleteAccountUpdate, false);
-                        deleteAccountUpdate = false;
-                    } else if (position == paymentsClearRow) {
-                        textCell.setText(getString("PrivacyPaymentsClear", R.string.PrivacyPaymentsClear), true);
-                    } else if (position == botsBiometryRow) {
-                        textCell.setText(getString(R.string.PrivacyBiometryBotsButton), true);
-                    } else if (position == secretMapRow) {
-                        switch (SharedConfig.mapPreviewType) {
-                            case 0:
-                                value = getString("MapPreviewProviderTelegram", R.string.MapPreviewProviderTelegram);
-                                break;
-                            case 1:
-                                value = getString("MapPreviewProviderGoogle", R.string.MapPreviewProviderGoogle);
-                                break;
-                            case 2:
-                                value = getString("MapPreviewProviderNobody", R.string.MapPreviewProviderNobody);
-                                break;
-                            case 3:
-                            default:
-                                value = getString("MapPreviewProviderYandex", R.string.MapPreviewProviderYandex);
-                                break;
-                        }
-                        textCell.setTextAndValue(getString("MapPreviewProvider", R.string.MapPreviewProvider), value, secretMapUpdate, true);
-                        secretMapUpdate = false;
-                    } else if (position == contactsDeleteRow) {
-                        textCell.setText(getString("SyncContactsDelete", R.string.SyncContactsDelete), true);
-                    }
-                    textCell.setDrawLoading(showLoading, loadingLen, animated);
-                    break;
                 case 1:
                     TextInfoPrivacyCell privacyCell = (TextInfoPrivacyCell) holder.itemView;
                     boolean last = position == getItemCount() - 1;
@@ -1297,18 +1139,19 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     } else if (position == contactsSyncRow) {
                         textCheckCell.setTextAndCheck(getString("SyncContacts", R.string.SyncContacts), newSync, true);
                     } else if (position == contactsSuggestRow) {
-                        textCheckCell.setTextAndCheck(getString("SuggestContacts", R.string.SuggestContacts), newSuggest, false);
+                        textCheckCell.setTextAndCheck(getString("SuggestContacts", R.string.SuggestContacts), newSuggest, true);
                     } else if (position == newChatsRow) {
                         textCheckCell.setTextAndCheck(getString("ArchiveAndMute", R.string.ArchiveAndMute), archiveChats, false);
                     }
                     break;
                 case 5:
                     TextCell textCell2 = (TextCell) holder.itemView;
-                    animated = holder.itemView.getTag() != null && ((Integer) holder.itemView.getTag()) == position;
+                    textCell2.setOpensScreen(position == passportRow || position == botsBiometryRow);
+                    final boolean animated = holder.itemView.getTag() != null && ((Integer) holder.itemView.getTag()) == position;
                     holder.itemView.setTag(position);
-                    showLoading = false;
-                    loadingLen = 16;
-                    value = null;
+                    boolean showLoading = false;
+                    int loadingLen = 16;
+                    CharSequence value = null;
                     textCell2.setPrioritizeTitleOverValue(false);
                     if (position == autoDeleteMesages) {
                         int ttl = getUserConfig().getGlobalTTl();
@@ -1319,20 +1162,17 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         } else {
                             value = getString("PasswordOff", R.string.PasswordOff);
                         }
-                        textCell2.setTextAndValueAndIcon(getString("AutoDeleteMessages", R.string.AutoDeleteMessages), value, true, R.drawable.msg2_autodelete, true);
+                        SettingsRows.value(textCell2, getString(R.string.AutoDeleteMessages), value, SettingsIcons.TIMER, animated, true);
                     } else if (position == sessionsRow) {
-                        String count = "";
-                        if (devicesActivityPreload.getSessionsCount() == 0) {
-                            if (getMessagesController().lastKnownSessionsCount == 0) {
-                                showLoading = true;
-                            } else {
-                                count = String.format(LocaleController.getInstance().getCurrentLocale(), "%d", getMessagesController().lastKnownSessionsCount);
-                            }
-                        } else {
-                            count = String.format(LocaleController.getInstance().getCurrentLocale(), "%d", devicesActivityPreload.getSessionsCount());
+                        int count = devicesActivityPreload.getSessionsCount();
+                        if (count == 0) {
+                            count = getMessagesController().lastKnownSessionsCount;
                         }
-                        getMessagesController().lastKnownSessionsCount = devicesActivityPreload.getSessionsCount();
-                        textCell2.setTextAndValueAndIcon(getString(R.string.SessionsTitle), count, true, R.drawable.msg2_devices, false);
+                        getMessagesController().lastKnownSessionsCount = count;
+                        showLoading = count == 0;
+                        SettingsRows.value(textCell2, getString(R.string.SessionsTitle), count == 0 ? "" : formatPluralString("MaktubActiveSessions", count), SettingsIcons.DEVICES, animated, webSessionsRow >= 0);
+                    } else if (position == webSessionsRow) {
+                        SettingsRows.value(textCell2, getString(R.string.WebSessionsTitle), formatPluralString("MaktubWebsites", webSessionsActivityPreload.getSessionsCount()), SettingsIcons.LANGUAGE, animated, false);
                     } else if (position == emailLoginRow) {
                         CharSequence val = "";
                         if (currentPassword == null) {
@@ -1352,18 +1192,17 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         }
                         textCell2.setPrioritizeTitleOverValue(true);
                         textCell2.setTextAndSpoilersValueAndIcon(getString(R.string.EmailLogin), val, R.drawable.msg2_email, true);
+                        SettingsRows.icon(textCell2, SettingsIcons.EMAIL);
                     } else if (position == passwordRow) {
                         value = "";
-                        int icon = R.drawable.menu_2sv;
                         if (currentPassword == null) {
                             showLoading = true;
                         } else if (currentPassword.has_password) {
-                            icon = R.drawable.menu_2sv_on;
                             value = getString(R.string.PasswordOn);
                         } else {
                             value = getString(R.string.PasswordOff);
                         }
-                        textCell2.setTextAndValueAndIcon(getString(R.string.TwoStepVerification), value, true, icon, true);
+                        SettingsRows.value(textCell2, getString(R.string.TwoStepVerification), value, SettingsIcons.KEY, animated, true);
                     } else if (position == passkeysRow) {
                         value = "";
                         if (currentPasskeys == null) {
@@ -1377,39 +1216,110 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         }
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == passcodeRow) {
-                        int icon;
-                        if (SharedConfig.passcodeHash.length() != 0) {
-                            value = getString(R.string.PasswordOn);
-                            icon = R.drawable.msg2_secret;
-                        } else {
-                            value = getString(R.string.PasswordOff);
-                            icon = R.drawable.msg2_secret;
-                        }
-                        textCell2.setTextAndValueAndIcon(getString(R.string.Passcode), value, true, icon, true);
+                        value = getString(SharedConfig.passcodeHash.length() != 0 ? R.string.PasswordOn : R.string.PasswordOff);
+                        SettingsRows.value(textCell2, getString(R.string.Passcode), value, SettingsIcons.LOCK, animated, true);
                     } else if (position == blockedRow) {
                         int totalCount = getMessagesController().totalBlockedCount;
                         if (totalCount == 0) {
                             value = getString("BlockedEmpty", R.string.BlockedEmpty);
                         } else if (totalCount > 0) {
-                            value = String.format(LocaleController.getInstance().getCurrentLocale(), "%d", totalCount);
+                            value = formatPluralString("MaktubPeople", totalCount);
                         } else {
                             showLoading = true;
                             value = "";
                         }
-                        textCell2.setTextAndValueAndIcon(getString("BlockedUsers", R.string.BlockedUsers), value, true, R.drawable.msg2_block2, true);
+                        SettingsRows.value(textCell2, getString(R.string.BlockedUsers), value, SettingsIcons.BLOCKED, animated, true);
+                    } else if (position == phoneNumberRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_PHONE, getString(R.string.PrivacyPhone), SettingsIcons.PHONE_NUMBER, animated, true);
+                    } else if (position == lastSeenRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_LASTSEEN, getString(R.string.PrivacyLastSeen), SettingsIcons.LAST_SEEN, animated, true);
+                    } else if (position == profilePhotoRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_PHOTO, getString(R.string.PrivacyProfilePhoto), SettingsIcons.CAMERA, animated, true);
+                    } else if (position == bioRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_BIO, getString(R.string.PrivacyBio), SettingsIcons.INFO, animated, true);
+                    } else if (position == birthdayRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_BIRTHDAY, getString(R.string.PrivacyBirthday), SettingsIcons.BIRTHDAY, animated, true);
+                    } else if (position == forwardsRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_FORWARDS, getString(R.string.PrivacyForwards), SettingsIcons.FORWARD, animated, true);
+                    } else if (position == callsRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_CALLS, getString(R.string.Calls), SettingsIcons.CALLS, animated, true);
+                    } else if (position == voicesRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_VOICE_MESSAGES, addPremiumStar(getString(R.string.PrivacyVoiceMessages)), SettingsIcons.MICROPHONE, animated, true);
+                    } else if (position == noncontactsRow) {
+                        value = getString(feeValue ? R.string.ContactsAndFee : noncontactsValue ? R.string.ContactsAndPremium : R.string.P2PEverybody);
+                        SettingsRows.value(textCell2, getMessagesController().config.newNoncontactPeersRequirePremiumWithoutOwnpremium.get() && !getMessagesController().config.starsPaidMessagesAvailable.get() ? getString(R.string.PrivacyMessages) : addPremiumStar(getString(R.string.PrivacyMessages)), value, SettingsIcons.CHAT, animated, true);
+                    } else if (position == giftsRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_GIFTS, getString(R.string.PrivacyGifts), SettingsIcons.GIFT, animated, true);
+                    } else if (position == musicRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_MUSIC, getString(R.string.PrivacyMusic), SettingsIcons.SOUND, animated, true);
+                    } else if (position == groupsRow) {
+                        showLoading = bindRule(textCell2, ContactsController.PRIVACY_RULES_TYPE_INVITE, getString(R.string.PrivacyInvites), SettingsIcons.INVITES, animated, false);
+                    } else if (position == passportRow) {
+                        SettingsRows.text(textCell2, getString(R.string.TelegramPassport), SettingsIcons.PERSON, true);
+                    } else if (position == botsBiometryRow) {
+                        SettingsRows.text(textCell2, getString(R.string.PrivacyBiometryBotsButton), SettingsIcons.KEY, true);
+                    } else if (position == paymentsClearRow) {
+                        SettingsRows.text(textCell2, getString(R.string.PrivacyPaymentsClear), SettingsIcons.DELETE, false);
+                    } else if (position == contactsDeleteRow) {
+                        SettingsRows.text(textCell2, getString(R.string.SyncContactsDelete), SettingsIcons.DELETE, false);
+                    } else if (position == secretMapRow) {
+                        switch (SharedConfig.mapPreviewType) {
+                            case 0:
+                                value = getString(R.string.MapPreviewProviderTelegram);
+                                break;
+                            case 1:
+                                value = getString(R.string.MapPreviewProviderGoogle);
+                                break;
+                            case 2:
+                                value = getString(R.string.MapPreviewProviderNobody);
+                                break;
+                            case 3:
+                            default:
+                                value = getString(R.string.MapPreviewProviderYandex);
+                                break;
+                        }
+                        SettingsRows.value(textCell2, getString(R.string.MapPreviewProvider), value, SettingsIcons.LOCATION, secretMapUpdate, true);
+                        secretMapUpdate = false;
+                    } else if (position == deleteAccountRow) {
+                        if (getContactsController().getLoadingDeleteInfo()) {
+                            showLoading = true;
+                            value = "";
+                        } else {
+                            int ttl = getContactsController().getDeleteAccountTTL();
+                            if (ttl <= 182) {
+                                value = formatPluralString("Months", ttl / 30);
+                            } else if (ttl == 365) {
+                                value = formatPluralString("Months", 12);
+                            } else if (ttl == 548) {
+                                value = formatPluralString("Months", 18);
+                            } else if (ttl == 730) {
+                                value = formatPluralString("Months", 24);
+                            } else if (ttl > 30) {
+                                value = formatPluralString("Months", (int) Math.round(ttl / 30.0));
+                            } else {
+                                value = formatPluralString("Days", ttl);
+                            }
+                        }
+                        SettingsRows.value(textCell2, getString(R.string.DeleteAccountIfAwayFor3), value, SettingsIcons.INACTIVITY, deleteAccountUpdate, false);
+                        deleteAccountUpdate = false;
                     }
                     textCell2.setDrawLoading(showLoading, loadingLen, animated);
                     break;
             }
         }
 
+        /** @return the rule is not here yet */
+        private boolean bindRule(TextCell cell, int type, CharSequence title, String icon, boolean animated, boolean divider) {
+            final boolean loading = getContactsController().getLoadingPrivacyInfo(type);
+            final CharSequence value = loading ? "" : type == ContactsController.PRIVACY_RULES_TYPE_VOICE_MESSAGES && !getUserConfig().isPremium() ?
+                getString(R.string.P2PEverybody) : formatRulesString(getAccountInstance(), type);
+            SettingsRows.value(cell, title, value, icon, animated, divider);
+            return loading;
+        }
+
         @Override
         public int getItemViewType(int position) {
-            if (position == passportRow || position == lastSeenRow || position == phoneNumberRow ||
-                    position == deleteAccountRow || position == webSessionsRow || position == groupsRow || position == paymentsClearRow ||
-                    position == secretMapRow || position == contactsDeleteRow || position == botsBiometryRow) {
-                return 0;
-            } else if (position == privacyShadowRow || position == deleteAccountDetailRow || position == groupsDetailRow || position == sessionsDetailRow || position == secretDetailRow || position == botsDetailRow || position == contactsDetailRow || position == newChatsSectionRow) {
+            if (position == privacyShadowRow || position == deleteAccountDetailRow || position == groupsDetailRow || position == sessionsDetailRow || position == secretDetailRow || position == botsDetailRow || position == contactsDetailRow || position == newChatsSectionRow) {
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
@@ -1417,10 +1327,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;
-            } else if (position == autoDeleteMesages || position == sessionsRow || position == emailLoginRow || position == passwordRow || position == passkeysRow || position == passcodeRow || position == blockedRow) {
-                return 5;
             }
-            return 0;
+            return 5;
         }
     }
 
@@ -1442,7 +1350,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextSettingsCell.class, HeaderCell.class, TextCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextCell.class, HeaderCell.class, TextCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
 
 //        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
 

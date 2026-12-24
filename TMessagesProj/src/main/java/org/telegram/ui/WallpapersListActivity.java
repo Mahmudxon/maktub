@@ -75,6 +75,8 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.WallpaperCell;
 import org.telegram.ui.Components.ColorPicker;
@@ -1824,6 +1826,7 @@ public class WallpapersListActivity extends BaseFragment implements Notification
                             return onItemLongClick(this, wallPaper, index);
                         }
                     };
+                    ((WallpaperCell) view).setCard();
                     view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
                 }
@@ -1836,12 +1839,16 @@ public class WallpapersListActivity extends BaseFragment implements Notification
             switch (holder.getItemViewType()) {
                 case 0: {
                     TextCell textCell = (TextCell) holder.itemView;
+                    textCell.setOpensScreen(position == setColorRow);
                     if (position == uploadImageRow) {
-                        textCell.setTextAndIcon(LocaleController.getString(R.string.SelectFromGallery), R.drawable.msg_photos, true);
+                        textCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
+                        SettingsRows.text(textCell, LocaleController.getString(R.string.SelectFromGallery), SettingsIcons.PHOTO, true);
                     } else if (position == setColorRow) {
+                        textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         textCell.setTextAndIcon(LocaleController.getString(R.string.SetColor), R.drawable.msg_palette, false);
                     } else if (position == resetRow) {
-                        textCell.setText(LocaleController.getString(R.string.ResetChatBackgrounds), false);
+                        textCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
+                        SettingsRows.text(textCell, LocaleController.getString(R.string.ResetChatBackgrounds), SettingsIcons.RESET, false);
                     } else if (position == galleryRow) {
                         textCell.setTextAndIcon("Choose from gallery", R.drawable.msg_background, false);
                         textCell.setLockLevel(false, 10);

@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.messenger.FileLog;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -183,23 +186,22 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             }
         };
         avatarImageView.setRoundRadius(dp(24));
-        addView(avatarImageView, LayoutHelper.createFrame(46, 46, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 7 + padding, 6, LocaleController.isRTL ? 7 + padding : 0, 0));
+        addView(avatarImageView, LayoutHelper.createFrame(avatarSize(), avatarSize(), (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 7 + padding, (rowHeight() - avatarSize()) / 2f, LocaleController.isRTL ? 7 + padding : 0, 0));
         setClipChildren(false);
 
         nameTextView = new SimpleTextView(context);
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        nameTextView.setTypeface(AndroidUtilities.bold());
-        nameTextView.setTextSize(16);
+        MaktubRows.title(nameTextView);
         nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + (checkbox == 2 ? 18 : 0) + additionalPadding : (64 + padding), 10, LocaleController.isRTL ? (64 + padding) : 28 + (checkbox == 2 ? 18 : 0) + additionalPadding, 0));
+        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + (checkbox == 2 ? 18 : 0) + additionalPadding : (64 + padding), nameTop(), LocaleController.isRTL ? (64 + padding) : 28 + (checkbox == 2 ? 18 : 0) + additionalPadding, 0));
 
         botVerification = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, dp(20));
         emojiStatus = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, dp(20));
 
         statusTextView = new SimpleTextView(context);
-        statusTextView.setTextSize(15);
+        statusTextView.setTextSize(MaktubTokens.textRowTitle() == 16 ? 13 : 14);
         statusTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-        addView(statusTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + additionalPadding : (64 + padding), 32, LocaleController.isRTL ? (64 + padding) : 28 + additionalPadding, 0));
+        addView(statusTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + additionalPadding : (64 + padding), nameTop() + 22, LocaleController.isRTL ? (64 + padding) : 28 + additionalPadding, 0));
 
         imageView = new ImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -215,7 +217,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             checkBox.setDrawUnchecked(false);
             checkBox.setDrawBackgroundAsArc(3);
             checkBox.setColor(-1, Theme.key_windowBackgroundWhite, Theme.key_checkboxCheck);
-            addView(checkBox, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 24 + padding, 36, LocaleController.isRTL ? 24 + padding : 0, 0));
+            addView(checkBox, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 24 + padding, avatarSize() - 8, LocaleController.isRTL ? 24 + padding : 0, 0));
         } else if (checkbox == 3) {
             checkBox3 = new ImageView(context);
             checkBox3.setScaleType(ImageView.ScaleType.CENTER);
@@ -235,6 +237,18 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         }
 
         setFocusable(true);
+    }
+
+    private static int avatarSize() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 48 : 44;
+    }
+
+    private static int rowHeight() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 64 : 60;
+    }
+
+    private static int nameTop() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 12 : 9;
     }
 
     public void setAvatarPadding(int padding) {
@@ -498,7 +512,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(dp(callCellStyle ? 56 : 58) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            MeasureSpec.makeMeasureSpec(dp(callCellStyle ? 56 : rowHeight()) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
     }
 
     private boolean customStatusColors;
@@ -579,7 +593,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         }
 
         if (currentObject instanceof String) {
-            ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp(19);
+            ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp((rowHeight() - 20) / 2f);
             String str = (String) currentObject;
             switch (str) {
                 case "contacts":
@@ -616,14 +630,14 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             avatarImageView.setImage(null, "50_50", avatarDrawable);
             currentStatus = "";
         } else {
-            ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp(10);
+            ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp(nameTop());
             if (currentUser != null) {
                 if (selfAsSavedMessages && UserObject.isUserSelf(currentUser)) {
                     nameTextView.setText(getString(R.string.SavedMessages), true);
                     statusTextView.setText(null);
                     avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
                     avatarImageView.setImage(null, "50_50", avatarDrawable, currentUser);
-                    ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp(19);
+                    ((LayoutParams) nameTextView.getLayoutParams()).topMargin = dp((rowHeight() - 20) / 2f);
                     return;
                 }
                 avatarDrawable.setInfo(currentAccount, currentUser);
@@ -813,7 +827,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     @Override
     protected void onDraw(Canvas canvas) {
         if (needDivider) {
-            canvas.drawLine(LocaleController.isRTL ? 0 : dp(68), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? dp(68) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, 64 + padding, Theme.dividerPaint);
         }
     }
 

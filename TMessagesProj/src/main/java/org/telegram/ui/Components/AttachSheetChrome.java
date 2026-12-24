@@ -19,13 +19,13 @@ import androidx.annotation.Nullable;
 final class AttachSheetChrome {
 
     /** The radius of the sheet's top corners while it is round (the background drawable's own). */
-    static final int CORNER_DP = 12;
+    static final int CORNER_DP = org.telegram.ui.maktub.MaktubTokens.radiusSheet();
     /**
      * How far the background's rounded top corner reaches down from its edge and in from its side: the fixed corner of
      * its nine-patch, which holds the whole arc in every density. What is under the sheet's edge and is not the sheet
      * lies inside these two squares.
      */
-    static final int CORNER_EXTENT_DP = 24;
+    static final int CORNER_EXTENT_DP = CORNER_DP + 4;
 
     private final Drawable background;
     private final int backgroundPaddingTop;

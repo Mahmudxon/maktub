@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubPurchasePremium">Premium obunani faqat rasmiy Telegram ilovasida rasmiylashtirish mumkin</string>
+    <string name="MaktubPurchaseStars">Yulduzlarni faqat rasmiy Telegram ilovasida sotib olish mumkin</string>
+    <string name="MaktubPurchaseGiftPremium">Premium obunani pulga sovg‘a qilish faqat rasmiy Telegram ilovasida mumkin</string>
+    <string name="MaktubPurchaseGiftStars">Yulduzlarni faqat rasmiy Telegram ilovasida sovg‘a qilish mumkin</string>
+    <string name="MaktubPurchaseGiveaway">Sovrinli o‘yinni faqat rasmiy Telegram ilovasida sotib olish mumkin</string>
+    <string name="MaktubPurchaseGram">Gram’ni faqat rasmiy Telegram ilovasida sotib olish mumkin</string>
+</resources>

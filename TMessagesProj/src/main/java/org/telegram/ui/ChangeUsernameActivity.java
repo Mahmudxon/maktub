@@ -8,6 +8,7 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -95,6 +96,8 @@ import org.telegram.ui.Components.TypefaceSpan;
 import org.telegram.ui.Components.URLSpanNoUnderline;
 import org.telegram.ui.Components.ForegroundColorSpanThemable;
 
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
@@ -103,6 +106,7 @@ public class ChangeUsernameActivity extends BaseFragment {
 
     private SimpleActionBarDoneButton doneButton;
 
+    private MaktubSaveButton saveButton;
     private RecyclerListView listView;
     private LinearLayoutManager layoutManager;
     private Adapter adapter;
@@ -269,6 +273,10 @@ public class ChangeUsernameActivity extends BaseFragment {
         itemTouchHelper.attachToRecyclerView(listView);
         ((FrameLayout) fragmentView).addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         fragmentView.setOnTouchListener((v, event) -> true);
+        saveButton = MaktubSaveButton.attach(this, (FrameLayout) fragmentView, listView, doneButton, LocaleController.getString(R.string.Save), () -> {
+            sendReorder();
+            saveName();
+        });
 
         listView.setOnItemClickListener(new RecyclerListView.OnItemClickListener() {
             @Override
@@ -779,7 +787,7 @@ public class ChangeUsernameActivity extends BaseFragment {
             LinearLayout content = new LinearLayout(getContext());
             content.setOrientation(LinearLayout.HORIZONTAL);
             field = new EditTextBoldCursor(getContext());
-            field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+            field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             ThemeBind.hintTextColor(field, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(field, Theme.key_windowBackgroundWhiteBlackText);
             field.setBackgroundDrawable(null);
@@ -797,7 +805,11 @@ public class ChangeUsernameActivity extends BaseFragment {
             field.setCursorWidth(1.5f);
             field.setOnEditorActionListener((textView, i, keyEvent) -> {
                 if (i == EditorInfo.IME_ACTION_DONE && doneButton != null) {
-                    doneButton.performClick();
+                    if (saveButton != null) {
+                        saveButton.click();
+                    } else {
+                        doneButton.performClick();
+                    }
                     return true;
                 }
                 return false;
@@ -856,13 +868,13 @@ public class ChangeUsernameActivity extends BaseFragment {
             tme.setPadding(0, 0, 0, 0);
             tme.setSingleLine(true);
             tme.setText(getMessagesController().linkPrefix + "/");
-            tme.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-            ThemeBind.textColor(tme, Theme.key_windowBackgroundWhiteBlackText);
+            tme.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            ThemeBind.textColor(tme, Theme.key_windowBackgroundWhiteGrayText);
             tme.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-            tme.setTranslationY(-dp(3));
-            content.addView(tme, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL, 21, 15, 0, 15));
-            content.addView(field, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL, 0, 15, 21, 15));
-            addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
+            content.addView(tme, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL, MaktubFieldLayout.TEXT_PADDING, 2, 0, 8));
+            content.addView(field, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL, 0, 2, MaktubFieldLayout.TEXT_PADDING, 8));
+            field.setContentDescription(LocaleController.getString(R.string.Username));
+            addView(new MaktubFieldLayout(context, content, LocaleController.getString(R.string.Username), true, true, getResourceProvider()), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
             if (botId != 0) {
                 field.setAlpha(0.6f);
@@ -874,7 +886,7 @@ public class ChangeUsernameActivity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             );
         }
     
@@ -1141,7 +1153,7 @@ public class ChangeUsernameActivity extends BaseFragment {
             if (dividerAlpha > 0) {
                 int wasAlpha = Theme.dividerPaint.getAlpha();
                 Theme.dividerPaint.setAlpha((int) (wasAlpha * dividerAlpha));
-                canvas.drawRect(dp(70), getHeight() - 1, getWidth(), getHeight(), Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 70, Theme.dividerPaint);
                 Theme.dividerPaint.setAlpha(wasAlpha);
             }
 

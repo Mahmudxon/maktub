@@ -59,6 +59,10 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Components.UniversalRecyclerView;
 
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -230,7 +234,6 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 checkDone(true);
             }
         };
-        firstNameEdit.setDivider(true);
         firstNameEdit.hideKeyboardOnEnter();
         lastNameEdit = new EditTextCell(context, getString(R.string.EditProfileLastName), false, false, -1, resourceProvider) {
             @Override
@@ -251,6 +254,10 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         bioEdit.setShowLimitWhenEmpty(true);
         updateBioInfo();
         bioInfo = AndroidUtilities.replaceSingleTag(getString(R.string.EditProfileBioInfo2), this::openBioSettings);
+
+        firstNameField = createField(firstNameEdit, getString(R.string.EditProfileFirstName), true, false);
+        lastNameField = createField(lastNameEdit, getString(R.string.EditProfileLastName), false, true);
+        bioField = createField(bioEdit, getString(R.string.EditProfileBioHint2), true, true);
 
         super.createView(context);
         this.listView = super.listView;
@@ -275,10 +282,22 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         });
         doneButton = simpleActionBar.createDoneButton(done_button, LocaleController.getString(R.string.Save));
         checkDone(false);
+        MaktubSaveButton.attach(this, (FrameLayout) fragmentView, listView, doneButton, LocaleController.getString(R.string.Save), () -> processDone(true));
 
         setValue();
 
         return fragmentView;
+    }
+
+    private View firstNameField, lastNameField, bioField;
+
+    private View createField(EditTextCell cell, CharSequence title, boolean first, boolean last) {
+        final EditText editText = cell.editText;
+        editText.setHint(null);
+        editText.setContentDescription(title);
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        editText.setPadding(dp(MaktubFieldLayout.TEXT_PADDING), dp(2), editText.getPaddingRight() - dp(5), dp(8));
+        return new MaktubFieldLayout(cell.getContext(), cell, title, first, last, resourceProvider);
     }
 
     @Override
@@ -345,12 +364,12 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
 
         items.add(UItem.asHeader(getString(R.string.EditProfileName)));
         firstNameRow = items.size();
-        items.add(UItem.asCustom(firstNameEdit));
+        items.add(UItem.asCustom(firstNameField));
         lastNameRow = items.size();
-        items.add(UItem.asCustom(lastNameEdit));
+        items.add(UItem.asCustom(lastNameField));
         items.add(UItem.asShadow(-1, null));
         bioRow = items.size();
-        items.add(UItem.asCustom(bioEdit));
+        items.add(UItem.asCustom(bioField));
         items.add(UItem.asShadow(bioInfo));
 
         final TLRPC.User user = getUserConfig().getCurrentUser();
@@ -678,7 +697,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
 
         if (error && TextUtils.isEmpty(firstNameEdit.getText())) {
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
-            AndroidUtilities.shakeViewSpring(firstNameEdit, shiftDp = -shiftDp);
+            AndroidUtilities.shakeViewSpring(firstNameField, shiftDp = -shiftDp);
             return;
         }
 

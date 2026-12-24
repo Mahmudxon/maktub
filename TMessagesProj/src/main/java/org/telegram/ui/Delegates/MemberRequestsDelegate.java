@@ -53,7 +53,6 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -74,7 +73,6 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.StickerEmptyView;
 import org.telegram.ui.Components.TypefaceSpan;
 import org.telegram.ui.LaunchActivity;
-import org.telegram.ui.MemberRequestsActivity;
 import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
@@ -307,7 +305,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                 searchEmptyView.setVisibility(INVISIBLE);
             }
             if (query == null && showSearchMenu) {
-                fragment.getActionBar().createMenu().getItem(MemberRequestsActivity.searchMenuItem).setVisibility(allImporters.isEmpty() ? GONE : VISIBLE);
+                setSearchItemVisible(!allImporters.isEmpty());
             }
         } else {
             adapter.setItems(Collections.emptyList());
@@ -396,7 +394,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             }
             allImporters.addAll(importers.importers);
             if (showSearchMenu) {
-                fragment.getActionBar().createMenu().getItem(MemberRequestsActivity.searchMenuItem).setVisibility(allImporters.isEmpty() ? GONE : VISIBLE);
+                setSearchItemVisible(!allImporters.isEmpty());
             }
         }
         onImportersChanged(lastQuery, fromCache, false);
@@ -458,9 +456,18 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             }
             setViewVisible(loadingView, false, false);
             if (isSearchExpanded && showSearchMenu) {
-                fragment.getActionBar().createMenu().closeSearchField(true);
+                closeSearch();
             }
         }
+    }
+
+    /** The host with {@link #showSearchMenu} has the search in its header. */
+    protected void setSearchItemVisible(boolean visible) {
+
+    }
+
+    protected void closeSearch() {
+
     }
 
     protected boolean hasAllImporters() {
@@ -517,9 +524,8 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                             Bulletin.make(layoutContainer, layout, Bulletin.DURATION_LONG).show();
                         }
                     }
-                    ActionBarMenu menu = fragment.getActionBar().createMenu();
                     if (TextUtils.isEmpty(query) && showSearchMenu) {
-                        menu.getItem(MemberRequestsActivity.searchMenuItem).setVisibility(allImporters.isEmpty() ? GONE : VISIBLE);
+                        setSearchItemVisible(!allImporters.isEmpty());
                     }
                 } else {
                     AlertsCreator.processError(currentAccount, error, fragment, req);

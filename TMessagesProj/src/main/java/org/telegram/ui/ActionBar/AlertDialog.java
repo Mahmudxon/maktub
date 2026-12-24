@@ -8,6 +8,11 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubShape;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubDialogs;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -271,7 +276,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     private ArrayList<AlertDialogCell> itemViews = new ArrayList<>();
     private float aspectRatio;
     private boolean dimEnabled = true;
-    private float dimAlpha = 0.5f;
+    private float dimAlpha = MaktubDialogs.dim();
     private boolean dimCustom = false;
     private final Theme.ResourcesProvider resourcesProvider;
     private boolean topAnimationAutoRepeat = true;
@@ -375,7 +380,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         backgroundPaddings = new Rect();
         if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {
-            shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
+            shadowDrawable = MaktubShape.dialog(context);
             blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
             shadowDrawable.getPadding(backgroundPaddings);
@@ -559,7 +564,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 if (lastScreenWidth != AndroidUtilities.displaySize.x) {
                     AndroidUtilities.runOnUIThread(() -> {
                         lastScreenWidth = AndroidUtilities.displaySize.x;
-                        final int calculatedWidth = AndroidUtilities.displaySize.x - dp(56);
+                        final int calculatedWidth = AndroidUtilities.displaySize.x - dp(MaktubDialogs.sideMargin() * 2);
                         int maxWidth;
                         if (AndroidUtilities.isTablet()) {
                             if (AndroidUtilities.isSmallTablet()) {
@@ -568,7 +573,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                                 maxWidth = dp(496);
                             }
                         } else {
-                            maxWidth = dp(356);
+                            maxWidth = dp(MaktubDialogs.atBottom() ? 420 : 356);
                         }
 
                         final int dialogWidth = Math.min(maxWidth, calculatedWidth) + backgroundPaddings.left + backgroundPaddings.right;
@@ -679,7 +684,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             (getHeight() + h) / 2f
                     );
                 } else {
-                    r = dp(20);
+                    r = dp(MaktubTokens.radiusDialog());
                     AndroidUtilities.rectTmp.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getMeasuredHeight() - getPaddingBottom());
                 }
 
@@ -724,7 +729,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     private boolean needStarsBalance;
 
     private int getDialogWidth() {
-        final int calculatedWidth = AndroidUtilities.displaySize.x - dp(48) - additioanalHorizontalPadding * 2;
+        final int calculatedWidth = AndroidUtilities.displaySize.x - dp(MaktubDialogs.sideMargin() * 2) - additioanalHorizontalPadding * 2;
         int maxWidth;
         if (AndroidUtilities.isTablet()) {
             if (AndroidUtilities.isSmallTablet()) {
@@ -733,7 +738,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 maxWidth = dp(496);
             }
         } else {
-            maxWidth = dp(356);
+            maxWidth = dp(MaktubDialogs.atBottom() ? 420 : 356);
         }
         return Math.min(maxWidth, calculatedWidth) + backgroundPaddings.left + backgroundPaddings.right;
     }
@@ -853,7 +858,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 containerView.setPadding(0, 0, 0, 0);
                 containerView.setBackground(shadowDrawable);
 
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(MaktubTokens.radiusDialog())));
                 containerView.setClipToOutline(true);
 
                 drawBackground = false;
@@ -951,17 +956,17 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         if (title != null) {
             titleContainer = new FrameLayout(getContext());
-            containerView.addView(titleContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : 0, 24, 0, 24, 0));
+            containerView.addView(titleContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, topAnimationIsNew || MaktubSkin.isHyperOs() && secondTitle == null ? Gravity.CENTER_HORIZONTAL : 0, 24, 0, 24, 0));
 
             titleTextView = new SpoilersTextView(getContext(), false);
             NotificationCenter.listenEmojiLoading(titleTextView);
             titleTextView.cacheType = AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW;
             titleTextView.setText(title);
             titleTextView.setTextColor(lastTitleTextColor = getThemedColor(Theme.key_dialogTextBlack)); // re-applied in updateThemeColors unless customTextColor
-            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-            titleTextView.setTypeface(AndroidUtilities.bold());
-            titleTextView.setGravity((topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-            titleContainer.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 19, 0, topAnimationIsNew ? 4 : (subtitle != null ? 2 : (items != null ? 14 : 10))));
+            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isOneUi() ? 20 : MaktubSkin.isHyperOs() ? 18 : 22);
+            titleTextView.setTypeface(MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
+            titleTextView.setGravity((topAnimationIsNew || MaktubSkin.isHyperOs() && secondTitle == null ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+            titleContainer.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew || MaktubSkin.isHyperOs() && secondTitle == null ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 19, 0, topAnimationIsNew ? 4 : (subtitle != null ? 2 : (items != null ? 14 : 10))));
         }
 
         if (secondTitle != null && title != null) {
@@ -1017,14 +1022,14 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         messageTextView = new EffectsTextView(getContext());
         NotificationCenter.listenEmojiLoading(messageTextView);
         messageTextView.setTextColor(lastMessageTextColor = getThemedColor(topAnimationIsNew ? Theme.key_windowBackgroundWhiteGrayText : Theme.key_dialogTextBlack)); // re-applied in updateThemeColors unless customTextColor
-        messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         messageTextView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         ThemeBind.linkTextColor(messageTextView, Theme.key_dialogTextLink, themedColors);
         if (!messageTextViewClickable) {
             messageTextView.setClickable(false);
             messageTextView.setEnabled(false);
         }
-        messageTextView.setGravity((topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+        messageTextView.setGravity((topAnimationIsNew || MaktubSkin.isHyperOs() && items == null && customView == null ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         if (progressViewStyle == ALERT_TYPE_LOADING) {
             containerView.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, title == null ? 19 : 0, 24, 20));
 
@@ -1105,21 +1110,33 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 paint.setTypeface(AndroidUtilities.bold());
                 if (positiveButtonText != null) {
                     if (buttonsWidth > 0) buttonsWidth += dp(8);
-                    buttonsWidth += paint.measureText(positiveButtonText, 0, positiveButtonText.length()) + dp(12 + 12);
+                    buttonsWidth += paint.measureText(positiveButtonText, 0, positiveButtonText.length()) + dp(24 + 12);
                 }
                 if (negativeButtonText != null) {
                     if (buttonsWidth > 0) buttonsWidth += dp(8);
-                    buttonsWidth += paint.measureText(negativeButtonText, 0, negativeButtonText.length()) + dp(12 + 12);
+                    buttonsWidth += paint.measureText(negativeButtonText, 0, negativeButtonText.length()) + dp(24 + 12);
                 }
                 if (negative2ButtonText != null) {
                     if (buttonsWidth > 0) buttonsWidth += dp(8);
-                    buttonsWidth += paint.measureText(negative2ButtonText, 0, negative2ButtonText.length()) + dp(12 + 12);
+                    buttonsWidth += paint.measureText(negative2ButtonText, 0, negative2ButtonText.length()) + dp(24 + 12);
                 }
                 if (neutralButtonText != null) {
                     if (buttonsWidth > 0) buttonsWidth += dp(8);
-                    buttonsWidth += paint.measureText(neutralButtonText, 0, neutralButtonText.length()) + dp(12 + 12);
+                    buttonsWidth += paint.measureText(neutralButtonText, 0, neutralButtonText.length()) + dp(24 + 12);
                 }
-                if (buttonsWidth > AndroidUtilities.displaySize.x - dp(64)) {
+                boolean tooWide = buttonsWidth > getDialogWidth() - dp(40 + 16);
+                if (MaktubDialogs.equalButtons()) { // every button gets the same width: the longest text decides
+                    int count = 0;
+                    float longest = 0;
+                    for (CharSequence text : new CharSequence[] {positiveButtonText, negativeButtonText, negative2ButtonText, neutralButtonText}) {
+                        if (text != null) {
+                            count++;
+                            longest = Math.max(longest, paint.measureText(text, 0, text.length()) + dp(26));
+                        }
+                    }
+                    tooWide = longest * count > getDialogWidth() - dp(40 + 16);
+                }
+                if (tooWide) {
                     if (twoRowsButtonsWhenNeeded
                             && positiveButtonText != null && negativeButtonText != null
                             && negative2ButtonText != null && neutralButtonText != null) {
@@ -1140,6 +1157,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                         int count = getChildCount();
                         View positiveButton = null;
                         int width = right - left;
+                        if (MaktubDialogs.equalButtons() && !buttonsInTwoRows) {
+                            layoutEqualButtons(width);
+                            return;
+                        }
                         if (buttonsInTwoRows) {
                             final View change = findViewWithTag(BUTTON_NEUTRAL);
                             final View delete = findViewWithTag(BUTTON_NEGATIVE_2);
@@ -1151,11 +1172,11 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             final int firstX = LocaleController.isRTL ? end - columnWidth : start;
                             final int secondX = LocaleController.isRTL ? start : end - columnWidth;
                             final int firstY = getPaddingTop();
-                            final int secondY = firstY + dp(44);
-                            if (change != null) change.layout(firstX, firstY, firstX + columnWidth, firstY + dp(40));
-                            if (delete != null) delete.layout(secondX, firstY, secondX + columnWidth, firstY + dp(40));
-                            if (cancel != null) cancel.layout(firstX, secondY, firstX + columnWidth, secondY + dp(40));
-                            if (ok != null) ok.layout(secondX, secondY, secondX + columnWidth, secondY + dp(40));
+                            final int secondY = firstY + dp(MaktubDialogs.buttonHeight() + 8);
+                            if (change != null) change.layout(firstX, firstY, firstX + columnWidth, firstY + dp(MaktubDialogs.buttonHeight()));
+                            if (delete != null) delete.layout(secondX, firstY, secondX + columnWidth, firstY + dp(MaktubDialogs.buttonHeight()));
+                            if (cancel != null) cancel.layout(firstX, secondY, firstX + columnWidth, secondY + dp(MaktubDialogs.buttonHeight()));
+                            if (ok != null) ok.layout(secondX, secondY, secondX + columnWidth, secondY + dp(MaktubDialogs.buttonHeight()));
                             return;
                         }
                         for (int a = 0; a < count; a++) {
@@ -1219,6 +1240,44 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                         }
                     }
 
+                    private final int[] order = {Dialog.BUTTON_NEUTRAL, BUTTON_NEGATIVE_2, Dialog.BUTTON_NEGATIVE, Dialog.BUTTON_POSITIVE};
+
+                    private int equalButtonsCount() {
+                        int buttons = 0;
+                        for (int tag : order) {
+                            final View button = findViewWithTag(tag);
+                            if (button != null && button.getVisibility() != GONE) buttons++;
+                        }
+                        return Math.max(1, buttons);
+                    }
+
+                    private void layoutEqualButtons(int width) {
+                        int x = getPaddingLeft();
+                        for (int tag : order) {
+                            final View button = findViewWithTag(tag);
+                            if (button == null || button.getVisibility() == GONE) continue;
+                            final int l = LocaleController.isRTL ? width - x - button.getMeasuredWidth() : x;
+                            button.layout(l, getPaddingTop(), l + button.getMeasuredWidth(), getPaddingTop() + button.getMeasuredHeight());
+                            x += button.getMeasuredWidth() + dp(MaktubDialogs.buttonGap());
+                        }
+                        final View main = findViewWithTag(Dialog.BUTTON_POSITIVE);
+                        for (int a = 0; a < getChildCount(); a++) {
+                            final View child = getChildAt(a);
+                            if (child.getTag() != null) continue;
+                            final int l = main == null ? 0 : main.getLeft() + (main.getMeasuredWidth() - child.getMeasuredWidth()) / 2;
+                            final int t = main == null ? 0 : main.getTop() + (main.getMeasuredHeight() - child.getMeasuredHeight()) / 2;
+                            child.layout(l, t, l + child.getMeasuredWidth(), t + child.getMeasuredHeight());
+                        }
+                    }
+
+                    @Override
+                    protected void dispatchDraw(Canvas canvas) {
+                        super.dispatchDraw(canvas);
+                        if (!buttonsInTwoRows) {
+                            MaktubDialogs.drawButtonDividers(canvas, this, resourcesProvider);
+                        }
+                    }
+
                     @Override
                     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -1226,6 +1285,17 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                         int totalWidth = 0;
                         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight();
                         int count = getChildCount();
+                        if (MaktubDialogs.equalButtons() && !buttonsInTwoRows) {
+                            final int buttons = equalButtonsCount();
+                            final int buttonWidth = Math.max(0, (availableWidth - dp(MaktubDialogs.buttonGap()) * (buttons - 1)) / buttons);
+                            for (int a = 0; a < count; a++) {
+                                final View child = getChildAt(a);
+                                if (child.getTag() != null) {
+                                    child.measure(MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(MaktubDialogs.buttonHeight()), MeasureSpec.EXACTLY));
+                                }
+                            }
+                            return;
+                        }
                         if (buttonsInTwoRows) {
                             final int childWidth = Math.max(0, (availableWidth - dp(8)) / 2);
                             for (int a = 0; a < count; a++) {
@@ -1233,7 +1303,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                                 if (child.getTag() != null) {
                                     child.measure(
                                         MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY),
-                                        MeasureSpec.makeMeasureSpec(dp(40), MeasureSpec.EXACTLY));
+                                        MeasureSpec.makeMeasureSpec(dp(MaktubDialogs.buttonHeight()), MeasureSpec.EXACTLY));
                                 }
                             }
                             return;
@@ -1269,10 +1339,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 buttonsLayout.setPadding(dp(16), 0, dp(16), dp(4));
                 buttonsLayout.setTranslationY(-dp(6));
             } else {
-                buttonsLayout.setPadding(dp(8), dp(8), dp(8), dp(8));
+                MaktubDialogs.padButtons(buttonsLayout);
             }
             containerView.addView(buttonsLayout, LayoutHelper.createLinear(
-                LayoutHelper.MATCH_PARENT, buttonsInTwoRows ? 96 : 52));
+                LayoutHelper.MATCH_PARENT, verticalButtons ? LayoutHelper.WRAP_CONTENT : bottomView != null ? MaktubDialogs.buttonHeight() + 12 : MaktubDialogs.buttonsRowHeight() + (buttonsInTwoRows ? MaktubDialogs.buttonHeight() + 8 : 0)));
             if (topAnimationIsNew) {
                 buttonsLayout.setTranslationY(-dp(8));
             }
@@ -1287,23 +1357,21 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
-                        super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        final boolean primary = getTag() instanceof Integer && (Integer) getTag() == Dialog.BUTTON_POSITIVE;
+                        super.setTextColor(MaktubDialogs.buttonTextColor(primary, color, themedColors));
+                        setBackground(MaktubDialogs.buttonBackground(primary, color, themedColors));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(Dialog.BUTTON_POSITIVE);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
-                textView.setTypeface(AndroidUtilities.bold());
+                MaktubDialogs.styleButton(textView);
                 textView.setText(positiveButtonText);
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
-                textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
-                    buttonsLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
+                    buttonsLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubDialogs.buttonHeight(), Gravity.FILL_HORIZONTAL));
                 } else {
-                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.TOP | Gravity.RIGHT));
+                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MaktubDialogs.buttonHeight(), Gravity.TOP | Gravity.RIGHT));
                 }
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
@@ -1326,25 +1394,23 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
-                        super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        final boolean primary = getTag() instanceof Integer && (Integer) getTag() == Dialog.BUTTON_POSITIVE;
+                        super.setTextColor(MaktubDialogs.buttonTextColor(primary, color, themedColors));
+                        setBackground(MaktubDialogs.buttonBackground(primary, color, themedColors));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(Dialog.BUTTON_NEGATIVE);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
-                textView.setTypeface(AndroidUtilities.bold());
+                MaktubDialogs.styleButton(textView);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negativeButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
-                textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
-                    buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
+                    buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubDialogs.buttonHeight(), Gravity.FILL_HORIZONTAL));
                 } else {
-                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.TOP | Gravity.RIGHT));
+                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MaktubDialogs.buttonHeight(), Gravity.TOP | Gravity.RIGHT));
                 }
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
@@ -1367,25 +1433,23 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
-                        super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        final boolean primary = getTag() instanceof Integer && (Integer) getTag() == Dialog.BUTTON_POSITIVE;
+                        super.setTextColor(MaktubDialogs.buttonTextColor(primary, color, themedColors));
+                        setBackground(MaktubDialogs.buttonBackground(primary, color, themedColors));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(Dialog.BUTTON_NEUTRAL);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
-                textView.setTypeface(AndroidUtilities.bold());
+                MaktubDialogs.styleButton(textView);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(neutralButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
-                textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
-                    buttonsLayout.addView(textView, 1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
+                    buttonsLayout.addView(textView, 1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubDialogs.buttonHeight(), Gravity.FILL_HORIZONTAL));
                 } else {
-                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.TOP | Gravity.LEFT));
+                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MaktubDialogs.buttonHeight(), Gravity.TOP | Gravity.LEFT));
                 }
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
@@ -1408,25 +1472,23 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
-                        super.setTextColor(color);
-                        setBackgroundDrawable(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        final boolean primary = getTag() instanceof Integer && (Integer) getTag() == Dialog.BUTTON_POSITIVE;
+                        super.setTextColor(MaktubDialogs.buttonTextColor(primary, color, themedColors));
+                        setBackground(MaktubDialogs.buttonBackground(primary, color, themedColors));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(AlertDialog.BUTTON_NEGATIVE_2);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
-                textView.setTypeface(AndroidUtilities.bold());
+                MaktubDialogs.styleButton(textView);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negative2ButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
-                textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
-                    buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
+                    buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MaktubDialogs.buttonHeight(), Gravity.FILL_HORIZONTAL));
                 } else {
-                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.TOP | Gravity.RIGHT));
+                    buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MaktubDialogs.buttonHeight(), Gravity.TOP | Gravity.RIGHT));
                 }
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
@@ -1441,7 +1503,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
             if (verticalButtons) {
                 for (int i = 1; i < buttonsLayout.getChildCount(); i++) {
-                    ((ViewGroup.MarginLayoutParams) buttonsLayout.getChildAt(i).getLayoutParams()).topMargin = dp(6);
+                    ((ViewGroup.MarginLayoutParams) buttonsLayout.getChildAt(i).getLayoutParams()).topMargin = dp(8);
                 }
             }
         }
@@ -1472,6 +1534,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
             lastScreenWidth = AndroidUtilities.displaySize.x;
             params.width = getDialogWidth();
+            MaktubDialogs.place(params, backgroundPaddings.bottom);
         }
         if (setContent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // the dialog animates its content and the dim itself, see startEnterAnimation

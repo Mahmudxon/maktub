@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -43,7 +44,7 @@ public class ShadowSectionCell extends View {
     public ShadowSectionCell(Context context, int s, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
-        this.size = s;
+        this.size = s == 12 ? MaktubTokens.cardGap() : s;
         updateBackground();
     }
 
@@ -55,7 +56,7 @@ public class ShadowSectionCell extends View {
         super(context);
         this.resourcesProvider = resourcesProvider;
         this.backgroundColor = backgroundColor;
-        this.size = s;
+        this.size = s == 12 ? MaktubTokens.cardGap() : s;
         updateBackground();
     }
 

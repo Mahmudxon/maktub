@@ -66,7 +66,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
         delegate = sharingLocationsAlertDelegate;
         fixNavigationBar();
 
-        shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        shadowDrawable = org.telegram.ui.maktub.MaktubShape.sheet(context);
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
 
         containerView = new FrameLayout(context) {

@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -40,7 +41,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
     private Theme.ResourcesProvider resourcesProvider;
     private LinearLayout contentView;
 
-    private final float sectionRadius = dp(16);
+    private final float sectionRadius = dp(MaktubTokens.radiusCard());
     private final Paint backgroundPaint = new Paint();
     private final Paint sectionPaint = new Paint();
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -66,6 +67,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
 
     public static boolean isSectionView(View view) {
         return !Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION) && !(
+                RecyclerListView.isOutsideText(view) ||
                 view instanceof TextInfoPrivacyCell ||
                         view instanceof ShadowSectionCell ||
                         view instanceof FiltersSetupActivity.HintInnerCell
@@ -86,7 +88,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         this.contentView = content;
         setWillNotDraw(false);
 
-        contentView.setPadding(dp(12), dp(enableTopPadding ? 12 : 4), dp(12), dp(12));
+        contentView.setPadding(dp(MaktubTokens.pageMargin()), dp(enableTopPadding ? 12 : 4), dp(MaktubTokens.pageMargin()), dp(12));
 
     }
 
@@ -98,6 +100,44 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         if (this.drawBackground == drawBackground) return;
         this.drawBackground = drawBackground;
         invalidate();
+    }
+
+    public int getContentPaddingTop() {
+        return contentView.getPaddingTop();
+    }
+
+    public void setContentPaddingTop(int padding) {
+        contentView.setPadding(contentView.getPaddingLeft(), padding, contentView.getPaddingRight(), contentView.getPaddingBottom());
+    }
+
+    private Runnable onScrollStopped;
+    private boolean touched;
+    private final Runnable checkScrollStopped = () -> {
+        if (!touched && onScrollStopped != null) {
+            onScrollStopped.run();
+        }
+    };
+
+    /** Called when the content has stopped after a scroll and no finger is on it. */
+    public void setOnScrollStopped(Runnable listener) {
+        onScrollStopped = listener;
+    }
+
+    private void waitForScrollStop() {
+        if (onScrollStopped != null) {
+            removeCallbacks(checkScrollStopped);
+            postDelayed(checkScrollStopped, 120);
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        final int action = event.getActionMasked();
+        touched = action != android.view.MotionEvent.ACTION_UP && action != android.view.MotionEvent.ACTION_CANCEL;
+        if (!touched) {
+            waitForScrollStop();
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private ArrayList<Runnable> onScroll = new ArrayList<>();
@@ -148,6 +188,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
 
         for (Runnable listener : onScroll)
             listener.run();
+        waitForScrollStop();
 
         invalidate();
         contentView.invalidate();
@@ -200,6 +241,22 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         return getChildY((View) child.getParent()) + child.getY();
     }
 
+    private final SectionRowGaps rowGaps = new SectionRowGaps();
+
+    /** The default skin parts the rows of a card. */
+    private void drawRowGaps(Canvas canvas) {
+        if (!rowGaps.prepare(backgroundPaint.getColor())) return;
+        for (int i = 1; i < children.size(); i++) {
+            final View row = children.get(i - 1), next = children.get(i);
+            if (!isSectionView(row) || !isSectionView(next) || SectionRowGaps.areJoined(row, next) || row.getAlpha() < 1.0f || next.getAlpha() < 1.0f) continue;
+            if (row.getHeight() < SectionRowGaps.minRowHeight() || next.getHeight() < SectionRowGaps.minRowHeight()) continue;
+            final float bottom = getChildY(row) + row.getHeight();
+            if (Math.abs(getChildY(next) - bottom) > 1.0f) continue;
+            final float left = contentView.getX() + getChildX(row);
+            rowGaps.drawGap(canvas, left, left + row.getWidth(), contentView.getY() + bottom);
+        }
+    }
+
     private void collectSections() {
         sectionsCount = 0;
         children.clear();
@@ -234,14 +291,18 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         if (from.getParent() != contentView && fromLp instanceof MarginLayoutParams) {
             fromTopMargin = ((MarginLayoutParams) fromLp).topMargin;
         }
+        fromTopMargin += getLeadingSpaceTop(from);
         if (to.getParent() != contentView && toLp instanceof MarginLayoutParams) {
             toBottomMargin = ((MarginLayoutParams) toLp).bottomMargin;
         }
         toBottomMargin += getTrailingPaddingBottom(to);
 
-        final float left = contentView.getX() + getChildX(from);
+        float left = contentView.getX() + getChildX(from), right = left + from.getWidth();
+        if (from.getParent() != contentView) { // a field inset in its card
+            left = Math.min(left, contentView.getX() + contentView.getPaddingLeft());
+            right = Math.max(right, contentView.getX() + contentView.getWidth() - contentView.getPaddingRight());
+        }
         final float top = contentView.getY() + getChildY(from) - fromTopMargin;
-        final float right = left + from.getWidth();
         final float bottom = contentView.getY() + getChildY(to) + to.getHeight() + toBottomMargin;
         if (right <= left || bottom <= top) return;
 
@@ -251,6 +312,26 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         sections[sectionsCount++] = right;
         sections[sectionsCount++] = bottom;
         sections[sectionsCount++] = from.getAlpha();
+    }
+
+    // top paddings and margins of the gathered parents that begin with this child
+    private float getLeadingSpaceTop(View child) {
+        float space = 0.0f;
+        while (child.getParent() instanceof ViewGroup && child.getParent() != contentView) {
+            final ViewGroup parent = (ViewGroup) child.getParent();
+            for (int i = 0; i < parent.getChildCount(); ++i) {
+                final View first = parent.getChildAt(i);
+                if (first.getVisibility() == View.GONE) continue;
+                if (first != child) return space;
+                break;
+            }
+            space += parent.getPaddingTop();
+            if (parent.getParent() != contentView && parent.getLayoutParams() instanceof MarginLayoutParams) {
+                space += ((MarginLayoutParams) parent.getLayoutParams()).topMargin;
+            }
+            child = parent;
+        }
+        return space;
     }
 
     // bottom paddings of the gathered parents that end with this child (e.g. under LinkActionView buttons)
@@ -421,6 +502,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
             drawSectionsBackgrounds(canvas);
         }
         super.dispatchDraw(canvas);
+        drawRowGaps(canvas);
         drawSectionCorners(canvas);
     }
 
@@ -505,6 +587,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
                 canvas.restore();
             }
 
+            drawRowGaps(canvas);
             drawSectionCorners(canvas, captureRect);
         } finally {
             canvas.restore();

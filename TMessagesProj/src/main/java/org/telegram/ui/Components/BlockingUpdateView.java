@@ -153,10 +153,8 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
                 } else if (appUpdate.url != null) {
                     Browser.openUrl(getContext(), appUpdate.url);
                 }
-            } else if (BuildVars.isHuaweiStoreApp()){
-                Browser.openUrl(context, BuildVars.HUAWEI_STORE_URL);
-            } else {
-                Browser.openUrl(context, BuildVars.PLAYSTORE_APP_URL);
+            } else if (BuildVars.canOpenUpdate()) {
+                Browser.openUrl(context, BuildVars.getStoreUrl());
             }
         });
 
@@ -299,6 +297,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         } else {
             acceptTextView.setText(LocaleController.getString(R.string.Update));
         }
+        acceptButton.setVisibility(BuildVars.canOpenUpdate() || BuildVars.DEBUG_VERSION ? View.VISIBLE : View.GONE);
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoaded);
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadFailed);
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadProgressChanged);

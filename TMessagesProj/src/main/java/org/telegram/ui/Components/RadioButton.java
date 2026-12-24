@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubSkin;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -38,6 +39,8 @@ public class RadioButton extends View {
     private int color;
 
     private float progress;
+    private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path checkPath = new android.graphics.Path();
     private ObjectAnimator checkAnimator;
 
     private boolean attachedToWindow;
@@ -161,6 +164,22 @@ public class RadioButton extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (MaktubSkin.isHyperOs() && icon == null) { // no ring: a check on the chosen row
+            if (progress <= 0) return;
+            checkPaint.setStyle(Paint.Style.STROKE);
+            checkPaint.setStrokeCap(Paint.Cap.ROUND);
+            checkPaint.setStrokeJoin(Paint.Join.ROUND);
+            checkPaint.setStrokeWidth(AndroidUtilities.dpf2(2.2f));
+            checkPaint.setColor(checkedColor);
+            checkPaint.setAlpha((int) (Color.alpha(checkedColor) * Math.min(1f, progress)));
+            final float u = size / 24f, cx = getMeasuredWidth() / 2f, cy = getMeasuredHeight() / 2f;
+            checkPath.rewind();
+            checkPath.moveTo(cx - 7 * u, cy + 0.5f * u);
+            checkPath.lineTo(cx - 2.5f * u, cy + 5 * u);
+            checkPath.lineTo(cx + 7.5f * u, cy - 5 * u);
+            canvas.drawPath(checkPath, checkPaint);
+            return;
+        }
         float circleProgress;
         if (progress <= 0.5f) {
             paint.setColor(color);

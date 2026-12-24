@@ -8,44 +8,46 @@
 
 package org.telegram.ui;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.os.Build;
-import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
-import android.text.style.ReplacementSpan;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.view.Gravity;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.ActionBarMenu;
-import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
-import org.telegram.ui.Cells.DividerCell;
-import org.telegram.ui.Cells.LetterSectionCell;
-import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.EmptyTextProgressView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.CountryCell;
+import org.telegram.ui.maktub.entry.EntryCards;
+import org.telegram.ui.maktub.entry.EntryHeader;
+import org.telegram.ui.maktub.entry.EntryLetterCell;
+import org.telegram.ui.maktub.entry.EntrySearchField;
+import org.telegram.ui.maktub.entry.EntryStyle;
 import org.telegram.ui.Components.RecyclerListView;
 
 import java.io.BufferedReader;
@@ -118,62 +120,7 @@ public class CountrySelectActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(false);
-        actionBar.setTitle(LocaleController.getString(R.string.ChooseCountry));
-
-        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, false);
-        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarWhiteSelector, false);
-        ThemeBind.actionBarTitleColor(actionBar, Theme.key_windowBackgroundWhiteBlackText);
-
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
-                }
-            }
-        });
-
-        ActionBarMenu menu = actionBar.createMenu();
-        ActionBarMenuItem item = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
-            @Override
-            public void onSearchExpand() {
-                searching = true;
-            }
-
-            @Override
-            public void onSearchCollapse() {
-                searchListViewAdapter.search(null);
-                searching = false;
-                searchWas = false;
-                listView.setAdapter(listViewAdapter);
-                listView.setFastScrollVisible(true);
-            }
-
-            @Override
-            public void onTextChanged(EditText editText) {
-                String text = editText.getText().toString();
-                if (TextUtils.isEmpty(text)) {
-                    searchListViewAdapter.search(null);
-                    searchWas = false;
-                    listView.setAdapter(listViewAdapter);
-                    listView.setFastScrollVisible(true);
-                    return;
-                }
-
-                searchListViewAdapter.search(text);
-                if (text.length() != 0) {
-                    searchWas = true;
-                }
-            }
-        });
-        item.setSearchFieldHint(LocaleController.getString(R.string.Search));
-
-        actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), true);
-        actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
-        actionBar.setSearchCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        actionBar.setAddToContainer(false);
 
         searching = false;
         searchWas = false;
@@ -181,8 +128,39 @@ public class CountrySelectActivity extends BaseFragment {
         listViewAdapter = new CountryAdapter(context, existingCountries, disableAnonymousNumbers);
         searchListViewAdapter = new CountrySearchAdapter(context, listViewAdapter.getCountries());
 
-        fragmentView = new FrameLayout(context);
-        FrameLayout frameLayout = (FrameLayout) fragmentView;
+        final boolean searchAtBottom = MaktubSkin.isOneUi();
+        final int statusBar = AndroidUtilities.isTablet() ? 0 : AndroidUtilities.statusBarHeight;
+        final int side = MaktubTokens.pageMargin();
+
+        final SizeNotifierFrameLayout frameLayout = new SizeNotifierFrameLayout(context);
+        fragmentView = frameLayout;
+        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray);
+
+        final LinearLayout topLayout = new LinearLayout(context);
+        topLayout.setOrientation(LinearLayout.VERTICAL);
+        topLayout.setPadding(0, statusBar, 0, 0);
+        topLayout.addView(new EntryHeader(context, LocaleController.getString(R.string.ChooseCountry), this::finishFragment), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, EntryStyle.barHeight()));
+
+        final EntrySearchField searchField = new EntrySearchField(context, text -> {
+            if (TextUtils.isEmpty(text)) {
+                searchListViewAdapter.search(null);
+                searching = false;
+                searchWas = false;
+                listView.setAdapter(listViewAdapter);
+                listView.setFastScrollVisible(true);
+                return;
+            }
+            searching = true;
+            searchWas = true;
+            searchListViewAdapter.search(text);
+        });
+        if (!searchAtBottom) {
+            topLayout.addView(searchField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, EntrySearchField.heightDp(), side, 4, side, EntryStyle.pick(12, 0, 10)));
+        }
+
+        final FrameLayout listLayout = new FrameLayout(context);
+        topLayout.addView(listLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+        frameLayout.addView(topLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         emptyView = new EmptyTextProgressView(context);
         emptyView.showTextView();
@@ -198,8 +176,29 @@ public class CountrySelectActivity extends BaseFragment {
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(listViewAdapter);
         listView.setVerticalScrollbarPosition(LocaleController.isRTL ? RecyclerListView.SCROLLBAR_POSITION_LEFT : RecyclerListView.SCROLLBAR_POSITION_RIGHT);
-        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        frameLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        listView.setClipToPadding(false);
+        listView.setPadding(0, dp(EntryStyle.pick(8, 0, 0)), 0, dp(searchAtBottom ? 96 : 16));
+        listView.addItemDecoration(new EntryCards(this::groupOf, CountryCell.dividerInset()));
+        EntryCards.sheet(listLayout);
+        listLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        listLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (searchAtBottom) {
+            frameLayout.addView(new View(context) {
+                private final Paint paint = new Paint();
+                private int color;
+
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    final int page = MaktubTokens.color(MaktubTokens.PAGE);
+                    if (color != page || paint.getShader() == null) {
+                        color = page;
+                        paint.setShader(new LinearGradient(0, 0, 0, getHeight() * .82f, Theme.multAlpha(page, 0f), page, Shader.TileMode.CLAMP));
+                    }
+                    canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+                }
+            }, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 92, Gravity.BOTTOM));
+            frameLayout.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, EntrySearchField.heightDp(), Gravity.BOTTOM, side, 0, side, 12));
+        }
 
         listView.setOnItemClickListener((view, position) -> {
             Country country;
@@ -207,7 +206,7 @@ public class CountrySelectActivity extends BaseFragment {
                 country = searchListViewAdapter.getItem(position);
             } else {
                 int section = listViewAdapter.getSectionForPosition(position);
-                int row = listViewAdapter.getPositionInSectionForPosition(position);
+                int row = listViewAdapter.getPositionInSectionForPosition(position) - 1;
                 if (row < 0 || section < 0) {
                     return;
                 }
@@ -232,6 +231,20 @@ public class CountrySelectActivity extends BaseFragment {
         });
 
         return fragmentView;
+    }
+
+    /** Rows of one letter share a card; everything found by a search is one card. */
+    private int groupOf(int position) {
+        if (listView == null || listView.getAdapter() != listViewAdapter) {
+            return 0;
+        }
+        final int section = listViewAdapter.getSectionForPosition(position);
+        return section < 0 || listViewAdapter.getPositionInSectionForPosition(position) == 0 ? -1 : section;
+    }
+
+    @Override
+    public int getNavigationBarColor() {
+        return MaktubTokens.color(MaktubSkin.current() == MaktubSkin.DEFAULT ? MaktubTokens.SHEET : MaktubTokens.PAGE);
     }
 
     @Override
@@ -267,7 +280,7 @@ public class CountrySelectActivity extends BaseFragment {
     }
 
     public class CountryAdapter extends RecyclerListView.SectionsAdapter {
-        private final static int TYPE_COUNTRY = 0, TYPE_DIVIDER = 1;
+        private final static int TYPE_COUNTRY = 0, TYPE_LETTER = 1;
 
         private Context mContext;
         private HashMap<String, ArrayList<Country>> countries = new HashMap<>();
@@ -349,8 +362,7 @@ public class CountrySelectActivity extends BaseFragment {
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder, int section, int row) {
-            ArrayList<Country> arr = countries.get(sortedCountries.get(section));
-            return row < arr.size();
+            return row > 0;
         }
 
         @Override
@@ -360,11 +372,7 @@ public class CountrySelectActivity extends BaseFragment {
 
         @Override
         public int getCountForSection(int section) {
-            int count = countries.get(sortedCountries.get(section)).size();
-            if (section != sortedCountries.size() - 1) {
-                count++;
-            }
-            return count;
+            return countries.get(sortedCountries.get(section)).size() + 1; // the letter comes first
         }
 
         @Override
@@ -377,12 +385,11 @@ public class CountrySelectActivity extends BaseFragment {
             View view;
             switch (viewType) {
                 case TYPE_COUNTRY:
-                    view = createSettingsCell(mContext);
+                    view = new CountryCell(mContext);
                     break;
-                case TYPE_DIVIDER:
+                case TYPE_LETTER:
                 default:
-                    view = new DividerCell(mContext);
-                    view.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(8));
+                    view = new EntryLetterCell(mContext);
                     break;
             }
             return new RecyclerListView.Holder(view);
@@ -391,17 +398,16 @@ public class CountrySelectActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(int section, int position, RecyclerView.ViewHolder holder) {
             if (holder.getItemViewType() == TYPE_COUNTRY) {
-                ArrayList<Country> arr = countries.get(sortedCountries.get(section));
-                Country c = arr.get(position);
-                TextSettingsCell settingsCell = (TextSettingsCell) holder.itemView;
-                settingsCell.setTextAndValue(Emoji.replaceEmoji(getCountryNameWithFlag(c), settingsCell.getTextView().getPaint().getFontMetricsInt(), false), needPhoneCode ? "+" + c.code : null, false);
+                Country c = countries.get(sortedCountries.get(section)).get(position - 1);
+                ((CountryCell) holder.itemView).set(c.shortname, c.name, needPhoneCode ? "+" + c.code : null);
+            } else {
+                ((EntryLetterCell) holder.itemView).setText(sortedCountries.get(section));
             }
         }
 
         @Override
         public int getItemViewType(int section, int position) {
-            ArrayList<Country> arr = countries.get(sortedCountries.get(section));
-            return position < arr.size() ? TYPE_COUNTRY : TYPE_DIVIDER;
+            return position > 0 ? TYPE_COUNTRY : TYPE_LETTER;
         }
 
         @Override
@@ -530,14 +536,13 @@ public class CountrySelectActivity extends BaseFragment {
 
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            return new RecyclerListView.Holder(createSettingsCell(mContext));
+            return new RecyclerListView.Holder(new CountryCell(mContext));
         }
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             Country c = searchResult.get(position);
-            TextSettingsCell settingsCell = (TextSettingsCell) holder.itemView;
-            settingsCell.setTextAndValue(Emoji.replaceEmoji(getCountryNameWithFlag(c), settingsCell.getTextView().getPaint().getFontMetricsInt(), false), needPhoneCode ? "+" + c.code : null, false);
+            ((CountryCell) holder.itemView).set(c.shortname, c.name, needPhoneCode ? "+" + c.code : null);
         }
 
         @Override
@@ -546,55 +551,11 @@ public class CountrySelectActivity extends BaseFragment {
         }
     }
 
-    private static TextSettingsCell createSettingsCell(Context context) {
-        TextSettingsCell view = new TextSettingsCell(context);
-        view.setPadding(AndroidUtilities.dp(LocaleController.isRTL ? 16 : 12), 0, AndroidUtilities.dp(LocaleController.isRTL ? 12 : 16), 0);
-        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            private NotificationCenter.NotificationCenterDelegate listener = (id, account, args) -> {
-                if (id == NotificationCenter.emojiLoaded) {
-                    view.getTextView().invalidate();
-                }
-            };
-
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                NotificationCenter.getGlobalInstance().addWeakObserver(listener, NotificationCenter.emojiLoaded);
-            }
-
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                NotificationCenter.getGlobalInstance().removeObserver(listener, NotificationCenter.emojiLoaded);
-            }
-        });
-        return view;
-    }
-
-    private static CharSequence getCountryNameWithFlag(Country c) {
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        String flag = LocaleController.getLanguageFlag(c.shortname);
-        if (flag != null) {
-            sb.append(flag).append(" ");
-            sb.setSpan(new ReplacementSpan() {
-                @Override
-                public int getSize(@NonNull Paint paint, CharSequence text, int start, int end, @Nullable Paint.FontMetricsInt fm) {
-                    return AndroidUtilities.dp(16);
-                }
-
-                @Override
-                public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, @NonNull Paint paint) {}
-            }, flag.length(), flag.length() + 1, 0);
-        }
-        sb.append(c.name);
-        return sb;
-    }
-
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
 
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SEARCH, null, null, null, null, Theme.key_actionBarDefaultSearch));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SEARCHPLACEHOLDER, null, null, null, null, Theme.key_actionBarDefaultSearchPlaceholder));
 
 
 
@@ -613,11 +574,6 @@ public class CountrySelectActivity extends BaseFragment {
     public void onThemeColorsChanged() {
         try {
             super.onThemeColorsChanged();
-            if (actionBar != null) {
-                actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), true);
-                actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
-                actionBar.setSearchCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            }
             if (listView != null) {
                 listView.updateFastScrollColors();
                 if (listView.getFastScroll() != null) {

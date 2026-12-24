@@ -17,13 +17,14 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageLocation;
-import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BackupImageView;
@@ -49,28 +50,27 @@ public class AvailableReactionCell extends FrameLayout {
         textView = new SimpleTextView(context);
         NotificationCenter.listenEmojiLoading(textView);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText);
-        textView.setTextSize(16);
-        textView.setTypeface(AndroidUtilities.bold());
+        MaktubRows.title(textView);
         textView.setMaxLines(1);
         textView.setMaxLines(1);
         textView.setGravity(LayoutHelper.getAbsoluteGravityStart() | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL, 81, 0, 61, 0));
+        addView(textView, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL, MaktubTokens.cardPadding() + 32 + 14, 0, 61, 0));
 
         imageView = new BackupImageView(context);
         imageView.setAspectFit(true);
         imageView.setLayerNum(1);
-        addView(imageView, LayoutHelper.createFrameRelatively(32, 32, Gravity.START | Gravity.CENTER_VERTICAL, 23, 0, 0, 0));
+        addView(imageView, LayoutHelper.createFrameRelatively(32, 32, Gravity.START | Gravity.CENTER_VERTICAL, MaktubTokens.cardPadding(), 0, 0, 0));
 
         if (checkbox) {
             checkBox = new CheckBox2(context, 26, null);
             checkBox.setDrawUnchecked(false);
             checkBox.setColor(-1, -1, Theme.key_radioBackgroundChecked);
             checkBox.setDrawBackgroundAsArc(-1);
-            addView(checkBox, LayoutHelper.createFrameRelatively(26, 26, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 22, 0));
+            addView(checkBox, LayoutHelper.createFrameRelatively(26, 26, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, MaktubTokens.cardPadding(), 0));
         } else {
             switchView = new Switch(context);
             switchView.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_switchTrackBlueThumb, Theme.key_switchTrackBlueThumbChecked);
-            addView(switchView, LayoutHelper.createFrameRelatively(37, 20, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 22, 0));
+            addView(switchView, LayoutHelper.createFrameRelatively(37, 20, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, MaktubTokens.cardPadding(), 0));
         }
         overlaySelectorView = new View(context);
         overlaySelectorView.setBackground(Theme.getSelectorDrawable(false));
@@ -80,7 +80,7 @@ public class AvailableReactionCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((int) (AndroidUtilities.dp(58) + Theme.dividerPaint.getStrokeWidth()), MeasureSpec.EXACTLY));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(MaktubTokens.rowHeight()), MeasureSpec.EXACTLY));
     }
 
     /**
@@ -145,16 +145,7 @@ public class AvailableReactionCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float w = Theme.dividerPaint.getStrokeWidth();
-        int l = 0, r = 0;
-        int pad = AndroidUtilities.dp(81);
-        if (LocaleController.isRTL) {
-            r = pad;
-        } else {
-            l = pad;
-        }
-
-        canvas.drawLine(getPaddingLeft() + l, getHeight() - w, getWidth() - getPaddingRight() - r, getHeight() - w, Theme.dividerPaint);
+        MaktubRows.drawDivider(canvas, this, MaktubTokens.cardPadding() + 32 + 14, Theme.dividerPaint);
     }
 
     @Override

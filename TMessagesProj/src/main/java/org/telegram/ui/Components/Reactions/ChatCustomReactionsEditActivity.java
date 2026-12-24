@@ -190,6 +190,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setTitle(LocaleController.getString(R.string.Reactions));
+        simpleActionBar.setLargeTitle(false);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
 
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {

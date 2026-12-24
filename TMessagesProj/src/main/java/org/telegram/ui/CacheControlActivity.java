@@ -87,6 +87,10 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Cells.TextCheckBoxCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
@@ -2629,13 +2633,13 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     }
                     String value = CacheByChatsController.getKeepMediaString(cacheByChatsController.getKeepMedia(keepMediaType));
                     if (itemInners.get(position).keepMediaType == KEEP_MEDIA_TYPE_USER) {
-                        textCell2.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.PrivateChats), value, true, R.drawable.msg_filled_menu_users, 0xFF4F85F6, 0xFF3568E8, true);
+                        SettingsRows.value(textCell2, LocaleController.getString(R.string.PrivateChats), value, SettingsIcons.PERSON, true, true);
                     } else if (itemInners.get(position).keepMediaType == KEEP_MEDIA_TYPE_GROUP) {
-                        textCell2.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.GroupChats), value, true, R.drawable.msg_filled_menu_groups, 0xFF55CA47, 0xFF27B434, true);
+                        SettingsRows.value(textCell2, LocaleController.getString(R.string.GroupChats), value, SettingsIcons.GROUPS, true, true);
                     } else if (itemInners.get(position).keepMediaType == KEEP_MEDIA_TYPE_CHANNEL) {
-                        textCell2.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.CacheChannels), value, true, R.drawable.msg_filled_menu_channels, 0xFFF09F1B, 0xFFE18A11, true);
+                        SettingsRows.value(textCell2, LocaleController.getString(R.string.CacheChannels), value, SettingsIcons.CHANNELS, true, true);
                     } else if (itemInners.get(position).keepMediaType == KEEP_MEDIA_TYPE_STORIES) {
-                        textCell2.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.CacheStories), value, false, R.drawable.msg_filled_stories, 0xFFF45255, 0xFFDF3955, false);
+                        textCell2.setTextAndValueAndIcon(LocaleController.getString(R.string.CacheStories), value, R.drawable.msg_menu_stories, false);
                     }
                     textCell2.setSubtitle(subtitle);
                     break;
@@ -2755,7 +2759,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             textView.setSingleLine();
             textView.setLines(1);
             textView.setMaxLines(1);
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            MaktubRows.title(textView);
             textView.setEllipsize(TextUtils.TruncateAt.END);
 //            textView.setEllipsizeByGradient(true);
             textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
@@ -2764,7 +2768,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             valueTextView = new AnimatedTextView(context, true, true, !LocaleController.isRTL);
             valueTextView.setAnimationProperties(.55f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
-            valueTextView.setTextSize(AndroidUtilities.dp(16));
+            valueTextView.setTextSize(AndroidUtilities.dp(MaktubRows.valueSize()));
             valueTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
             ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
             addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, LocaleController.isRTL ? 21 : 72, 0, LocaleController.isRTL ? 72 : 21, 0));
@@ -2776,7 +2780,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(MaktubTokens.rowHeight()));
 
             int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
             int width = availableWidth / 2;
@@ -2885,7 +2889,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
             if (needDivider) {
-                canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(72), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(72) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 72, Theme.dividerPaint);
             }
         }
 
@@ -2926,7 +2930,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 checkBox.setColor(-1, Theme.key_windowBackgroundWhite, Theme.key_checkboxCheck);
                 checkBox.setDrawUnchecked(false);
                 checkBox.setDrawBackgroundAsArc(3);
-                addView(checkBox, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 38, 25, 38, 0));
+                addView(checkBox, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 38, 11, 38, 0));
             }
             checkBox.setChecked(checked, animated);
         }
@@ -3043,7 +3047,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
     public static class ItemInner extends AdapterWithDiffUtils.Item {
 
-        int headerTopMargin = 15;
+        int headerTopMargin = 3; // as in HeaderCell, the title keeps off its card
         int headerBottomMargin = 0;
         int keepMediaType = -1;
         CharSequence headerName;

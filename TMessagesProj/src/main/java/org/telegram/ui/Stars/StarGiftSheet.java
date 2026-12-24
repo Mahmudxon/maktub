@@ -1221,6 +1221,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean canSetAsTheme() {
+        if (true) return false; // no gift themes in Maktub
         final TL_stars.TL_starGiftUnique giftUnique = getUniqueGift();
         if (giftUnique == null || !giftUnique.theme_available) {
             return false;

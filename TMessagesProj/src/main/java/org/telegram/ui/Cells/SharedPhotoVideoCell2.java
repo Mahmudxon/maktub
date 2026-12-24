@@ -52,6 +52,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.profile.MaktubMediaGrid;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.AvatarSpan;
 import org.telegram.ui.Components.AnimatedFloat;
@@ -114,6 +115,21 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
     float highlightProgress;
     public boolean isFirst, isLast;
     public boolean isTop;
+    /** The place in a grid of the whole width of a list, see {@link MaktubMediaGrid}; -1 for a cell with its own edges. */
+    public int gridColumn = -1, gridColumns;
+    /** The corners of the grid under this cell. */
+    public boolean isBottomLeft, isBottomRight;
+    private final Path placeholderPath = new Path();
+
+    public void setGridPlace(int position, int columns, int count) {
+        gridColumn = position < 0 || columns <= 1 ? -1 : position % columns;
+        gridColumns = columns;
+        isTop = position < columns;
+        isFirst = position % columns == 0;
+        isLast = position % columns == columns - 1;
+        isBottomLeft = isFirst && position + columns >= count;
+        isBottomRight = position == count - 1 && isLast;
+    }
 
     private Drawable gradientDrawable;
     private boolean gradientDrawableLoading;
@@ -582,11 +598,13 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
     }
 
     private void drawImpl(Canvas canvas, boolean useFullSize, float sizeProgress, float receiverAlpha, float customsAlpha) {
-        final float padding = getPadding() * sizeProgress;
-        final float leftpadding = isFirst ? padding : 0;
-        final float rightpadding = padding;
+        final boolean inGrid = gridColumn >= 0;
+        final float listWidth = getMeasuredWidth() * (float) gridColumns;
+        final float padding = inGrid ? 0 : getPadding() * sizeProgress;
+        final float leftpadding = inGrid ? MaktubMediaGrid.imageLeft(listWidth, gridColumns, gridColumn) * sizeProgress : isFirst ? padding : 0;
+        final float rightpadding = inGrid ? (getMeasuredWidth() - MaktubMediaGrid.imageWidth(listWidth, gridColumns)) * sizeProgress - leftpadding : padding;
         final float toppadding = 0;
-        final float bottompadding = padding;
+        final float bottompadding = inGrid ? MaktubMediaGrid.gap(gridColumns) * sizeProgress : padding;
         final float reorderingF = animatedReordering.set(reordering);
 
         float imageWidth = (getMeasuredWidth() - leftpadding - rightpadding) * imageScale;
@@ -595,10 +613,15 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
         final ImageReceiver imageReceiver = useFullSize ? imageReceiverFullSize : this.imageReceiver;
         imageReceiver.setAlpha(receiverAlpha);
 
-        if (crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
+        if (!inGrid && crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
             imageWidth -= 2 * (sizeProgress);
             imageHeight -= 2 * (sizeProgress);
         }
+
+        final float smallRadius = inGrid ? MaktubMediaGrid.innerRadius(gridColumns) : dp(1);
+        final float bigRadius = inGrid ? MaktubMediaGrid.outerRadius(gridColumns) : dp(18);
+        final float topLeft = isFirst && isTop ? bigRadius : smallRadius, topRight = isLast && isTop ? bigRadius : smallRadius;
+        final float bottomRight = inGrid && isBottomRight ? bigRadius : smallRadius, bottomLeft = inGrid && isBottomLeft ? bigRadius : smallRadius;
 
         if ((currentMessageObject == null && style != STYLE_CACHE) || !imageReceiver.hasBitmapImage() || imageReceiver.getCurrentAlpha() != 1.0f || imageAlpha != 1f) {
             if (SharedPhotoVideoCell2.this.getParent() != null && globalGradientView != null) {
@@ -606,22 +629,29 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
                 globalGradientView.updateColors();
                 globalGradientView.updateGradient();
                 float padPlus = 0;
-                if (crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
+                if (!inGrid && crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
                     padPlus += 1;
                 }
-                canvas.drawRect(leftpadding + padPlus, padding + padPlus, leftpadding + padPlus + imageWidth, padding + padPlus + imageHeight, globalGradientView.getPaint());
+                if (inGrid) {
+                    AndroidUtilities.rectTmp.set(leftpadding, 0, leftpadding + imageWidth, imageHeight);
+                    placeholderPath.rewind();
+                    placeholderPath.addRoundRect(AndroidUtilities.rectTmp, new float[] {topLeft, topLeft, topRight, topRight, bottomRight, bottomRight, bottomLeft, bottomLeft}, Path.Direction.CW);
+                    canvas.drawPath(placeholderPath, globalGradientView.getPaint());
+                } else {
+                    canvas.drawRect(leftpadding + padPlus, padding + padPlus, leftpadding + padPlus + imageWidth, padding + padPlus + imageHeight, globalGradientView.getPaint());
+                }
             }
             invalidate();
         }
 
         if (imageAlpha != 1f) {
-            canvas.saveLayerAlpha(0, 0, leftpadding + rightpadding + imageWidth, toppadding + bottompadding + imageHeight, (int) (255 * imageAlpha), Canvas.ALL_SAVE_FLAG);
+            canvas.saveLayerAlpha(Math.min(0, leftpadding), 0, Math.max(0, leftpadding) + Math.max(0, rightpadding) + imageWidth, toppadding + bottompadding + imageHeight, (int) (255 * imageAlpha), Canvas.ALL_SAVE_FLAG);
         } else {
             canvas.save();
         }
 
         if (((checkBoxBase != null && checkBoxBase.isChecked()) || PhotoViewer.isShowingImage(currentMessageObject)) && !check2) {
-            canvas.drawRect(leftpadding, toppadding, leftpadding + imageWidth - rightpadding, toppadding + imageHeight - bottompadding, sharedResources.backgroundPaint);
+            canvas.drawRect(leftpadding, toppadding, leftpadding + imageWidth - (inGrid ? 0 : rightpadding), toppadding + imageHeight - (inGrid ? 0 : bottompadding), sharedResources.backgroundPaint);
         }
 
         if (isStory && currentParentColumnsCount == 1) {
@@ -649,17 +679,17 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             blurImageReceiver.setImageCoords(leftpadding + offset, padding + offset, imageWidth - offset * 2, imageHeight - offset * 2);
         } else {
             float padPlus = 0;
-            if (crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
+            if (!inGrid && crossfadeProgress > 0.5f && crossfadeToColumnsCount != 9 && currentParentColumnsCount != 9) {
                 padPlus = 1;
             }
             imageReceiver.setImageCoords(leftpadding + padPlus, padding + padPlus, imageWidth, imageHeight);
             blurImageReceiver.setImageCoords(leftpadding + padPlus, padding + padPlus, imageWidth, imageHeight);
         }
         imageReceiver.setRoundRadius(
-            lerp(isFirst && isTop ? dp(18) : dp(1), dp(8), checkBoxProgress),
-            lerp(isLast  && isTop ? dp(18) : dp(1), dp(8), checkBoxProgress),
-            lerp(dp(1), dp(8), checkBoxProgress),
-            lerp(dp(1), dp(8), checkBoxProgress)
+            (int) lerp(topLeft, dp(8), checkBoxProgress),
+            (int) lerp(topRight, dp(8), checkBoxProgress),
+            (int) lerp(bottomRight, dp(8), checkBoxProgress),
+            (int) lerp(bottomLeft, dp(8), checkBoxProgress)
         );
         if (check2) {
             canvas.save();
@@ -675,7 +705,7 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             imageReceiver.draw(canvas);
             if (currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && !currentMessageObject.isMediaSpoilersRevealedInSharedMedia) {
                 canvas.save();
-                canvas.clipRect(leftpadding, toppadding, leftpadding + imageWidth - rightpadding, toppadding + imageHeight - bottompadding);
+                canvas.clipRect(leftpadding, toppadding, leftpadding + imageWidth - (inGrid ? 0 : rightpadding), toppadding + imageHeight - (inGrid ? 0 : bottompadding));
 
                 if (spoilerRevealProgress != 0f) {
                     path.rewind();
@@ -822,6 +852,9 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             } else {
                 x = imageWidth + dp(2) - dp(25);
                 y = 0;
+            }
+            if (inGrid) {
+                x += leftpadding;
             }
             canvas.translate(x, y);
             checkBoxBase.draw(canvas);
@@ -1087,6 +1120,9 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
         if (isStory && currentParentColumnsCount == 1) {
             height /= 2;
         }
+        if (gridColumn >= 0) {
+            height = Math.round(MaktubMediaGrid.cellHeight(width * (float) gridColumns, gridColumns, isStory));
+        }
         setMeasuredDimension(width, height);
         updateSpoilers2();
     }
@@ -1144,6 +1180,10 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             canvas.save();
             canvas.translate(getX(), getY());
             float scale = ((getMeasuredWidth() - dp(2)) * imageScale) / (float) (crossfadeView.getMeasuredWidth() - dp(2));
+            if (gridColumn >= 0 && crossfadeView.gridColumn >= 0) {
+                scale = MaktubMediaGrid.imageWidth(getMeasuredWidth() * (float) gridColumns, gridColumns) * imageScale
+                    / MaktubMediaGrid.imageWidth(crossfadeView.getMeasuredWidth() * (float) crossfadeView.gridColumns, crossfadeView.gridColumns);
+            }
             crossfadeView.setImageScale(scale, false);
             crossfadeView.draw(canvas);
             canvas.restore();

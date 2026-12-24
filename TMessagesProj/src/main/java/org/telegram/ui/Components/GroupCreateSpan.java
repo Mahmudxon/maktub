@@ -40,6 +40,8 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.GroupCreateUserCell;
 
@@ -92,6 +94,7 @@ public class GroupCreateSpan extends View implements Theme.Colorable {
         currentContact = contact;
         deleteDrawable = getResources().getDrawable(R.drawable.delete);
         textPaint.setTextSize(dp(small ? 13 : 14));
+        textPaint.setTypeface(MaktubRows.titleTypeface());
 
         String firstName;
 
@@ -284,7 +287,7 @@ public class GroupCreateSpan extends View implements Theme.Colorable {
 
     private void updateColorsInternal() {
         int color = avatarDrawable.getColor();
-        int back = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.05f);
+        int back = MaktubTokens.color(MaktubTokens.PRIMARY_CONTAINER, MaktubRows.isDark(resourcesProvider));
         int delete = Theme.getColor(Theme.key_groupcreate_spanDelete, resourcesProvider);
         colors[0] = Color.red(back);
         colors[1] = Color.red(color);
@@ -393,7 +396,7 @@ public class GroupCreateSpan extends View implements Theme.Colorable {
             canvas.restore();
         }
         canvas.translate(textX + dp((small ? 26 : 32) + 9), dp(small ? 6 : 8));
-        int text = Theme.getColor(Theme.key_groupcreate_spanText, resourcesProvider);
+        int text = MaktubTokens.color(MaktubTokens.ON_PRIMARY_CONTAINER, MaktubRows.isDark(resourcesProvider));
         int textSelected = Theme.getColor(Theme.key_avatar_text, resourcesProvider);
         textPaint.setColor(ColorUtils.blendARGB(text, textSelected, progress));
 

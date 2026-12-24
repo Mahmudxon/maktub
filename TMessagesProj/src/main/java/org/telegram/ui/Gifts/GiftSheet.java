@@ -147,6 +147,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.ViewPagerFixed;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1068,6 +1069,8 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
         }
     }
 
+    private OfficialAppNote premiumNote;
+
     private void updatePremiumTiers() {
         premiumTiers.clear();
         if (premiumTiers.isEmpty() && options != null && !options.isEmpty()) {
@@ -1168,7 +1171,18 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             pushedTopView = true;
             premiumShown = true;
             items.add(UItem.asCustom(premiumHeaderView));
-            if (premiumTiers != null && !premiumTiers.isEmpty()) {
+            if (OfficialAppNote.needed()) {
+                // only the gifts paid with the Stars one already has
+                for (GiftPremiumBottomSheet.GiftTier tier : premiumTiers) {
+                    if (tier.isStarsPaymentAvailable()) {
+                        items.add(GiftCell.Factory.asPremiumGift(tier));
+                    }
+                }
+                if (premiumNote == null) {
+                    premiumNote = new OfficialAppNote(getContext(), R.string.MaktubPurchaseGiftPremium, resourcesProvider);
+                }
+                items.add(UItem.asCustom(premiumNote));
+            } else if (premiumTiers != null && !premiumTiers.isEmpty()) {
                 for (GiftPremiumBottomSheet.GiftTier tier : premiumTiers) {
                     items.add(GiftCell.Factory.asPremiumGift(tier));
                 }
@@ -1865,7 +1879,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             imageView.setTranslationY(-dp(8));
             avatarView.setVisibility(View.GONE);
             lockView.setVisibility(View.GONE);
-            if (tier.isStarsPaymentAvailable()) {
+            if (tier.isStarsPaymentAvailable() && !OfficialAppNote.needed()) {
                 starsPriceView.setTextColor(Theme.isCurrentThemeDark() ? 0xFFEBA52D : 0xFFD67722);
                 starsPriceView.setVisibility(View.VISIBLE);
                 final SpannableStringBuilder starsPrice = new SpannableStringBuilder("" + LocaleController.formatNumber(tier.getStarsPrice(), ','));
@@ -1882,7 +1896,11 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
             priceView.setPadding(dp(10), 0, dp(10), 0);
             priceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            priceView.setText(tier.getFormattedPrice());
+            if (OfficialAppNote.needed() && tier.isStarsPaymentAvailable()) {
+                priceView.setText(StarsIntroActivity.replaceStarsWithPlain("XTR " + LocaleController.formatNumber(tier.getStarsPrice(), ','), .71f));
+            } else {
+                priceView.setText(tier.getFormattedPrice());
+            }
             goldPriceStyle = 0;
             priceBackground.setBackground(Theme.createRoundRectDrawable(dp(13), 0x193391D4));
             priceView.setTextColor(0xFF3391D4);
@@ -2381,7 +2399,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     ribbon.setVisibility(View.GONE);
                 }
             } else if (premiumTier != null) {
-                if (premiumTier.getDiscount() > 0) {
+                if (premiumTier.getDiscount() > 0 && !OfficialAppNote.needed()) {
                     ribbon.setVisibility(View.VISIBLE);
                     ribbon.setBackdrop(null);
                     ribbonColorKey = -1;

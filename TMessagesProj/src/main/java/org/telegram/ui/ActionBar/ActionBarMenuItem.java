@@ -8,6 +8,7 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -499,7 +500,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (subMenuFactory != null) {
             popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
                     .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
+                    .setRadius(dp(MaktubTokens.radiusMenu()))
                     .setPadding(dp(8)));
         }
 
@@ -839,7 +840,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (popupLayout != null && subMenuFactory != null) {
             popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
                     .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
+                    .setRadius(dp(MaktubTokens.radiusMenu()))
                     .setPadding(dp(8)));
         }
     }
@@ -988,11 +989,11 @@ public class ActionBarMenuItem extends FrameLayout {
                 if (subMenuFactory != null) {
                     frameLayout.setBackground(subMenuFactory.create(popupLayout, true)
                         .setColorProvider(subMenuProvider)
-                        .setRadius(dp(12))
+                        .setRadius(dp(MaktubTokens.radiusMenu()))
                         .setPadding(dp(8))
                         .setHasPadding(true));
                 } else {
-                    Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert2).mutate();
+                    Drawable drawable = org.telegram.ui.maktub.MaktubShape.popup(getContext());
                     drawable.setColorFilter(new PorterDuffColorFilter(popupLayout.getBackgroundColor(), PorterDuff.Mode.MULTIPLY));
                     frameLayout.setBackground(drawable);
                 }

@@ -8809,6 +8809,9 @@ public class MessageObject {
         } else if (maxWidth == 0) {
             final boolean needDrawAvatarInternal = needDrawAvatarInternal();
             maxWidth = generatedWithMinSize - dp(type == TYPE_ARTICLE ? 40 : 80);
+            if (type != TYPE_ARTICLE && !generatedWithCompactMode) {
+                maxWidth -= org.telegram.ui.maktub.chat.MaktubBubble.extraTextGap(generatedWithMinSize);
+            }
             if (sideMenuEnabled) {
                 // A rich message fills this width: the side menu shifts its bubble as far as the cell
                 // does (ChatMessageCell#getBackgroundDrawableLeft), one dp more as for the avatar.

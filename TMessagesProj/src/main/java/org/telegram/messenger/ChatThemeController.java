@@ -89,6 +89,7 @@ public class ChatThemeController extends BaseController {
     }
 
     public void putThemeIfNeeded(TLRPC.ChatTheme theme) {
+        if (true) return; // Maktub ignores the themes of chats
         if (theme instanceof TLRPC.TL_chatThemeUniqueGift) {
             TLRPC.TL_chatThemeUniqueGift giftTheme = (TLRPC.TL_chatThemeUniqueGift) theme;
             if (!allChatGiftThemes.containsKey(giftTheme.gift.slug)) {
@@ -277,6 +278,7 @@ public class ChatThemeController extends BaseController {
     }
 
     private void setDialogTheme(final long dialogId, final @Nullable ThemeKey themeKey, final @Nullable TLRPC.ChatTheme theme, final boolean sendRequest) {
+        if (true) return; // Maktub ignores the themes of chats
         ThemeKey oldKey = dialogEmoticonsMap.get(dialogId);
         if (ThemeKey.equals(oldKey, themeKey)) {
             return;
@@ -322,13 +324,9 @@ public class ChatThemeController extends BaseController {
         }
     }
 
+    /** Emoji and gift themes of a chat, whoever set them, never recolor Maktub. */
     public EmojiThemes getDialogTheme(long dialogId) {
-        ThemeKey themeKey = dialogEmoticonsMap.get(dialogId);
-        if (themeKey == null) {
-            themeKey = ThemeKey.fromSavedString(getEmojiSharedPreferences().getString("chatTheme_" + currentAccount + "_" + dialogId, null));
-            dialogEmoticonsMap.put(dialogId, themeKey);
-        }
-        return getTheme(themeKey);
+        return null;
     }
 
     public EmojiThemes getTheme(ThemeKey themeKey) {

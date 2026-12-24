@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
@@ -39,29 +41,29 @@ public class TextDetailSettingsCell extends FrameLayout {
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        MaktubRows.title(textView);
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 10, 21, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, MaktubTokens.cardPadding(), 10, MaktubTokens.cardPadding(), 0));
 
         valueTextView = new TextView(context);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2);
-        valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        MaktubRows.subtitle(valueTextView);
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         valueTextView.setLines(1);
         valueTextView.setMaxLines(1);
         valueTextView.setSingleLine(true);
         valueTextView.setPadding(0, 0, 0, 0);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 35, 21, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, MaktubTokens.cardPadding(), 35, MaktubTokens.cardPadding(), 0));
 
         imageView = new ImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, PorterDuff.Mode.MULTIPLY);
         imageView.setVisibility(GONE);
-        addView(imageView, LayoutHelper.createFrame(52, 52, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 8, 6, 8, 0));
+        addView(imageView, LayoutHelper.createFrame(MaktubRows.iconSlot(), MaktubRows.iconSlot(), (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, MaktubRows.iconLeft(), 0, MaktubRows.iconLeft(), 0));
     }
 
     @Override
@@ -101,7 +103,7 @@ public class TextDetailSettingsCell extends FrameLayout {
         valueTextView.setText(value);
         needDivider = divider;
         imageView.setVisibility(GONE);
-        setWillNotDraw(!divider);
+        setWillNotDraw(!divider && imageView.getVisibility() != VISIBLE);
     }
 
     public void setTextAndValueAndIcon(String text, CharSequence value, int resId, boolean divider) {
@@ -109,10 +111,10 @@ public class TextDetailSettingsCell extends FrameLayout {
         valueTextView.setText(value);
         imageView.setImageResource(resId);
         imageView.setVisibility(VISIBLE);
-        textView.setPadding(LocaleController.isRTL ? 0 : AndroidUtilities.dp(50), 0, LocaleController.isRTL ? AndroidUtilities.dp(50) : 0, 0);
-        valueTextView.setPadding(LocaleController.isRTL ? 0 : AndroidUtilities.dp(50), 0, LocaleController.isRTL ? AndroidUtilities.dp(50) : 0, multiline ? AndroidUtilities.dp(12) : 0);
+        textView.setPadding(LocaleController.isRTL ? 0 : AndroidUtilities.dp(MaktubRows.textLeftWithIcon() - MaktubTokens.cardPadding()), 0, LocaleController.isRTL ? AndroidUtilities.dp(MaktubRows.textLeftWithIcon() - MaktubTokens.cardPadding()) : 0, 0);
+        valueTextView.setPadding(LocaleController.isRTL ? 0 : AndroidUtilities.dp(MaktubRows.textLeftWithIcon() - MaktubTokens.cardPadding()), 0, LocaleController.isRTL ? AndroidUtilities.dp(MaktubRows.textLeftWithIcon() - MaktubTokens.cardPadding()) : 0, multiline ? AndroidUtilities.dp(12) : 0);
         needDivider = divider;
-        setWillNotDraw(!divider);
+        setWillNotDraw(!divider && imageView.getVisibility() != VISIBLE);
     }
 
     public void setValue(CharSequence value) {
@@ -123,7 +125,7 @@ public class TextDetailSettingsCell extends FrameLayout {
         textView.setText(Emoji.replaceEmoji(text, textView.getPaint().getFontMetricsInt(), false));
         valueTextView.setText(value);
         needDivider = divider;
-        setWillNotDraw(!divider);
+        setWillNotDraw(!divider && imageView.getVisibility() != VISIBLE);
     }
 
     @Override
@@ -134,8 +136,11 @@ public class TextDetailSettingsCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (imageView.getVisibility() == VISIBLE) {
+            MaktubRows.drawIconTile(canvas, this, getMeasuredHeight(), false, 1f, null);
+        }
         if (needDivider && Theme.dividerPaint != null) {
-            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(imageView.getVisibility() == VISIBLE ? 71 : 20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(imageView.getVisibility() == VISIBLE ? 71 : 20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, imageView.getVisibility() == VISIBLE ? MaktubRows.textLeftWithIcon() : MaktubTokens.cardPadding(), Theme.dividerPaint);
         }
     }
 }

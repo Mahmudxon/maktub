@@ -2855,7 +2855,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                         outline.setRect((int) AndroidUtilities.rectTmp.left, (int) AndroidUtilities.rectTmp.top, (int) AndroidUtilities.rectTmp.right, Math.min(maxY, (int) AndroidUtilities.rectTmp.bottom));
                     } else if (!cameraAnimationInProgress && !cameraOpened) {
                         int rad = dp(RADIUS);
-                        outline.setRoundRect((int) cameraViewOffsetX, (int) cameraViewOffsetY, view.getMeasuredWidth() + rad, Math.min(maxY, view.getMeasuredHeight()) + rad, rad);
+                        outline.setRoundRect((int) cameraViewOffsetX, (int) cameraViewOffsetY, view.getMeasuredWidth(), Math.min(maxY, view.getMeasuredHeight()), rad);
                     } else {
                         outline.setRect(0, 0, view.getMeasuredWidth(), Math.min(maxY, view.getMeasuredHeight()));
                     }
@@ -4317,8 +4317,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         checkCameraViewPosition();
     }
 
-    public static final int PADDING = 2;
-    public static final int GAP = 2;
+    public static final int PADDING = 14;
+    public static final int GAP = 6;
 
     public int listAdditionalH;
 
@@ -4632,34 +4632,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             @Override
             public void getOutline(View view, Outline outline) {
                 final int rad = dp(RADIUS);
-                if (isFirstGridCell(view)) {
-                    outline.setRoundRect(0, 0, view.getMeasuredWidth() + rad, view.getMeasuredHeight() + rad, rad);
-                } else {
-                    outline.setRoundRect(-rad, 0, view.getMeasuredWidth(), view.getMeasuredHeight() + rad, rad);
-                }
+                outline.setRoundRect(0, 0, view.getMeasuredWidth(), view.getMeasuredWidth(), rad); // the height has the gap below
             }
         };
 
-        private boolean isFirstGridCell(View cell) {
-            return cell.getTag() instanceof Integer && gridPositionOf((Integer) cell.getTag()) == 0;
-        }
-
-        /** The cell's place in the grid: its photo position with the camera and avatar cells before it. */
-        private int gridPositionOf(int photoPosition) {
-            int position = photoPosition;
-            if (needCamera && selectedAlbumEntry == galleryAlbumEntry && !noCameraPermissions) {
-                position++;
-            }
-            if (showAvatarConstructor) {
-                position++;
-            }
-            return position;
-        }
-
         private void bindCellOutline(PhotoAttachPhotoCell cell, int photoPosition) {
-            final int gridPosition = gridPositionOf(photoPosition);
-            final boolean corner = this == adapter && (gridPosition == 0 || gridPosition == itemsPerRow - 1);
-            if (corner) {
+            if (this == adapter) {
                 cell.setOutlineProvider(cornerCellOutline);
                 cell.setClipToOutline(true);
                 cell.invalidateOutline();
@@ -5246,8 +5224,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     continue;
                 }
                 if (child.getClipToOutline()) {
-                    // the rounded corner leaves its square to the background
-                    top += dp(RADIUS);
+                    // the rounded corners leave their squares to the background: it is drawn under the whole cell
+                    if (fill != 0) {
+                        cell.setSquareFilledByGrid(false);
+                    }
+                    continue;
                 }
                 final float clippedTop = Math.max(top, from), clippedEnd = Math.min(end, bottom);
                 if (clippedEnd <= clippedTop || right <= left) {
@@ -5358,7 +5339,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             final float r = dp(RADIUS);
             clipPath.rewind();
-            clipPath.addRoundRect(left, top , right + r, bottom + r, r, r, Path.Direction.CW);
+            clipPath.addRoundRect(left, top, right, bottom, r, r, Path.Direction.CW);
             c.save();
             c.clipPath(clipPath);
 

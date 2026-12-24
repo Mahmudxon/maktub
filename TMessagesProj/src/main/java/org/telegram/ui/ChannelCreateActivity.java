@@ -58,6 +58,13 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.Components.VerticalPositionAutoAnimator;
+import org.telegram.ui.Components.FragmentFloatingButton;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.SectionsScrollView;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
+import org.telegram.ui.maktub.group.MaktubPhotoViews;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -299,7 +306,21 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
     private Runnable enableDoneLoading = () -> updateDoneProgress(true);
     private ValueAnimator doneButtonDrawableAnimator;
+    private MaktubSaveButton saveButton;
+    private FragmentFloatingButton floatingButton;
+
+    /** What a tap on the header's button does; it is hidden where the screen has its own button. */
+    private void clickDone() {
+        actionBar.getActionBarMenuOnItemClick().onItemClick(done_button);
+    }
+
     private void updateDoneProgress(boolean loading) {
+        if (saveButton != null) {
+            saveButton.setLoading(loading);
+        }
+        if (floatingButton != null) {
+            floatingButton.setProgressVisible(loading, true);
+        }
         if (!loading) {
             AndroidUtilities.cancelRunOnUIThread(enableDoneLoading);
         }
@@ -326,6 +347,8 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
+        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundGray, getResourceProvider());
+        actionBar.setCastShadows(false);
 
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -540,14 +563,18 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             };
             sizeNotifierFrameLayout.setOnTouchListener((v, event) -> true);
             fragmentView = sizeNotifierFrameLayout;
-            fragmentView.setTag(Theme.key_windowBackgroundWhite);
-            ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
+            fragmentView.setTag(Theme.key_windowBackgroundGray);
+            ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray);
 
-            linearLayout = new LinearLayout(context);
+            linearLayout = new SectionsScrollView.SectionsLinearLayout(context);
             linearLayout.setOrientation(LinearLayout.VERTICAL);
-            sizeNotifierFrameLayout.addView(linearLayout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            final SectionsScrollView nameScrollView = new SectionsScrollView(context, linearLayout, getResourceProvider(), false);
+            nameScrollView.setDrawBackground(true);
+            nameScrollView.addView(linearLayout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            sizeNotifierFrameLayout.addView(nameScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             FrameLayout frameLayout = new FrameLayout(context);
+            frameLayout.setTag(RecyclerListView.TAG_NOT_SECTION);
             linearLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             avatarImage = new BackupImageView(context) {
@@ -567,10 +594,10 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                     super.invalidate(l, t, r, b);
                 }
             };
-            avatarImage.setRoundRadius(AndroidUtilities.dp(32));
+            avatarImage.setRoundRadius(AndroidUtilities.dp(MaktubPhotoViews.SIZE / 2f));
             avatarDrawable.setInfo(5, null, null);
             avatarImage.setImageDrawable(avatarDrawable);
-            frameLayout.addView(avatarImage, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 12, LocaleController.isRTL ? 16 : 0, 12));
+            frameLayout.addView(avatarImage, MaktubPhotoViews.layoutParams());
 
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             paint.setColor(0x55000000);
@@ -585,7 +612,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 }
             };
             avatarOverlay.setContentDescription(LocaleController.getString(R.string.ChatSetPhotoOrVideo));
-            frameLayout.addView(avatarOverlay, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 12, LocaleController.isRTL ? 16 : 0, 12));
+            frameLayout.addView(avatarOverlay, MaktubPhotoViews.layoutParams());
             avatarOverlay.setOnClickListener(view -> {
                 imageUpdater.openMenu(avatar != null, () -> {
                     avatar = null;
@@ -632,7 +659,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             avatarEditor.setEnabled(false);
             avatarEditor.setClickable(false);
             avatarEditor.setPadding(AndroidUtilities.dp(0), 0, 0, AndroidUtilities.dp(1));
-            frameLayout.addView(avatarEditor, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 15, 12, LocaleController.isRTL ? 15 : 0, 12));
+            frameLayout.addView(avatarEditor, MaktubPhotoViews.layoutParams());
 
             avatarProgressView = new RadialProgressView(context) {
                 @Override
@@ -644,12 +671,13 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             avatarProgressView.setSize(AndroidUtilities.dp(30));
             avatarProgressView.setProgressColor(0xffffffff);
             avatarProgressView.setNoProgress(false);
-            frameLayout.addView(avatarProgressView, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 12, LocaleController.isRTL ? 16 : 0, 12));
+            frameLayout.addView(avatarProgressView, MaktubPhotoViews.layoutParams());
 
             showAvatarProgress(false, false);
+            MaktubPhotoViews.setEmptyPhoto(avatarDrawable, avatarEditor, Theme.isCurrentThemeDark());
+            linearLayout.addView(MaktubPhotoViews.createLabel(context, avatarOverlay, getResourceProvider()), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
 
             nameTextView = new EditTextEmoji(context, sizeNotifierFrameLayout, this, EditTextEmoji.STYLE_FRAGMENT, false);
-            nameTextView.setHint(LocaleController.getString(R.string.EnterChannelName));
             if (nameToSet != null) {
                 nameTextView.setText(nameToSet);
                 nameToSet = null;
@@ -666,29 +694,35 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 }
                 return false;
             });
-            frameLayout.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, LocaleController.isRTL ? 5 : 96, 0, LocaleController.isRTL ? 96 : 5, 0));
+            MaktubPhotoViews.setFieldStyle(nameTextView);
+            linearLayout.addView(
+                new MaktubFieldLayout(context, nameTextView, LocaleController.getString(R.string.EnterChannelName), true, false, true, getResourceProvider()),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT)
+            );
 
             descriptionTextView = new EditTextBoldCursor(context);
-            descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             ThemeBind.hintTextColor(descriptionTextView, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
             descriptionTextView.setBackgroundDrawable(null);
-            ThemeBind.lineColors(descriptionTextView, Theme.key_windowBackgroundWhiteInputField, Theme.key_windowBackgroundWhiteInputFieldActivated, Theme.key_text_RedRegular, getResourceProvider());
-            descriptionTextView.setPadding(0, 0, 0, AndroidUtilities.dp(6));
+            descriptionTextView.setPadding(AndroidUtilities.dp(MaktubFieldLayout.TEXT_PADDING), 0, AndroidUtilities.dp(MaktubFieldLayout.TEXT_PADDING), AndroidUtilities.dp(4));
+            descriptionTextView.setMinHeight(AndroidUtilities.dp(52));
             descriptionTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             descriptionTextView.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
             descriptionTextView.setImeOptions(EditorInfo.IME_ACTION_DONE);
             inputFilters = new InputFilter[1];
             inputFilters[0] = new InputFilter.LengthFilter(120);
             descriptionTextView.setFilters(inputFilters);
-            descriptionTextView.setHint(LocaleController.getString(R.string.DescriptionPlaceholder));
             ThemeBind.cursorColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
             descriptionTextView.setCursorSize(AndroidUtilities.dp(20));
             descriptionTextView.setCursorWidth(1.5f);
-            linearLayout.addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 18, 24, 0));
+            linearLayout.addView(
+                new MaktubFieldLayout(context, descriptionTextView, LocaleController.getString(R.string.DescriptionOptionalPlaceholder), false, true, true, getResourceProvider()),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT)
+            );
             descriptionTextView.setOnEditorActionListener((textView, i, keyEvent) -> {
                 if (i == EditorInfo.IME_ACTION_DONE && doneButton != null) {
-                    doneButton.performClick();
+                    clickDone();
                     return true;
                 }
                 return false;
@@ -710,17 +744,29 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 }
             });
 
-            helpTextView = new TextView(context);
-            helpTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            ThemeBind.textColor(helpTextView, Theme.key_windowBackgroundWhiteGrayText8);
-            helpTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            helpTextView.setText(LocaleController.getString(R.string.DescriptionInfo));
-            linearLayout.addView(helpTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 24, 10, 24, 20));
+            final TextInfoPrivacyCell helpCell = new TextInfoPrivacyCell(context, 12, getResourceProvider());
+            helpCell.setText(LocaleController.getString(R.string.DescriptionInfo));
+            helpTextView = helpCell.getTextView();
+            linearLayout.addView(helpCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            saveButton = MaktubSaveButton.attachToOldHeader(this, sizeNotifierFrameLayout, nameScrollView, doneButton, LocaleController.getString(R.string.Next), this::clickDone);
+            if (saveButton == null) {
+                doneButton.setVisibility(View.GONE);
+                floatingButton = new FragmentFloatingButton(context, getResourceProvider());
+                floatingButton.imageView.setImageResource(R.drawable.floating_check);
+                floatingButton.setContentDescription(LocaleController.getString(R.string.Next));
+                floatingButton.setOnClickListener(v -> clickDone());
+                VerticalPositionAutoAnimator.attach(floatingButton);
+                sizeNotifierFrameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+            }
         } else if (currentStep == 1) {
-            fragmentView = new ScrollView(context);
-            ScrollView scrollView = (ScrollView) fragmentView;
+            linearLayout = new SectionsScrollView.SectionsLinearLayout(context);
+            final SectionsScrollView scrollView = new SectionsScrollView(context, linearLayout, getResourceProvider(), false);
+            scrollView.setDrawBackground(true);
             scrollView.setFillViewport(true);
-            linearLayout = new LinearLayout(context);
+            final FrameLayout container = new FrameLayout(context);
+            container.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            fragmentView = container;
             linearLayout.setOrientation(LinearLayout.VERTICAL);
             scrollView.addView(linearLayout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -732,13 +778,11 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
             headerCell2 = new HeaderCell(context, 23);
             headerCell2.setHeight(46);
-            ThemeBind.backgroundColor(headerCell2, Theme.key_windowBackgroundWhite);
             headerCell2.setText(isGroup ? LocaleController.getString(R.string.GroupTypeHeader) : LocaleController.getString(R.string.ChannelTypeHeader));
             linearLayout.addView(headerCell2);
 
             linearLayout2 = new LinearLayout(context);
             linearLayout2.setOrientation(LinearLayout.VERTICAL);
-            ThemeBind.backgroundColor(linearLayout2, Theme.key_windowBackgroundWhite);
             linearLayout.addView(linearLayout2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             radioButtonCell1 = new RadioButtonCell(context);
@@ -792,7 +836,6 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
             linkContainer = new LinearLayout(context);
             linkContainer.setOrientation(LinearLayout.VERTICAL);
-            ThemeBind.backgroundColor(linkContainer, Theme.key_windowBackgroundWhite);
             linearLayout.addView(linkContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             headerCell = new HeaderCell(context);
@@ -800,11 +843,13 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
             publicContainer = new LinearLayout(context);
             publicContainer.setOrientation(LinearLayout.HORIZONTAL);
-            linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 21, 7, 21, 0));
+            publicContainer.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
+            MaktubFieldLayout.setBox(publicContainer, getResourceProvider());
+            linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 12, 12, 12, 12));
 
             editText = new EditTextBoldCursor(context);
             editText.setText(MessagesController.getInstance(currentAccount).linkPrefix + "/");
-            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
             editText.setMaxLines(1);
@@ -815,10 +860,10 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             editText.setSingleLine(true);
             editText.setInputType(InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
             editText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            publicContainer.addView(editText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
+            publicContainer.addView(editText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
             descriptionTextView = new EditTextBoldCursor(context);
-            descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             ThemeBind.hintTextColor(descriptionTextView, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
             descriptionTextView.setMaxLines(1);
@@ -832,7 +877,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             ThemeBind.cursorColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
             descriptionTextView.setCursorSize(AndroidUtilities.dp(20));
             descriptionTextView.setCursorWidth(1.5f);
-            publicContainer.addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36));
+            publicContainer.addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             descriptionTextView.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
@@ -905,21 +950,20 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             checkTextView.setPadding(AndroidUtilities.dp(3), 0, AndroidUtilities.dp(3), 0);
             linkContainer.addView(checkTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 18, 3, 18, 7));
 
-            typeInfoCell = new TextInfoPrivacyCell(context);
-            ThemeBind.themedBackground(typeInfoCell, context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow);
+            typeInfoCell = new TextInfoPrivacyCell(context, 12, getResourceProvider());
             linearLayout.addView(typeInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             loadingAdminedCell = new LoadingCell(context);
             linearLayout.addView(loadingAdminedCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             adminnedChannelsLayout = new LinearLayout(context);
-            ThemeBind.backgroundColor(adminnedChannelsLayout, Theme.key_windowBackgroundWhite);
             adminnedChannelsLayout.setOrientation(LinearLayout.VERTICAL);
             linearLayout.addView(adminnedChannelsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            adminedInfoCell = new TextInfoPrivacyCell(context);
-            ThemeBind.themedBackground(adminedInfoCell, context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow);
+            adminedInfoCell = new TextInfoPrivacyCell(context, 12, getResourceProvider());
             linearLayout.addView(adminedInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            saveButton = MaktubSaveButton.attachToOldHeader(this, container, scrollView, doneButton, LocaleController.getString(R.string.Next), this::clickDone);
 
             updatePrivatePublic();
         }
@@ -1039,7 +1083,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                     }
                     updateDoneProgress(false);
                     donePressed = false;
-                    doneButton.performClick();
+                    clickDone();
                 }
                 showAvatarProgress(false, true);
                 avatarEditor.setImageDrawable(null);

@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -77,14 +80,19 @@ public class HeaderCell extends FrameLayout {
     public HeaderCell(Context context, int textColorKey, int padding, int topMargin, int bottomMargin, boolean text2, boolean animated, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        padding = MaktubRows.padding(padding);
+        if (topMargin == 7) {
+            topMargin = 3;
+            height = 36;
+        }
         this.padding = padding;
         this.bottomMargin = bottomMargin;
         this.animated = animated;
 
         if (animated) {
             animatedTextView = new AnimatedTextView(getContext());
-            animatedTextView.setTextSize(AndroidUtilities.dp(14));
-            animatedTextView.setTypeface(AndroidUtilities.bold());
+            animatedTextView.setTextSize(AndroidUtilities.dp(MaktubTokens.textSectionHeader()));
+            animatedTextView.setTypeface(MaktubFonts.weight(600));
             animatedTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
             ThemeBind.textColor(animatedTextView, textColorKey, resourcesProvider);
             animatedTextView.setTag(textColorKey);
@@ -92,8 +100,8 @@ public class HeaderCell extends FrameLayout {
             addView(animatedTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height - topMargin, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, padding, topMargin, padding, text2 ? 0 : bottomMargin));
         } else {
             textView = new TextView(getContext());
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            textView.setTypeface(AndroidUtilities.bold());
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textSectionHeader());
+            textView.setTypeface(MaktubFonts.weight(600));
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
             textView.setMinHeight(AndroidUtilities.dp(height - topMargin));

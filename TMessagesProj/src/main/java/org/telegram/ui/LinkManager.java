@@ -429,7 +429,7 @@ public class LinkManager {
 
             if (mainFragment != null) {
                 if ("search".equalsIgnoreCase(second)) {
-                    mainFragment.viewPager.scrollToPosition(2);
+                    mainFragment.viewPager.scrollToPosition(MainTabsActivity.POSITION_CHATS);
                     return true;
                 }
             }
@@ -1097,9 +1097,8 @@ public class LinkManager {
 
         if ("appearance".equalsIgnoreCase(first)) {
             if ("themes".equalsIgnoreCase(second) || "theme".equalsIgnoreCase(second)) {
-                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER));
-                if ("create".equalsIgnoreCase(third))
-                    scrollTo("createNewThemeRow");
+                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
+                scrollTo("themeHeaderRow");
                 return true;
             }
             if (!TextUtils.isEmpty(third) && ("wallpaper".equalsIgnoreCase(second) || "wallpapers".equalsIgnoreCase(second))) {

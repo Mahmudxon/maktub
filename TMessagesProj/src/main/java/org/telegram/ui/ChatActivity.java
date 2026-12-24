@@ -328,6 +328,12 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stars.StarsReactionsSheet;
 import org.telegram.ui.Stars.MessageSuggestionOfferSheet;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.chat.MaktubBubble;
+import org.telegram.ui.maktub.chat.MaktubChatBackground;
+import org.telegram.ui.maktub.chat.MaktubChatHeader;
+import org.telegram.ui.maktub.chat.MaktubChatInput;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.PublicStoriesList;
@@ -943,8 +949,8 @@ public class ChatActivity extends BaseFragment implements
     private Paint skeletonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint skeletonServicePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ColorMatrix skeletonColorMatrix = new ColorMatrix();
-    private MessageDrawable.PathDrawParams skeletonBackgroundCacheParams = new MessageDrawable.PathDrawParams();
-    private MessageDrawable skeletonBackgroundDrawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, false, new Theme.ResourcesProvider() {
+    private MessageDrawable.PathDrawParams skeletonBackgroundCacheParams = new MaktubBubble.Params();
+    private MessageDrawable skeletonBackgroundDrawable = new MaktubBubble(MessageDrawable.TYPE_TEXT, false, false, new Theme.ResourcesProvider() {
         @Override
         public int getColor(int key) {
             return getThemedColor(key);
@@ -1428,7 +1434,7 @@ public class ChatActivity extends BaseFragment implements
 
     public void showHeaderItem(boolean show) {
         if (show) {
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && isAttachInHeader()) {
                 if (attachItem != null) {
                     attachItem.setVisibility(View.VISIBLE);
                 }
@@ -2251,7 +2257,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onAttachButtonHidden() {
-            if (actionBar.isSearchFieldVisible() || isSidebarAttach()) {
+            if (actionBar.isSearchFieldVisible() || !isAttachInHeader()) {
                 return;
             }
             if (TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer())) {
@@ -3662,6 +3668,10 @@ public class ChatActivity extends BaseFragment implements
         blurredBackgroundColorProvider = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
             @Override
             public int getBackgroundColor() {
+                if (MaktubChatBackground.isUsed() && !isCompactMode()) {
+                    final int color = MaktubTokens.color(MaktubTokens.NAV, themeDelegate != null && themeDelegate.isDark());
+                    return BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate) ? color : ColorUtils.setAlphaComponent(color, 255);
+                }
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255);
                 }
@@ -4645,23 +4655,17 @@ public class ChatActivity extends BaseFragment implements
 
         contentView.setOccupyStatusBar(!inBubbleMode && !isInsideContainer && !inPreviewMode);
 
-        actionBar.setupGlass(
+        MaktubChatHeader.setup(actionBar,
             glassBackgroundDrawableFactory,
-            BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
-            ChatObject.isForum(currentChat));
+            MaktubSkin.current() != MaktubSkin.DEFAULT && MaktubChatBackground.isUsed() ? blurredBackgroundColorProvider : BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
+            ChatObject.isForum(currentChat), themeDelegate);
         setupHeaderMenuOverlay(parentView);
 
-        if (chatMode == MODE_PINNED) {
-            actionBar.setChatAvatarContainer(avatarContainer);
-            avatarContainer.setActionBar(actionBar);
-        } else if (chatMode == MODE_WELCOME_MESSAGES) {
+        // the title of pinned messages and comments is at the left, as in every chat
+        if (chatMode == MODE_WELCOME_MESSAGES) {
             actionBar.setChatAvatarContainer(avatarContainer);
             actionBar.setForcedMenuWidth(dp(46));
             actionBar.doNotDrawGlassMenu = true;
-            avatarContainer.setActionBar(actionBar);
-        } else if (isComments) {
-            actionBar.setChatAvatarContainer(avatarContainer);
-            actionBar.setForcedMenuMinWidth(dp(46));
             avatarContainer.setActionBar(actionBar);
         }
 
@@ -4670,6 +4674,10 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
         chatInputViewsContainer.setInputIslandBubbleDrawable(
             glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        if (MaktubChatInput.outsideLeft() > 0) {
+            chatInputViewsContainer.setLeftCircleDrawable(
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        }
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));
 
@@ -8248,7 +8256,8 @@ public class ChatActivity extends BaseFragment implements
         chatActivityEnterView.setViewParentForEmoji(chatInputInAppContainer);
         checkSendButtonBlockedByTyping(false);
 
-        chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0));
+        chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, MaktubChatInput.side(), 0, MaktubChatInput.side(), 0));
+        chatInputViewsContainer.setEnterView(chatActivityEnterView);
 
         int chatListIndex = contentView.indexOfChild(chatListView);
         chatListIndex = chatListIndex < 0 ? contentView.getChildCount() : (chatListIndex + 1);
@@ -10219,6 +10228,11 @@ public class ChatActivity extends BaseFragment implements
     /** With the sidebar's button in the action bar, the attach button stays in the input (and over it) instead of the action bar's menu. */
     private boolean isAttachInSideButtons() {
         return chatMode == MODE_SCHEDULED || isComments || isSidebarAttach();
+    }
+
+    /** While a text is typed the attach button goes to the header's menu, unless the bar has its place for it. */
+    private boolean isAttachInHeader() {
+        return !isSidebarAttach() && !chatActivityEnterView.keepsAttachButton();
     }
 
     private boolean isSidebarAttach() {
@@ -20231,9 +20245,7 @@ public class ChatActivity extends BaseFragment implements
                             if (messageObject.getDocument() != null && !messageObject.isMusic()) {
                                 String mime = messageObject.getDocument().mime_type;
                                 if (mime != null) {
-                                    if (messageObject.getDocumentName().toLowerCase().endsWith("attheme")) {
-                                        return 10;
-                                    } else if (mime.endsWith("/xml")) {
+                                    if (mime.endsWith("/xml")) {
                                         return 5;
                                     } else if (!messageObject.isNewGif() && mime.endsWith("/mp4") || mime.endsWith("/png") || mime.endsWith("/jpg") || mime.endsWith("/jpeg")) {
                                         return 6;
@@ -32462,8 +32474,7 @@ public class ChatActivity extends BaseFragment implements
                     return true;
                 }
             } else if (message.messageOwner.action instanceof TLRPC.TL_messageActionSetChatTheme) {
-                showChatThemeBottomSheet();
-                return true;
+                return true; // chat themes do not exist in Maktub: the message is only text
             }
         }
         if (message.isSponsored() || threadMessageObjects != null && threadMessageObjects.contains(message) && !isThreadChat()) {
@@ -40314,7 +40325,7 @@ public class ChatActivity extends BaseFragment implements
             searchItem.setSearchFieldCaption(null);
             animatorSearchFieldVisibility.setValue(false, true);
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && isAttachInHeader()) {
                 if (headerItem != null) {
                     headerItem.setVisibility(View.GONE);
                 }
@@ -43375,28 +43386,6 @@ public class ChatActivity extends BaseFragment implements
                     presentFragment(fragment);
                 }
             } else if (message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT) {
-                if (message.getDocumentName().toLowerCase().endsWith("attheme")) {
-                    File locFile = null;
-                    if (message.messageOwner.attachPath != null && message.messageOwner.attachPath.length() != 0) {
-                        File f = new File(message.messageOwner.attachPath);
-                        if (f.exists()) {
-                            locFile = f;
-                        }
-                    }
-                    if (locFile == null) {
-                        File f = getFileLoader().getPathToMessage(message.messageOwner);
-                        if (f.exists()) {
-                            locFile = f;
-                        }
-                    }
-                    Theme.ThemeInfo themeInfo = Theme.applyThemeFile(locFile, message.getDocumentName(), null, true);
-                    if (themeInfo != null) {
-                        presentFragment(new ThemePreviewActivity(themeInfo));
-                        return;
-                    } else {
-                        scrollToPositionOnRecreate = -1;
-                    }
-                }
                 boolean handled = false;
                 if (message.canPreviewDocument()) {
                     PhotoViewer.getInstance().setParentActivity(ChatActivity.this, themeDelegate);
@@ -43449,10 +43438,8 @@ public class ChatActivity extends BaseFragment implements
                     */
                     LaunchActivity.instance.checkAppUpdate(true, null);
                 }
-            } else if (BuildVars.isHuaweiStoreApp()) {
-                Browser.openUrl(getContext(), BuildVars.HUAWEI_STORE_URL);
-            } else {
-                Browser.openUrl(getContext(), BuildVars.PLAYSTORE_APP_URL);
+            } else if (BuildVars.canOpenUpdate()) {
+                Browser.openUrl(getContext(), BuildVars.getStoreUrl());
             }
         }
 
@@ -44698,15 +44685,24 @@ public class ChatActivity extends BaseFragment implements
             }
             return;
         }
-        chatThemeBottomSheet = new ChatThemeBottomSheet(ChatActivity.this, themeDelegate);
-        chatListView.setOnInterceptTouchListener(event -> true);
-        setChildrenEnabled(contentView, false);
-        showDialog(chatThemeBottomSheet, dialogInterface -> {
-            chatThemeBottomSheet = null;
-            chatListView.setOnInterceptTouchListener(null);
-            setChildrenEnabled(contentView, true);
-            ChatThemeController.getInstance(currentAccount).clearWallpaperThumbImages();
-        });
+        // no chat themes in Maktub: the list of wallpapers instead of Telegram's sheet with themes
+        if (themeDelegate.getCurrentWallpaper() == null) {
+            presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL, getDialogId()));
+            return;
+        }
+        showDialog(new AlertDialog.Builder(getContext(), themeDelegate)
+            .setTitle(LocaleController.getString(R.string.SetWallpapers))
+            .setItems(new CharSequence[] {
+                LocaleController.getString(R.string.ChooseBackground),
+                LocaleController.getString(R.string.RestToDefaultBackground)
+            }, (dialog, which) -> {
+                if (which == 0) {
+                    presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL, getDialogId()));
+                } else {
+                    ChatThemeController.getInstance(currentAccount).clearWallpaper(getDialogId(), true);
+                }
+            })
+            .create());
     }
 
     private void setChildrenEnabled(View view, boolean isEnabled) {
@@ -44730,35 +44726,13 @@ public class ChatActivity extends BaseFragment implements
         });
     }
 
+    /** The chat's own theme is ignored, whoever set it; its wallpaper is shown. */
     private void setChatThemeEmoticon(final TLRPC.ChatTheme theme) {
         if (themeDelegate == null || parentThemeDelegate != null) {
             return;
         }
-        ThemeKey key = ThemeKey.of(theme);
-        ChatThemeController chatThemeController = ChatThemeController.getInstance(currentAccount);
-        chatThemeController.setDialogTheme(dialog_id, theme, false);
-
-        if (theme instanceof TLRPC.TL_chatThemeUniqueGift) {
-            chatThemeController.putThemeIfNeeded(theme);
-            EmojiThemes theme1 = chatThemeController.getTheme(key);
-            if (theme1 == null) {
-                // unreachable code?
-                theme1 = new EmojiThemes(currentAccount, (TLRPC.TL_chatThemeUniqueGift) theme);
-                theme1.initColors();
-                theme1.loadPreviewColors(currentAccount);
-            }
-
-            themeDelegate.setCurrentTheme(theme1, themeDelegate.wallpaper, openAnimationStartTime != 0, null);
-            return;
-        }
-
-        if (key != null && !key.isEmpty()) {
-            chatThemeController.requestChatTheme(key, result -> {
-                themeDelegate.setCurrentTheme(result, themeDelegate.wallpaper, openAnimationStartTime != 0, null);
-            });
-        }
-        TLRPC.WallPaper wallPaper = chatThemeController.getDialogWallpaper(dialog_id);
-        themeDelegate.setCurrentTheme(themeDelegate.chatTheme, wallPaper, openAnimationStartTime != 0, null);
+        TLRPC.WallPaper wallPaper = ChatThemeController.getInstance(currentAccount).getDialogWallpaper(dialog_id);
+        themeDelegate.setCurrentTheme(null, wallPaper, openAnimationStartTime != 0, null);
     }
 
     @Override
@@ -44826,22 +44800,26 @@ public class ChatActivity extends BaseFragment implements
 
         // a compact chat in a non-compact app draws its bubbles and service elements with its own resources
         private boolean ownCompactResources;
+        // the design's background stands in for the default wallpaper: the service elements on it have their own resources
+        private boolean maktubResources;
 
         private void updateCompactResources() {
             if (parentThemeDelegate != null || chatTheme != null || wallpaper != null) return;
             final boolean own = isCompactMode() && !SharedConfig.compactMode;
-            if (!own && !ownCompactResources) return;
+            final boolean maktub = !isCompactMode() && MaktubChatBackground.isUsed();
+            if (!own && !ownCompactResources && !maktub && !maktubResources) return;
             ownCompactResources = own;
+            maktubResources = maktub;
             currentPaints.clear();
             currentDrawables.clear();
-            if (own) {
+            if (own || maktub) {
                 if (ApplicationLoader.applicationContext != null) {
                     Theme.createChatResources(ApplicationLoader.applicationContext, false);
                 }
                 initDrawables();
                 initPaints();
             }
-            initServiceMessageColors(Theme.getCachedWallpaperNonBlocking());
+            initServiceMessageColors(getWallpaperDrawable());
             updateServiceMessageColor(1f);
         }
 
@@ -44877,6 +44855,12 @@ public class ChatActivity extends BaseFragment implements
                     return animatingColors.valueAt(index);
                 }
             }
+            if (maktubResources) {
+                final int serviceColor = MaktubChatBackground.serviceForeground(key, isDark());
+                if (serviceColor != 0) {
+                    return serviceColor;
+                }
+            }
             if (ownCompactResources) {
                 final Integer compactColor = Theme.getCompactColor(key, this);
                 if (compactColor != null) {
@@ -44908,6 +44892,12 @@ public class ChatActivity extends BaseFragment implements
 
         public int getCurrentColor(int key, boolean ignoreAnimation) {
             if (chatTheme == null && backgroundDrawable == null) {
+                if (maktubResources) {
+                    final int serviceColor = MaktubChatBackground.serviceForeground(key, isDark());
+                    if (serviceColor != 0) {
+                        return serviceColor;
+                    }
+                }
                 return Theme.getColor(key);
             }
 
@@ -44948,7 +44938,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public int getCurrentColor() {
-            return backgroundDrawable != null || ownCompactResources ? currentColor : Theme.currentColor;
+            return backgroundDrawable != null || ownCompactResources || maktubResources ? currentColor : Theme.currentColor;
         }
 
         public boolean isGiftTheme() {
@@ -44958,17 +44948,17 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean hasGradientService() {
-            return backgroundDrawable != null || ownCompactResources ? serviceShader != null : Theme.hasGradientService();
+            return backgroundDrawable != null || ownCompactResources || maktubResources ? serviceShader != null : Theme.hasGradientService();
         }
 
         @Override
         public Drawable getDrawable(String drawableKey) {
-            return !currentDrawables.isEmpty() ? currentDrawables.get(drawableKey) : null;
+            return !currentDrawables.isEmpty() ? currentDrawables.get(drawableKey) : getMaktubBubble(drawableKey);
         }
 
         @Override
         public Paint getPaint(String paintKey) {
-            return chatTheme != null || backgroundDrawable != null || ownCompactResources ? currentPaints.get(paintKey) : null;
+            return chatTheme != null || backgroundDrawable != null || ownCompactResources || maktubResources ? currentPaints.get(paintKey) : null;
         }
 
         public boolean isThemeChangeAvailable(boolean canEdit) {
@@ -44984,12 +44974,15 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public Drawable getWallpaperDrawable() {
+            if (backgroundDrawable == null && maktubResources) {
+                return MaktubChatBackground.get(isDark());
+            }
             return backgroundDrawable != null ? backgroundDrawable : Theme.getCachedWallpaperNonBlocking();
         }
 
         @Override
         public boolean isWallpaperMotion() {
-            return chatTheme != null ? false : Theme.isWallpaperMotion();
+            return chatTheme != null || maktubResources ? false : Theme.isWallpaperMotion();
         }
 
         public void setCurrentTheme(final EmojiThemes chatTheme, TLRPC.WallPaper newWallpaper, boolean animated, Boolean forceDark) {
@@ -45143,9 +45136,11 @@ public class ChatActivity extends BaseFragment implements
                 Theme.applyTheme(activeTheme, false, isDark);
                 initServiceMessageColors(backgroundDrawable);
                 ownCompactResources = false;
+                maktubResources = false;
                 updateCompactResources();
             } else {
                 ownCompactResources = false;
+                maktubResources = false;
                 if (ApplicationLoader.applicationContext != null) {
                     Theme.createChatResources(ApplicationLoader.applicationContext, false);
                 }
@@ -45234,28 +45229,28 @@ public class ChatActivity extends BaseFragment implements
                 Drawable drawable;
                 switch (entry.getKey()) {
                     case Theme.key_drawable_msgIn:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, false, this);
+                        drawable = newBubble(MessageDrawable.TYPE_TEXT, false, false, this);
                         break;
                     case Theme.key_drawable_msgInSelected:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, true, this);
+                        drawable = newBubble(MessageDrawable.TYPE_TEXT, false, true, this);
                         break;
                     case Theme.key_drawable_msgInMedia:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, false, false, this);
+                        drawable = newBubble(MessageDrawable.TYPE_MEDIA, false, false, this);
                         break;
                     case Theme.key_drawable_msgInMediaSelected:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, false, true, this);
+                        drawable = newBubble(MessageDrawable.TYPE_MEDIA, false, true, this);
                         break;
                     case Theme.key_drawable_msgOut:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, true, false, this);
+                        drawable = newBubble(MessageDrawable.TYPE_TEXT, true, false, this);
                         break;
                     case Theme.key_drawable_msgOutSelected:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, true, true, this);
+                        drawable = newBubble(MessageDrawable.TYPE_TEXT, true, true, this);
                         break;
                     case Theme.key_drawable_msgOutMedia:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, true, false, this);
+                        drawable = newBubble(MessageDrawable.TYPE_MEDIA, true, false, this);
                         break;
                     case Theme.key_drawable_msgOutMediaSelected:
-                        drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, true, true, this);
+                        drawable = newBubble(MessageDrawable.TYPE_MEDIA, true, true, this);
                         break;
                     default:
                         drawable = entry.getValue();
@@ -45276,6 +45271,33 @@ public class ChatActivity extends BaseFragment implements
                     currentDrawables.put(entry.getKey(), drawable);
                 }
             }
+        }
+
+        private MessageDrawable newBubble(int type, boolean out, boolean selected, Theme.ResourcesProvider resourcesProvider) {
+            return isCompactMode() ? new MessageDrawable(type, out, selected, resourcesProvider) : new MaktubBubble(type, out, selected, resourcesProvider);
+        }
+
+        // for a chat on a wallpaper of the user's own, that otherwise draws with the app's shared drawables
+        private final HashMap<String, Drawable> maktubBubbles = new HashMap<>();
+
+        private Drawable getMaktubBubble(String key) {
+            if (key == null || !key.startsWith("drawableMsg") || isCompactMode()) return null;
+            Drawable bubble = maktubBubbles.get(key);
+            if (bubble == null) {
+                final boolean out = Theme.key_drawable_msgOut.equals(key) || Theme.key_drawable_msgOutSelected.equals(key) || Theme.key_drawable_msgOutMedia.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key);
+                final boolean in = Theme.key_drawable_msgIn.equals(key) || Theme.key_drawable_msgInSelected.equals(key) || Theme.key_drawable_msgInMedia.equals(key) || Theme.key_drawable_msgInMediaSelected.equals(key);
+                if (!out && !in) return null;
+                final boolean media = Theme.key_drawable_msgOutMedia.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key) || Theme.key_drawable_msgInMedia.equals(key) || Theme.key_drawable_msgInMediaSelected.equals(key);
+                final boolean selected = Theme.key_drawable_msgOutSelected.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key) || Theme.key_drawable_msgInSelected.equals(key) || Theme.key_drawable_msgInMediaSelected.equals(key);
+                bubble = newBubble(media ? MessageDrawable.TYPE_MEDIA : MessageDrawable.TYPE_TEXT, out, selected, this);
+                maktubBubbles.put(key, bubble);
+            }
+            return bubble;
+        }
+
+        /** The chat is on the background of the design, not on a wallpaper. */
+        public boolean hasMaktubBackground() {
+            return maktubResources;
         }
 
         private void initPaints() {
@@ -45331,6 +45353,9 @@ public class ChatActivity extends BaseFragment implements
             final boolean compact = isCompactMode();
             if (compact) {
                 serviceColor = ColorUtils.compositeColors(getCurrentColor(Theme.key_chat_compact_actionBackground), getCurrentColor(Theme.key_chat_compact_background));
+            }
+            if (maktubResources) {
+                serviceColor = MaktubChatBackground.serviceBackground(isDark());
             }
             currentServiceColor = serviceColor;
 
@@ -45639,8 +45664,8 @@ public class ChatActivity extends BaseFragment implements
         }
         if (contentView.getBackgroundImage() == null || AndroidUtilities.isTablet()) {
             // compact mode starts with its plain background, a chat drawn by the pull-down transition never swaps it in
-            final Drawable drawable = isCompactMode() ? contentView.getCompactBackground() : Theme.getCachedWallpaper();
-            contentView.setBackgroundImage(drawable, !isCompactMode() && Theme.isWallpaperMotion());
+            final Drawable drawable = isCompactMode() ? contentView.getCompactBackground() : themeDelegate.maktubResources ? themeDelegate.getWallpaperDrawable() : Theme.getCachedWallpaper();
+            contentView.setBackgroundImage(drawable, !isCompactMode() && themeDelegate.isWallpaperMotion());
         }
     }
 
@@ -47932,7 +47957,7 @@ public class ChatActivity extends BaseFragment implements
 
     private float calculateInputIslandHeight(boolean target) {
         final float enterViewIslandHeight = Math.max(
-            chatActivityEnterView != null ? chatActivityEnterView.getIslandTotalHeight(target): 0, dp(44));
+            chatActivityEnterView != null ? chatActivityEnterView.getIslandTotalHeight(target): 0, dp(MaktubChatInput.height()));
 
         final float defaultIslandHeight = dp(44);
         final float enterViewFactor;
@@ -47971,6 +47996,7 @@ public class ChatActivity extends BaseFragment implements
         inputIslandHeightCurrent = calculateInputIslandHeight(false);
         inputIslandHeightTarget = calculateInputIslandHeight(true);
 
+        chatInputViewsContainer.setMessageInputFactor(bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER));
         chatInputViewsContainer.setInputBubbleHeight(inputIslandHeightCurrent);
         updatePagedownButtonsPosition();
         updateBotforumTabsBottomMargin();

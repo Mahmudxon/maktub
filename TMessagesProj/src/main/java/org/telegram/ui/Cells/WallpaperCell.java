@@ -43,6 +43,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CheckBox;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.WallpapersListActivity;
 
@@ -72,13 +74,13 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
                 @Override
                 protected void onDraw(Canvas canvas) {
                     super.onDraw(canvas);
-                    if (currentWallpaper instanceof WallpapersListActivity.ColorWallpaper || currentWallpaper instanceof WallpapersListActivity.FileWallpaper) {
+                    if (!card && (currentWallpaper instanceof WallpapersListActivity.ColorWallpaper || currentWallpaper instanceof WallpapersListActivity.FileWallpaper)) {
                         canvas.drawLine(1, 0, getMeasuredWidth() - 1, 0, framePaint);
                         canvas.drawLine(0, 0, 0, getMeasuredHeight(), framePaint);
                         canvas.drawLine(getMeasuredWidth() - 1, 0, getMeasuredWidth() - 1, getMeasuredHeight(), framePaint);
                         canvas.drawLine(1, getMeasuredHeight() - 1, getMeasuredWidth() - 1, getMeasuredHeight() - 1, framePaint);
                     }
-                    if (isSelected) {
+                    if (isSelected && !card) {
                         circlePaint.setColor(Theme.serviceMessageColorBackup);
                         int cx = getMeasuredWidth() / 2;
                         int cy = getMeasuredHeight() / 2;
@@ -361,6 +363,65 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
         backgroundPaint.setColor(Theme.getColor(Theme.key_sharedMedia_photoPlaceholder));
     }
 
+    private boolean card;
+    private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** The grid of the settings screen: all rows together make one card of the skin, the chosen background gets a ring. */
+    public void setCard() {
+        card = true;
+        setWillNotDraw(false);
+    }
+
+    private int cardInset() {
+        return AndroidUtilities.dp(MaktubTokens.pageMargin() + (MaktubSkin.current() == MaktubSkin.DEFAULT ? 12 : 16));
+    }
+
+    private static int cardPadding() {
+        return AndroidUtilities.dp(MaktubSkin.isOneUi() ? 18 : MaktubSkin.isHyperOs() ? 16 : 12);
+    }
+
+    private static int gapX() {
+        return AndroidUtilities.dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 12 : 14);
+    }
+
+    private static int gapY() {
+        return AndroidUtilities.dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 12 : 18);
+    }
+
+    private static int itemRadius() {
+        return AndroidUtilities.dp(MaktubSkin.isOneUi() ? 20 : MaktubSkin.isHyperOs() ? 16 : 18);
+    }
+
+    private int cardTop() {
+        return isTop ? AndroidUtilities.dp(12) : 0;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (!card) {
+            return;
+        }
+        final float radius = AndroidUtilities.dp(MaktubTokens.radiusCard());
+        final float margin = AndroidUtilities.dp(MaktubTokens.pageMargin());
+        cardPaint.setStyle(Paint.Style.FILL);
+        cardPaint.setColor(MaktubTokens.color(MaktubTokens.SHEET));
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), getHeight());
+        canvas.drawRoundRect(margin, isTop ? cardTop() : -radius, getWidth() - margin, isBottom ? getHeight() - AndroidUtilities.dp(12) : getHeight() + radius, radius, radius, cardPaint);
+        canvas.restore();
+        for (int a = 0; a < spanCount; a++) {
+            final WallpaperView view = wallpaperViews[a];
+            if (view.getVisibility() == VISIBLE && view.isSelected) {
+                final float out = AndroidUtilities.dp(4);
+                cardPaint.setStyle(Paint.Style.STROKE);
+                cardPaint.setStrokeWidth(AndroidUtilities.dp(2));
+                cardPaint.setColor(MaktubTokens.color(MaktubTokens.FILL));
+                canvas.drawRoundRect(view.getLeft() - out, view.getTop() - out, view.getRight() + out, view.getBottom() + out, itemRadius() + out, itemRadius() + out, cardPaint);
+            }
+        }
+    }
+
     protected void onWallpaperClick(Object wallPaper, int index) {
 
     }
@@ -377,6 +438,15 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
             return;
         }
         int width = MeasureSpec.getSize(widthMeasureSpec);
+        if (card) {
+            final int itemSize = (width - cardInset() * 2 - gapX() * (spanCount - 1)) / spanCount;
+            final int itemHeight = AndroidUtilities.dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 116 : 132);
+            setMeasuredDimension(width, cardTop() + (isTop ? cardPadding() : 0) + itemHeight + (isBottom ? cardPadding() + AndroidUtilities.dp(12) : gapY()));
+            for (int a = 0; a < spanCount; a++) {
+                wallpaperViews[a].measure(MeasureSpec.makeMeasureSpec(itemSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(itemHeight, MeasureSpec.EXACTLY));
+            }
+            return;
+        }
         int availableWidth = width - AndroidUtilities.dp(12 * 2 + 3 * (spanCount - 1));
         int itemWidth = availableWidth / spanCount;
         int height = currentType == WallpapersListActivity.TYPE_ALL || currentType == WallpapersListActivity.TYPE_CHANNEL_PATTERNS || currentType == WallpapersListActivity.TYPE_CHANNEL_CUSTOM ? AndroidUtilities.dp(180) : itemWidth;
@@ -394,12 +464,13 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
             super.onLayout(changed, left, top, right, bottom);
             return;
         }
-        int l = AndroidUtilities.dp(12);
-        int t = isTop ? AndroidUtilities.dp(12) : 0;
+        final int gap = card ? gapX() : AndroidUtilities.dp(3);
+        int l = card ? cardInset() : AndroidUtilities.dp(12);
+        int t = card ? cardTop() + (isTop ? cardPadding() : 0) : isTop ? AndroidUtilities.dp(12) : 0;
         for (int a = 0; a < spanCount; a++) {
             int w = wallpaperViews[a].getMeasuredWidth();
             wallpaperViews[a].layout(l, t, l + w, t + wallpaperViews[a].getMeasuredHeight());
-            l += w + AndroidUtilities.dp(3);
+            l += w + gap;
         }
     }
 
@@ -408,7 +479,9 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
         isTop = top;
         isBottom = bottom;
         for (int a = 0; a < wallpaperViews.length; a++) {
-            if ((top || bottom) && (a == 0 || (a == columns - 1))) {
+            if (card) {
+                wallpaperViews[a].setOutlineProvider(ViewOutlineProviderImpl.boundsWithRound(itemRadius(), true, true, true, true));
+            } else if ((top || bottom) && (a == 0 || (a == columns - 1))) {
                 wallpaperViews[a].setOutlineProvider(ViewOutlineProviderImpl.boundsWithRound(dp(16),
                     a == 0, top, (a == columns - 1), bottom));
             } else {
@@ -428,6 +501,9 @@ public class WallpaperCell extends FrameLayout implements Theme.Colorable {
         } else {
             wallpaperViews[index].setVisibility(VISIBLE);
             wallpaperViews[index].setWallpaper(wallpaper, selectedWallpaper, themedWallpaper, themed);
+        }
+        if (card) {
+            invalidate();
         }
     }
 

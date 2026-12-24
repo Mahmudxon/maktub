@@ -26,7 +26,9 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -45,6 +47,12 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
+import org.telegram.ui.maktub.group.MaktubCheckView;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.entry.EntryTiles;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -71,6 +79,8 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
     public boolean currentMiniapps;
 
     private int checkBoxType;
+    private MaktubCheckView checkView;
+    private ImageView callView;
 
     private int currentAccount = UserConfig.selectedAccount;
 
@@ -257,6 +267,60 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
         return avatarDrawable;
     }
 
+    /** the mark at the side of the row as in the design, instead of the one over the photo */
+    public GroupCreateUserCell withSideCheck() {
+        return withSideCheck(MaktubSkin.isOneUi());
+    }
+
+    /** a phone at the end of the row to call this person at once; the mark takes its place while people are being chosen */
+    public GroupCreateUserCell withCallButton(View.OnClickListener onCall) {
+        withSideCheck(false);
+        final int color = MaktubTokens.color(MaktubSkin.current() == MaktubSkin.DEFAULT ? MaktubTokens.TERTIARY : MaktubTokens.ON_SURFACE, MaktubRows.isDark(resourcesProvider));
+        callView = new ImageView(getContext());
+        callView.setScaleType(ImageView.ScaleType.CENTER);
+        callView.setImageDrawable(MaktubIcons.create(EntryTiles.PHONE, 24, 1.9f, color));
+        callView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+        callView.setContentDescription(LocaleController.getString(R.string.Call));
+        callView.setOnClickListener(onCall);
+        final int edge = MaktubTokens.cardPadding() - 12;
+        addView(callView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, edge, 0, edge, 0));
+        setChoosing(false);
+        return this;
+    }
+
+    public void setChoosing(boolean choosing) {
+        if (callView != null) {
+            callView.setVisibility(choosing ? GONE : VISIBLE);
+            checkView.setVisibility(choosing ? VISIBLE : GONE);
+        }
+    }
+
+    private GroupCreateUserCell withSideCheck(boolean atStart) {
+        if (checkBox != null) {
+            removeView(checkBox);
+        }
+        checkView = new MaktubCheckView(getContext(), resourcesProvider);
+        final int shift = atStart ? 24 + MaktubTokens.cardPadding() : 0;
+        final int start = LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, end = LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT;
+        final int edge = MaktubTokens.cardPadding();
+        addView(checkView, LayoutHelper.createFrame(24, 24, (atStart ? start : end) | Gravity.CENTER_VERTICAL, edge, 0, edge, 0));
+        shiftRow(avatarImageView, shift + edge - 13, 0);
+        shiftRow(nameTextView, shift + edge - 13, atStart ? 0 : 24);
+        shiftRow(statusTextView, shift + edge - 13, atStart ? 0 : 24);
+        MaktubRows.title(nameTextView);
+        statusTextView.setTextSize(MaktubRows.subtitleSize());
+        return this;
+    }
+
+    private static void shiftRow(View view, int start, int end) {
+        final LayoutParams params = (LayoutParams) view.getLayoutParams();
+        params.leftMargin += dp(LocaleController.isRTL ? end : start);
+        params.rightMargin += dp(LocaleController.isRTL ? start : end);
+        if (params.topMargin > 0 && MaktubTokens.rowHeight() != 58) {
+            view.setTranslationY((dp(MaktubTokens.rowHeight()) - dp(58)) / 2f);
+        }
+    }
+
     public void setForbiddenCheck(boolean forbidden) {
         checkBox.setForbidden(forbidden);
     }
@@ -266,7 +330,9 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
     }
 
     public void setChecked(boolean checked, boolean animated) {
-        if (checkBox != null) {
+        if (checkView != null) {
+            checkView.setChecked(checked, animated);
+        } else if (checkBox != null) {
             checkBox.setChecked(checked, animated);
         } else if (checkBoxType == 2) {
             if (isChecked == checked) {
@@ -305,12 +371,17 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
     }
 
     public void setCheckBoxEnabled(boolean enabled) {
-        if (checkBox != null) {
+        if (checkView != null) {
+            checkView.setEnabled(enabled);
+        } else if (checkBox != null) {
             checkBox.setEnabled(enabled);
         }
     }
 
     public boolean isChecked() {
+        if (checkView != null) {
+            return checkView.isChecked();
+        }
         if (checkBox != null) {
             return checkBox.isChecked();
         }
@@ -328,7 +399,7 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(currentObject instanceof String && !"premium".equalsIgnoreCase((String) currentObject) && !"miniapps".equalsIgnoreCase((String) currentObject) ? 50 : 58), MeasureSpec.EXACTLY));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(currentObject instanceof String && !"premium".equalsIgnoreCase((String) currentObject) && !"miniapps".equalsIgnoreCase((String) currentObject) ? 50 : checkView != null ? MaktubTokens.rowHeight() : 58), MeasureSpec.EXACTLY));
     }
 
     public void recycle() {

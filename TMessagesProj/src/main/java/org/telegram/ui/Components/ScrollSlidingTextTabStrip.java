@@ -156,6 +156,44 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         return color;
     }
 
+    /** The tabs as the design's segmented track: the thumb is filled and under the texts, the tabs share the width while they fit. */
+    private boolean segmented;
+    private float segmentRadius, segmentThumbRadius;
+    private int segmentThumbColor, segmentThumbShadowColor;
+
+    /** The radii are in dp. */
+    public void setSegmented(float trackRadius, float thumbRadius) {
+        segmented = true;
+        segmentRadius = AndroidUtilities.dpf2(trackRadius);
+        segmentThumbRadius = AndroidUtilities.dpf2(thumbRadius);
+        selectorDrawable.setCornerRadius(segmentThumbRadius);
+        updateColors();
+        requestLayout();
+    }
+
+    public void setSegmentThumbColor(int color, int shadowColor) {
+        if (segmentThumbColor != color || segmentThumbShadowColor != shadowColor) {
+            segmentThumbColor = color;
+            segmentThumbShadowColor = shadowColor;
+            invalidate();
+        }
+    }
+
+    private final Paint segmentThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF segmentThumbRect = new RectF();
+
+    private void drawSegmentThumb(Canvas canvas, float l, float r) {
+        final int inset = dp(4);
+        segmentThumbRect.set(getPaddingLeft() + l + inset, getPaddingTop() + inset, getPaddingLeft() + r - inset, getMeasuredHeight() - getPaddingBottom() - inset);
+        segmentThumbPaint.setColor(Theme.multAlpha(segmentThumbColor, tabsContainer.getAlpha()));
+        if (Color.alpha(segmentThumbShadowColor) == 0) {
+            segmentThumbPaint.clearShadowLayer();
+        } else {
+            segmentThumbPaint.setShadowLayer(AndroidUtilities.dpf2(3), 0, AndroidUtilities.dpf2(1), Theme.multAlpha(segmentThumbShadowColor, tabsContainer.getAlpha()));
+        }
+        canvas.drawRoundRect(segmentThumbRect, segmentThumbRadius, segmentThumbRadius, segmentThumbPaint);
+    }
+
     public ScrollSlidingTextTabStrip(Context context) {
         this(context, null);
     }
@@ -468,7 +506,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             AndroidUtilities.lerp(prevRect, rect, rectT, rect);
         }
 
-        final float r = rect.height() / 2;
+        final float r = segmented ? segmentRadius : rect.height() / 2;
         clipPath.rewind();
         clipPath.addRoundRect(rect, r, r, Path.Direction.CW);
 
@@ -615,6 +653,16 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         scrollTo(pageId, idToPosition.get(pageId), null);
     }
 
+    /** The tags and the text colours of the tabs as the current position says, without an animation. */
+    private void updateTabsSelection() {
+        for (int a = 0; a < tabsContainer.getChildCount(); a++) {
+            final TextView tab = (TextView) tabsContainer.getChildAt(a);
+            final int key = currentPosition == a ? activeTextColorKey : unactiveTextColorKey;
+            tab.setTag(key);
+            tab.setTextColor(processColor(Theme.getColor(key, resourcesProvider)));
+        }
+    }
+
     public void finishAddingTabs() {
         int count = tabsContainer.getChildCount();
         for (int a = 0; a < count; a++) {
@@ -723,7 +771,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     private boolean isOpen = true;
     public void setOpen(boolean open) {
-        if (open == isOpen) return;
+        if (open == isOpen || segmented) return;
 
         isOpen = open;
 
@@ -744,6 +792,15 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (child == tabsContainer && segmented) {
+            float l = indicatorX + indicatorXAnimationDx;
+            final View current = tabsContainer.getChildAt(currentPosition);
+            if (reordering && current != null) {
+                l += current.getTranslationX();
+            }
+            drawSegmentThumb(canvas, l, l + indicatorWidth + indicatorWidthAnimationDx);
+            return super.drawChild(canvas, child, drawingTime);
+        }
         if (child == tabsContainer) {
             final boolean result = super.drawChild(canvas, child, drawingTime);
 
@@ -780,14 +837,25 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        final int width = MeasureSpec.getSize(widthMeasureSpec) - dp(22);
+        final int width = MeasureSpec.getSize(widthMeasureSpec) - (segmented ? getPaddingLeft() + getPaddingRight() + dp(14) : dp(22));
         final int count = tabsContainer.getChildCount();
+        boolean equalSegments = segmented && count > 0;
+        for (int a = 0; a < count && equalSegments; a++) {
+            equalSegments = positionToWidth.get(a) - dp(16) <= width / count;
+        }
         for (int a = 0; a < count; a++) {
             final View child = tabsContainer.getChildAt(a);
             final LinearLayout.LayoutParams layoutParams = (LinearLayout.LayoutParams) child.getLayoutParams();
             float prevWeight = layoutParams.weight;
             int prevWidth = layoutParams.width;
-            if (useMinimalWidth) {
+            if (segmented) {
+                // a short name has to leave a pill too; the thumb is 4dp narrower than the tab on each side
+                child.setMinimumWidth(equalSegments ? 0 : dp(FilterTabsView.SEGMENT_TAB_MIN_WIDTH + 8));
+            }
+            if (equalSegments) {
+                layoutParams.weight = 1.0f / count;
+                layoutParams.width = 0;
+            } else if (useMinimalWidth) {
                 layoutParams.weight = 0;
                 layoutParams.width = positionToWidth.get(a);
             } else if (allTextWidth > width) {
@@ -811,7 +879,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             }
         }
         float weightSum = tabsContainer.getWeightSum();
-        if (count == 1 || allTextWidth > width) {
+        if (!equalSegments && (count == 1 || allTextWidth > width)) {
             tabsContainer.setWeightSum(0.0f);
         } else {
             tabsContainer.setWeightSum(1.0f);
@@ -869,6 +937,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 AndroidUtilities.cancelRunOnUIThread(animationRunnable);
                 animatingIndicator = false;
                 setEnabled(true);
+                // the thumb goes to the new tab at once, the texts have to go with it
+                updateTabsSelection();
                 if (delegate != null) {
                     delegate.onPageScrolled(1.0f);
                 }

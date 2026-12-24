@@ -56,6 +56,7 @@ import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.ThemePreviewActivity;
 import org.telegram.ui.bots.AffiliateProgramFragment;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -76,6 +77,7 @@ public class PremiumFeatureBottomSheet extends BottomSheet implements Notificati
     int contentHeight;
 
     private FrameLayout buttonContainer;
+    private OfficialAppNote purchaseNote;
     FrameLayout closeLayout;
     boolean enterAnimationIsRunning;
     SvgHelper.SvgDrawable svgIcon;
@@ -448,7 +450,13 @@ public class PremiumFeatureBottomSheet extends BottomSheet implements Notificati
 
         buttonContainer.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, 16, 0, 16, 0));
         ThemeBind.backgroundColor(buttonContainer, Theme.key_dialogBackground, resourcesProvider);
-        linearLayout.addView(buttonContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, Gravity.BOTTOM));
+        linearLayout.addView(buttonContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, OfficialAppNote.needed() ? LayoutHelper.WRAP_CONTENT : 68, Gravity.BOTTOM));
+        if (OfficialAppNote.needed()) {
+            ((FrameLayout.LayoutParams) premiumButtonView.getLayoutParams()).topMargin = dp(10);
+            ((FrameLayout.LayoutParams) premiumButtonView.getLayoutParams()).bottomMargin = dp(10);
+            purchaseNote = new OfficialAppNote(getContext(), R.string.MaktubPurchasePremium, resourcesProvider);
+            buttonContainer.addView(purchaseNote, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 8, 10, 8, 10));
+        }
 
         if (startType == PremiumPreviewFragment.FEATURE_GIFTS) {
             premiumButtonView.setOverlayText(replaceUnderstood(getString(R.string.Understood)), true, false);
@@ -564,7 +572,18 @@ public class PremiumFeatureBottomSheet extends BottomSheet implements Notificati
         return this;
     }
 
+    /** The button stays where it buys nothing: "OK" with Premium, "Understood" for gifts and "About Telegram Premium". */
+    private void updatePurchaseNote() {
+        if (purchaseNote == null) {
+            return;
+        }
+        final boolean note = !forceAbout && startType != PremiumPreviewFragment.FEATURE_GIFTS && !UserConfig.getInstance(currentAccount).isPremium();
+        purchaseNote.setVisibility(note ? View.VISIBLE : View.GONE);
+        premiumButtonView.setVisibility(note ? View.GONE : View.VISIBLE);
+    }
+
     private void setButtonText() {
+        updatePurchaseNote();
         if (forceAbout) {
             premiumButtonView.buttonTextView.setText(LocaleController.getString(R.string.AboutTelegramPremium));
         } else if (onlySelectedType) {
@@ -663,6 +682,7 @@ public class PremiumFeatureBottomSheet extends BottomSheet implements Notificati
         if (id == NotificationCenter.billingProductDetailsUpdated || id == NotificationCenter.premiumPromoUpdated) {
             setButtonText();
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
+            updatePurchaseNote();
             if (UserConfig.getInstance(currentAccount).isPremium()) {
                 premiumButtonView.setOverlayText(LocaleController.getString(R.string.OK), false, true);
             } else {

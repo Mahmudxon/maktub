@@ -8,6 +8,10 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.chat.MaktubChatBackground;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.tablet.MaktubTablet;
+import org.telegram.ui.maktub.MaktubPreview;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -570,6 +574,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         LiteMode.addOnPowerSaverAppliedListener(onPowerSaverCallback = this::onPowerSaver);
         if (actionBarLayout.getFragmentStack().isEmpty() && (layersActionBarLayout == null || layersActionBarLayout.getFragmentStack().isEmpty())) {
+            MaktubPreview.seed(getIntent(), currentAccount);
             if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
                 actionBarLayout.addFragmentToStack(getClientNotActivatedFragment());
             } else {
@@ -958,14 +963,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         });
                     }
+                    MaktubTablet.update(!tabletFullSize, width - insets.left - insets.right);
+                    int emptyPaneWidth = width;
+                    MaktubTablet.clip(rightActionBarLayout.getView(), !tabletFullSize, insets.top, insets.bottom);
+                    MaktubTablet.clip(backgroundTablet, !tabletFullSize, insets.top, insets.bottom);
                     if (!tabletFullSize) {
                         final int leftWidth = AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right);
-                        actionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(leftWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                        emptyPaneWidth = width - leftWidth;
+                        actionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(leftWidth - dp(MaktubTablet.GAP) * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                         rightActionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(width - leftWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     } else {
                         actionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     }
-                    backgroundTablet.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                    backgroundTablet.measure(MeasureSpec.makeMeasureSpec(emptyPaneWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     shadowTablet.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     layersActionBarLayout.getView().measure(
                         MeasureSpec.makeMeasureSpec(Math.min(dp(500), width - dp(16)), MeasureSpec.EXACTLY),
@@ -980,7 +990,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     final int width = getMeasuredWidth();
                     final int height = getMeasuredHeight();
                     if (!tabletFullSize) {
-                        final int leftWidth = AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right);
+                        final int leftWidth = AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right) - dp(MaktubTablet.GAP);
                         actionBarLayout.getView().layout(0, 0, actionBarLayout.getView().getMeasuredWidth(), actionBarLayout.getView().getMeasuredHeight());
                         rightActionBarLayout.getView().layout(leftWidth, 0, leftWidth + rightActionBarLayout.getView().getMeasuredWidth(), rightActionBarLayout.getView().getMeasuredHeight());
                     } else {
@@ -989,16 +999,24 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     final int x = (width - layersActionBarLayout.getView().getMeasuredWidth()) / 2;
                     final int y = insets.top + dp(8);
                     layersActionBarLayout.getView().layout(x, y, x + layersActionBarLayout.getView().getMeasuredWidth(), y + layersActionBarLayout.getView().getMeasuredHeight());
-                    backgroundTablet.layout(0, 0, backgroundTablet.getMeasuredWidth(), backgroundTablet.getMeasuredHeight());
+                    final int emptyPaneLeft = tabletFullSize ? 0 : AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right) - dp(MaktubTablet.GAP);
+                    backgroundTablet.layout(emptyPaneLeft, 0, emptyPaneLeft + backgroundTablet.getMeasuredWidth(), backgroundTablet.getMeasuredHeight());
                     shadowTablet.layout(0, 0, shadowTablet.getMeasuredWidth(), shadowTablet.getMeasuredHeight());
                 }
 
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
+                    if (!tabletFullSize) {
+                        canvas.drawColor(MaktubTokens.color(MaktubTokens.PAGE, Theme.isCurrentThemeDark()));
+                    }
                     if (layersActionBarLayout != null) {
                         layersActionBarLayout.parentDraw(this, canvas);
                     }
                     super.dispatchDraw(canvas);
+                    if (!tabletFullSize && statusBarScrim) {
+                        // a dark screen at the left has made the icons white: a shade under those over the light pane
+                        MaktubTablet.drawStatusBarScrim(canvas, actionBarLayout.getView().getRight(), getWidth(), insets.top);
+                    }
                 }
             };
             if (i != -1) {
@@ -1024,6 +1042,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             compactBackground = new ColorDrawable(color);
                         }
                         return compactBackground;
+                    }
+                    if (MaktubChatBackground.isUsed()) {
+                        return MaktubChatBackground.get(Theme.isCurrentThemeDark());
                     }
                     return super.getNewDrawable();
                 }
@@ -1110,11 +1131,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         FloatingDebugController.setActive(this, SharedConfig.isFloatingDebugActive, false);
     }
 
-    public void addOnUserLeaveHintListener(Runnable callback) {
+    public void addUserLeaveHintListener(Runnable callback) {
         onUserLeaveHintListeners.add(callback);
     }
 
-    public void removeOnUserLeaveHintListener(Runnable callback) {
+    public void removeUserLeaveHintListener(Runnable callback) {
         onUserLeaveHintListeners.remove(callback);
     }
 
@@ -1140,6 +1161,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private void checkSystemBarColors(boolean useCurrentFragment) {
         checkSystemBarColors(useCurrentFragment, true, !isNavigationBarColorFrozen);
     }
+
+    private boolean statusBarScrim;
 
     private void checkSystemBarColors(boolean checkStatusBar, boolean checkNavigationBar) {
         checkSystemBarColors(false, checkStatusBar, checkNavigationBar);
@@ -1176,6 +1199,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     enable = ColorUtils.calculateLuminance(color) > 0.7f;
                 }
                 AndroidUtilities.setLightStatusBar(this, enable);
+                if (statusBarScrim != (!enable && !Theme.isCurrentThemeDark())) {
+                    statusBarScrim = !statusBarScrim;
+                    if (launchLayout != null) {
+                        launchLayout.invalidate();
+                    }
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && checkNavigationBar && (!useCurrentFragment || currentFragment == null || !currentFragment.isInPreviewMode())) {
                 int color = currentFragment != null && useCurrentFragment ? currentFragment.getNavigationBarColor() : Theme.getColor(Theme.key_windowBackgroundGray, null, true);
@@ -2925,9 +2954,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
+                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.uz.maktub.messenger.android.call")) {
                                                 audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
+                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.uz.maktub.messenger.android.call.video")) {
                                                 videoCallUser = true;
                                             }
                                         }
@@ -5411,88 +5440,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }));
             }
         } else if (theme != null) {
-            cancelRunnable = () -> {
-                loadingThemeFileName = null;
-                loadingThemeWallpaperName = null;
-                loadingThemeWallpaper = null;
-                loadingThemeInfo = null;
-                loadingThemeProgressDialog = null;
-                loadingTheme = null;
-
-                if (progress != null) {
-                    progress.end();
-                }
-            };
-            TL_account.getTheme req = new TL_account.getTheme();
-            req.format = "android";
-            TLRPC.TL_inputThemeSlug inputThemeSlug = new TLRPC.TL_inputThemeSlug();
-            inputThemeSlug.slug = theme;
-            req.theme = inputThemeSlug;
-            requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                int notFound = 2;
-                if (response instanceof TLRPC.TL_theme) {
-                    TLRPC.TL_theme t = (TLRPC.TL_theme) response;
-                    TLRPC.ThemeSettings settings = null;
-                    if (t.settings.size() > 0) {
-                        settings = t.settings.get(0);
-                    }
-                    if (settings != null) {
-                        String key = Theme.getBaseThemeKey(settings);
-                        Theme.ThemeInfo info = Theme.getTheme(key);
-                        if (info != null) {
-                            TLRPC.TL_wallPaper object;
-                            if (settings.wallpaper instanceof TLRPC.TL_wallPaper) {
-                                object = (TLRPC.TL_wallPaper) settings.wallpaper;
-                                File path = FileLoader.getInstance(currentAccount).getPathToAttach(object.document, true);
-                                if (!path.exists()) {
-                                    loadingThemeProgressDialog = progressDialog;
-                                    loadingThemeAccent = true;
-                                    loadingThemeInfo = info;
-                                    loadingTheme = t;
-                                    loadingThemeWallpaper = object;
-                                    loadingThemeWallpaperName = FileLoader.getAttachFileName(object.document);
-                                    FileLoader.getInstance(currentAccount).loadFile(object.document, object, FileLoader.PRIORITY_NORMAL, 1);
-                                    return;
-                                }
-                            } else {
-                                object = null;
-                            }
-                            try {
-                                dismissLoading.run();
-                            } catch (Exception e) {
-                                FileLog.e(e);
-                            }
-                            notFound = 0;
-                            openThemeAccentPreview(t, object, info);
-                        } else {
-                            notFound = 1;
-                        }
-                    } else if (t.document != null) {
-                        loadingThemeAccent = false;
-                        loadingTheme = t;
-                        loadingThemeFileName = FileLoader.getAttachFileName(loadingTheme.document);
-                        loadingThemeProgressDialog = progressDialog;
-                        FileLoader.getInstance(currentAccount).loadFile(loadingTheme.document, t, FileLoader.PRIORITY_NORMAL, 1);
-                        notFound = 0;
-                    } else {
-                        notFound = 1;
-                    }
-                } else if (error != null && "THEME_FORMAT_INVALID".equals(error.text)) {
-                    notFound = 1;
-                }
-                if (notFound != 0) {
-                    try {
-                        dismissLoading.run();
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    if (notFound == 1) {
-                        showAlertDialog(AlertsCreator.createSimpleAlert(LaunchActivity.this, LocaleController.getString(R.string.Theme), LocaleController.getString(R.string.ThemeNotSupported)));
-                    } else {
-                        showAlertDialog(AlertsCreator.createSimpleAlert(LaunchActivity.this, LocaleController.getString(R.string.Theme), LocaleController.getString(R.string.ThemeNotFound)));
-                    }
-                }
-            }));
+            try {
+                dismissLoading.run();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            showAlertDialog(AlertsCreator.createSimpleAlert(LaunchActivity.this, LocaleController.getString(R.string.Theme), LocaleController.getString(R.string.MaktubThemesNotSupported)));
         } else if (channelId != null && (messageId != null || isBoost)) {
             if (threadId != null) {
                 TLRPC.Chat chat = MessagesController.getInstance(intentAccount).getChat(channelId);

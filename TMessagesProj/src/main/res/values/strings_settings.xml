@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubEditProfile">Edit profile</string>
+    <string name="MaktubSettingsPrivacyInfo">Passcode, two-step verification</string>
+    <string name="MaktubSettingsNotificationsInfo">Sound, groups, calls</string>
+    <string name="MaktubSettingsDataInfo">Automatic download, cache</string>
+    <string name="MaktubSettingsChatInfo">Theme, text size, background</string>
+    <string name="MaktubActiveSessions_one">%1$d active session</string>
+    <string name="MaktubActiveSessions_other">%1$d active sessions</string>
+    <string name="MaktubAdPrivacy">Ad privacy</string>
+    <string name="MaktubAdPrivacyInfo">Change your choices about ads</string>
+    <string name="MaktubStickersAndReaction">Stickers and reaction</string>
+    <string name="MaktubWebsites_one">%1$d website</string>
+    <string name="MaktubWebsites_other">%1$d websites</string>
+    <string name="MaktubPeople_one">%1$d person</string>
+    <string name="MaktubPeople_other">%1$d people</string>
+</resources>

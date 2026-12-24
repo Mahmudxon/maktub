@@ -11,7 +11,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
-import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.transition.ChangeBounds;
@@ -33,6 +32,8 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.calls.CallStyle;
+import org.telegram.ui.maktub.entry.EntryStyle;
 
 public class EndCloseLayout extends FrameLayout {
     private final EndCloseView endCloseView;
@@ -43,7 +44,7 @@ public class EndCloseLayout extends FrameLayout {
         super(context);
         setWillNotDraw(false);
         endCloseView = new EndCloseView(context);
-        this.addView(endCloseView, LayoutHelper.createFrame(52, 52, Gravity.RIGHT));
+        this.addView(endCloseView, LayoutHelper.createFrame(CallStyle.endSize(), CallStyle.endSize(), CallStyle.isGrid() ? Gravity.CENTER_HORIZONTAL : Gravity.RIGHT));
 
         transitionSet = new TransitionSet();
         transitionSet.setOrdering(TransitionSet.ORDERING_TOGETHER);
@@ -149,9 +150,9 @@ public class EndCloseLayout extends FrameLayout {
         }
 
         endCloseView.closeTextAlpha = 255;
-        endCloseView.backColor = 0xFFffffff;
+        endCloseView.backColor = CallStyle.active();
         endCloseView.callDeclineAlpha = 0;
-        endCloseView.round = AndroidUtilities.dp(8);
+        endCloseView.round = AndroidUtilities.dp(EntryStyle.buttonRadius());
         ViewGroup.LayoutParams lp = endCloseView.getLayoutParams();
         lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
         endCloseView.setLayoutParams(lp);
@@ -161,13 +162,12 @@ public class EndCloseLayout extends FrameLayout {
     static class EndCloseView extends View {
         private Drawable rippleDrawable;
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint textPaintMask = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF backgroundRect = new RectF();
         private final Drawable callDeclineDrawable;
         private final String closeText;
-        public int backColor = 0xFFf4606c;
-        public int round = AndroidUtilities.dp(26);
+        public int backColor = CallStyle.end();
+        public int round = AndroidUtilities.dp(CallStyle.endSize()) / 2;
         public int callDeclineAlpha = 255;
         public int closeTextAlpha = 0;
 
@@ -175,15 +175,10 @@ public class EndCloseLayout extends FrameLayout {
             super(context);
             callDeclineDrawable = ContextCompat.getDrawable(getContext(), R.drawable.calls_decline).mutate();
             callDeclineDrawable.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
-            textPaintMask.setTextSize(AndroidUtilities.dp(18));
-            textPaintMask.setTypeface(AndroidUtilities.bold());
-            textPaintMask.setTextAlign(Paint.Align.CENTER);
-            textPaintMask.setColor(0xff000000);
-            textPaintMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
             textPaint.setTextSize(AndroidUtilities.dp(18));
             textPaint.setTypeface(AndroidUtilities.bold());
             textPaint.setTextAlign(Paint.Align.CENTER);
-            textPaint.setColor(Color.BLACK);
+            textPaint.setColor(CallStyle.onActive());
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             setClickable(true);
             closeText = LocaleController.getString(R.string.Close);
@@ -233,10 +228,7 @@ public class EndCloseLayout extends FrameLayout {
             callDeclineDrawable.setAlpha(callDeclineAlpha);
             callDeclineDrawable.draw(canvas);
 
-            textPaintMask.setAlpha(closeTextAlpha);
-            int maxDarkAlpha = (int) (255 * 0.15f);
-            textPaint.setAlpha(maxDarkAlpha * (closeTextAlpha / 255));
-            canvas.drawText(closeText, cx, cy + AndroidUtilities.dp(6), textPaintMask);
+            textPaint.setAlpha(closeTextAlpha);
             canvas.drawText(closeText, cx, cy + AndroidUtilities.dp(6), textPaint);
 
             if (rippleDrawable == null) {

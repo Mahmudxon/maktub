@@ -19,6 +19,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.maktub.profile.MaktubProfileHeader;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
 import org.telegram.utils.glass.GlassEngine;
@@ -443,7 +444,7 @@ public final class ProfileButtonsGlass {
                 canvas.restore();
             } else {
                 fillPaint.setShader(null);
-                fillPaint.setColor(Theme.multAlpha(buttonColor, alpha));
+                fillPaint.setColor(Theme.multAlpha(this == headerSource ? MaktubProfileHeader.headerButtonColor(Theme.isCurrentThemeDark()) : buttonColor, alpha));
                 canvas.drawRect(left - outset, top - outset, right + outset, bottom + outset, fillPaint);
             }
         }

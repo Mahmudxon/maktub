@@ -45,6 +45,12 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
+import org.telegram.ui.maktub.profile.MaktubFieldLayout;
+import org.telegram.ui.maktub.group.MaktubSegmentsView;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
@@ -64,7 +70,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SectionsScrollView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
-import org.telegram.ui.Components.SlideChooseView;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stories.recorder.KeyboardNotifier;
 
@@ -78,8 +83,9 @@ public class LinkEditActivity extends BaseFragment {
     private int type;
 
     private final long chatId;
-    private SlideChooseView usesChooseView;
-    private SlideChooseView timeChooseView;
+    private MaktubSegmentsView usesChooseView;
+    private MaktubSegmentsView timeChooseView;
+    private View usesField;
 
     TLRPC.TL_chatInviteExported inviteToEdit;
     private TextCheckCell approveCell;
@@ -140,6 +146,7 @@ public class LinkEditActivity extends BaseFragment {
         } else if (type == EDIT_TYPE) {
             simpleActionBar.setTitle(getString(R.string.EditLink));
         }
+        simpleActionBar.setLargeTitle(false);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -234,12 +241,16 @@ public class LinkEditActivity extends BaseFragment {
         timeHeaderCell = new HeaderCell(context);
         timeHeaderCell.setText(getString(R.string.LimitByPeriod));
         linearLayout.addView(timeHeaderCell);
-        timeChooseView = new SlideChooseView(context);
+        timeChooseView = new MaktubSegmentsView(context, resourceProvider);
         linearLayout.addView(timeChooseView);
         timeEditText = new TextView(context);
-        timeEditText.setPadding(dp(22), 0, dp(22), 0);
+        timeEditText.setPadding(dp(MaktubTokens.cardPadding()), 0, dp(MaktubTokens.cardPadding()), 0);
+        timeEditText.setTypeface(MaktubRows.titleTypeface());
+        timeEditText.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            MaktubIcons.create("M5 6.5h14A1.5 1.5 0 0 1 20.5 8v11A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8 4v4M16 4v4", 24, 1.8f, getThemedColor(Theme.key_windowBackgroundWhiteBlackText)), null, null, null);
+        timeEditText.setCompoundDrawablePadding(dp(MaktubTokens.cardPadding() - 4));
         timeEditText.setGravity(Gravity.CENTER_VERTICAL);
-        timeEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        timeEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubTokens.textRowTitle());
         timeEditText.setHint(getString(R.string.TimeLimitHint));
         timeEditText.setOnClickListener(view -> AlertsCreator.createDatePickerDialog(context, getString(R.string.ExpireAfter), getString(R.string.SetTimeLimit), -1, (notify, scheduleDate, scheduleRepeatPeriod) -> chooseDate(scheduleDate)));
 
@@ -252,7 +263,7 @@ public class LinkEditActivity extends BaseFragment {
             }
         });
         resetDates();
-        linearLayout.addView(timeEditText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+        linearLayout.addView(timeEditText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
 
         divider = new TextInfoPrivacyCell(context, 12, resourceProvider);
         divider.setText(getString(R.string.TimeLimitHelp));
@@ -261,7 +272,7 @@ public class LinkEditActivity extends BaseFragment {
         usesHeaderCell = new HeaderCell(context);
         usesHeaderCell.setText(getString(R.string.LimitNumberOfUses));
         linearLayout.addView(usesHeaderCell);
-        usesChooseView = new SlideChooseView(context);
+        usesChooseView = new MaktubSegmentsView(context, resourceProvider);
         usesChooseView.setCallback(index -> {
             usesEditText.clearFocus();
             ignoreSet = true;
@@ -284,7 +295,9 @@ public class LinkEditActivity extends BaseFragment {
                 return super.onTouchEvent(event);
             }
         };
-        usesEditText.setPadding(dp(22), 0, dp(22), 0);
+        usesEditText.setPadding(dp(MaktubFieldLayout.TEXT_PADDING), 0, dp(MaktubFieldLayout.TEXT_PADDING), dp(4));
+        usesEditText.setBackground(null);
+        usesEditText.setMinHeight(dp(30));
         usesEditText.setGravity(Gravity.CENTER_VERTICAL);
         usesEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         usesEditText.setHint(getString(R.string.UsesLimitHint));
@@ -324,7 +337,9 @@ public class LinkEditActivity extends BaseFragment {
                 }
             }
         });
-        linearLayout.addView(usesEditText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+        usesField = new MaktubFieldLayout(context, usesEditText, getString(R.string.MaktubLinkOtherLimit), false, true, true, resourceProvider);
+        ThemeBind.backgroundColor(usesField, Theme.key_windowBackgroundWhite);
+        linearLayout.addView(usesField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         dividerUses = new TextInfoPrivacyCell(context, 12, resourceProvider);
         dividerUses.setText(getString(R.string.UsesLimitHelp));
@@ -502,14 +517,16 @@ public class LinkEditActivity extends BaseFragment {
         nameEditText.setCursorVisible(false);
         nameEditText.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(32) });
         nameEditText.setGravity(Gravity.CENTER_VERTICAL);
-        nameEditText.setHint(getString(R.string.LinkNameHint));
-        ThemeBind.hintTextColor(nameEditText, Theme.key_windowBackgroundWhiteGrayText);
         nameEditText.setLines(1);
-        nameEditText.setPadding(dp(22), 0, dp(22), 0);
+        nameEditText.setPadding(dp(MaktubFieldLayout.TEXT_PADDING), 0, dp(MaktubFieldLayout.TEXT_PADDING), dp(4));
+        nameEditText.setBackground(null);
+        nameEditText.setMinHeight(dp(30));
         nameEditText.setSingleLine();
         ThemeBind.textColor(nameEditText, Theme.key_windowBackgroundWhiteBlackText);
         nameEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        linearLayout.addView(nameEditText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+        final View nameField = new MaktubFieldLayout(context, nameEditText, getString(R.string.LinkNameHint), true, true, true, resourceProvider);
+        ThemeBind.backgroundColor(nameField, Theme.key_windowBackgroundWhite);
+        linearLayout.addView(nameField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         dividerName = new TextInfoPrivacyCell(context, 12, resourceProvider);
         dividerName.setText(getString(R.string.LinkNameHelp));
@@ -550,8 +567,6 @@ public class LinkEditActivity extends BaseFragment {
         ThemeBind.backgroundColor(timeEditText, Theme.key_windowBackgroundWhite);
         ThemeBind.backgroundColor(usesHeaderCell, Theme.key_windowBackgroundWhite);
         ThemeBind.backgroundColor(usesChooseView, Theme.key_windowBackgroundWhite);
-        ThemeBind.backgroundColor(usesEditText, Theme.key_windowBackgroundWhite);
-        ThemeBind.backgroundColor(nameEditText, Theme.key_windowBackgroundWhite);
 
         //buttonTextView.setOnClickListener(this::onCreateClicked);
         //buttonTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
@@ -561,10 +576,11 @@ public class LinkEditActivity extends BaseFragment {
         ThemeBind.hintTextColor(usesEditText, Theme.key_windowBackgroundWhiteGrayText);
 
         ThemeBind.textColor(timeEditText, Theme.key_windowBackgroundWhiteBlackText);
-        ThemeBind.hintTextColor(timeEditText, Theme.key_windowBackgroundWhiteGrayText);
+        ThemeBind.hintTextColor(timeEditText, Theme.key_windowBackgroundWhiteBlackText);
 
         usesEditText.setCursorVisible(false);
         setInviteToEdit(inviteToEdit);
+        MaktubSaveButton.attach(this, contentView, scrollView, createTextView, getString(type == CREATE_TYPE ? R.string.Create : R.string.Save), () -> onCreateClicked(createTextView));
 
         contentView.setClipChildren(false);
         scrollView.setClipChildren(false);
@@ -891,7 +907,7 @@ public class LinkEditActivity extends BaseFragment {
     private void setUsesVisible(boolean isVisible) {
         usesHeaderCell.setVisibility(isVisible ? View.VISIBLE : View.GONE);
         usesChooseView.setVisibility(isVisible ? View.VISIBLE : View.GONE);
-        usesEditText.setVisibility(isVisible ? View.VISIBLE : View.GONE);
+        usesField.setVisibility(isVisible ? View.VISIBLE : View.GONE);
         dividerUses.setVisibility(isVisible ? View.VISIBLE : View.GONE);
     }
 
@@ -947,7 +963,7 @@ public class LinkEditActivity extends BaseFragment {
             ThemeBind.hintTextColor(usesEditText, Theme.key_windowBackgroundWhiteGrayText);
 
             ThemeBind.textColor(timeEditText, Theme.key_windowBackgroundWhiteBlackText);
-            ThemeBind.hintTextColor(timeEditText, Theme.key_windowBackgroundWhiteGrayText);
+            ThemeBind.hintTextColor(timeEditText, Theme.key_windowBackgroundWhiteBlackText);
             // buttonTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
             if (revokeLink != null) {
                 ThemeBind.textColor(revokeLink.getTextView(), Theme.key_text_RedRegular);

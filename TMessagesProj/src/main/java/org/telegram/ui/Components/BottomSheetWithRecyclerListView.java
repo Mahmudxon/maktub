@@ -557,6 +557,11 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
         this.editTextEmoji = editTextEmoji;
     }
 
+    /** The empty space over the content; a sheet with little content may ask for more to stay at the bottom. */
+    protected int getTopPaddingHeight(int contentHeight) {
+        return (int) (contentHeight * topPadding);
+    }
+
     private class PaddingView extends View {
 
         public PaddingView(Context context) {
@@ -570,7 +575,7 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
             if (contentHeight == 0) {
                 h = dp(300);
             } else {
-                h = (int) (contentHeight * topPadding);
+                h = getTopPaddingHeight(contentHeight);
             }
             h -= headerTotalHeight - headerHeight - headerPaddingTop - headerPaddingBottom;
             if (h < 1) {

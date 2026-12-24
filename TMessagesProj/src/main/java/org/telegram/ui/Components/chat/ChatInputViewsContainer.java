@@ -23,6 +23,8 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
 import org.telegram.ui.Components.inset.WindowInsetsProvider;
+import org.telegram.ui.Components.ChatActivityEnterView;
+import org.telegram.ui.maktub.chat.MaktubChatInput;
 
 public class ChatInputViewsContainer extends FrameLayout implements Theme.Colorable {
     public static final int INPUT_BUBBLE_RADIUS = 22;
@@ -89,7 +91,42 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
-        blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        blurredBackgroundDrawable.setRadius(dp(MaktubChatInput.height()) / 2f);
+    }
+
+    /** The round glass of the attach button to the left of the pill (One UI). */
+    private BlurredBackgroundDrawable leftCircleDrawable;
+    private ChatActivityEnterView enterView;
+    private float messageInputFactor;
+
+    public void setLeftCircleDrawable(BlurredBackgroundDrawable drawable) {
+        leftCircleDrawable = drawable;
+        drawable.setPadding(dp(7));
+        drawable.setRadius(dp(MaktubChatInput.height()) / 2f);
+    }
+
+    public void setEnterView(ChatActivityEnterView enterView) {
+        this.enterView = enterView;
+    }
+
+    /** 1 while the bar holds the message field, 0 while it holds one wide button: the pill leaves room for the circles. */
+    public void setMessageInputFactor(float factor) {
+        if (messageInputFactor != factor) {
+            messageInputFactor = factor;
+            invalidate();
+        }
+    }
+
+    private float attachFactor() {
+        return leftCircleDrawable == null || enterView == null ? 0 : messageInputFactor * enterView.getMaktubAttachAlpha();
+    }
+
+    private int pillLeft() {
+        return Math.round(inputBubbleOffsetLeft + dp(MaktubChatInput.side() - 7) + dp(MaktubChatInput.outsideLeft()) * attachFactor());
+    }
+
+    private int pillRight() {
+        return Math.round(inputBubbleOffsetRight + dp(MaktubChatInput.side() - 7) + dp(MaktubChatInput.outsideRight()) * messageInputFactor);
     }
 
     public void setUnderKeyboardBackgroundDrawable(BlurredBackgroundDrawable drawable) {
@@ -105,6 +142,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void updateColors() {
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
+        }
+        if (leftCircleDrawable != null) {
+            leftCircleDrawable.updateColors();
         }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
@@ -276,9 +316,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
 
         tmpRect.set(
-            Math.round(inputBubbleOffsetLeft),
+            pillLeft(),
             0,
-            getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
+            getMeasuredWidth() - pillRight(),
             inputBubbleHeightRound
         );
         tmpRect.inset(0, -dp(7));
@@ -287,6 +327,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
+        final float attach = attachFactor();
+        if (drawInputBackground && attach > 0) {
+            final int left = dp(MaktubChatInput.side() - 7), size = dp(MaktubChatInput.height()) + dp(14);
+            leftCircleDrawable.setBounds(left, tmpRect.bottom - size, left + size, tmpRect.bottom);
+            leftCircleDrawable.setAlpha((int) (blurredBackgroundDrawable.getAlpha() * attach));
+            leftCircleDrawable.draw(canvas);
+        }
         if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content
             dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }

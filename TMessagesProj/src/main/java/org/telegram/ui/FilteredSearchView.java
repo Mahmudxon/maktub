@@ -1041,7 +1041,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     break;
                 case 2:
                     view = new GraySectionCell(mContext);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite) & 0xf2ffffff);
                     break;
                 case 1:
                 default:
@@ -1278,7 +1278,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
         public View getSectionHeaderView(int section, View view) {
             if (view == null) {
                 view = new GraySectionCell(mContext);
-                view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite) & 0xf2ffffff);
             }
             if (section == 0) {
                 view.setAlpha(0f);
@@ -1419,7 +1419,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
         public View getSectionHeaderView(int section, View view) {
             if (view == null) {
                 view = new GraySectionCell(mContext);
-                view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite) & 0xf2ffffff);
             }
             if (section == 0) {
                 view.setAlpha(0f);

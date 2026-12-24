@@ -1,5 +1,9 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.Utilities.swapItems;
 
@@ -1376,7 +1380,7 @@ public class ViewPagerFixed extends FrameLayout {
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int w = currentTab.getWidth(false, textPaint) + dp(tabMarginDp * 2) + additionalTabWidth;
+                int w = tabContentWidth(currentTab, false) + dp(tabMarginDp * 2) + additionalTabWidth;
                 setMeasuredDimension(w, MeasureSpec.getSize(heightMeasureSpec));
             }
 
@@ -1424,7 +1428,11 @@ public class ViewPagerFixed extends FrameLayout {
                     unreadOtherKey = Theme.key_chats_tabUnreadActiveBackground;
                 }
 
-                if (selectorType == 9) {
+                if (segmentStyle) {
+                    final boolean moving = (animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2);
+                    final float selected = moving ? (currentTab.id == id1 ? animatingIndicatorProgress : 1f - animatingIndicatorProgress) : currentTab.id == id1 ? 1f : 0f;
+                    textPaint.setColor(ColorUtils.blendARGB(segmentColor(MaktubTokens.ON_SURFACE_VARIANT), segmentColor(MaktubSkin.current() == MaktubSkin.DEFAULT ? MaktubTokens.ON_FILL : MaktubTokens.ON_SURFACE), selected));
+                } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
                 } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                     textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
@@ -1786,6 +1794,41 @@ public class ViewPagerFixed extends FrameLayout {
             }
         }
 
+        private boolean segmentStyle;
+        private Paint segmentPaint;
+
+        /** The tabs of a segment: a solid thumb the height of the track, which the parent draws. */
+        public void setSegmentStyle() {
+            segmentStyle = true;
+            segmentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            textPaint.setTextSize(dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 14 : 15));
+            textPaint.setTypeface(MaktubFonts.weight(MaktubSkin.isHyperOs() ? 500 : 600));
+            listView.setSelectorType(0);
+            listView.setSelectorDrawableColor(0);
+            listView.setPadding(dp(4), 0, dp(4), 0);
+            invalidated = true;
+            requestLayout();
+        }
+
+        private void drawSegmentThumb(Canvas canvas, int x, int width, int height) {
+            final float add = dp(tabMarginDp) + additionalTabWidth / 2f; // the thumb is as wide as the tab
+            final float half = height / 2f - dp(4);
+            segmentPaint.setColor(segmentColor(MaktubTokens.THUMB));
+            segmentPaint.setShadowLayer(AndroidUtilities.dpf2(1.5f), 0, AndroidUtilities.dpf2(1), MaktubSkin.current() == MaktubSkin.DEFAULT ? 0x4D000C1E : 0x1C000C1E);
+            AndroidUtilities.rectTmp.set(x - add, height / 2f - half, x + width + add, height / 2f + half);
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(MaktubTokens.radiusSegmentThumb()), dp(MaktubTokens.radiusSegmentThumb()), segmentPaint);
+        }
+
+        /** Without the margins; the tabs of a segment have a least width, see {@link FilterTabsView#SEGMENT_TAB_MIN_WIDTH}. */
+        private int tabContentWidth(Tab tab, boolean store) {
+            final int width = tab.getWidth(store, textPaint);
+            return segmentStyle ? Math.max(dp(FilterTabsView.SEGMENT_TAB_MIN_WIDTH - tabMarginDp * 2), width) : width;
+        }
+
+        private int segmentColor(int token) {
+            return MaktubTokens.color(token, MaktubRows.isDark(resourcesProvider));
+        }
+
         public void setDelegate(TabsViewDelegate filterTabsViewDelegate) {
             delegate = filterTabsViewDelegate;
         }
@@ -1899,7 +1942,7 @@ public class ViewPagerFixed extends FrameLayout {
                 currentPosition = position;
             }
             Tab tab = new Tab(id, text);
-            allTabsWidth += tab.getWidth(true, textPaint) + dp(tabMarginDp * 2);
+            allTabsWidth += tabContentWidth(tab, true) + dp(tabMarginDp * 2);
             tabs.add(tab);
         }
 
@@ -1997,9 +2040,9 @@ public class ViewPagerFixed extends FrameLayout {
         private void updateTabsWidths() {
             positionToX.clear();
             positionToWidth.clear();
-            int xOffset = dp(7);
+            int xOffset = segmentStyle ? listView.getPaddingLeft() : dp(7);
             for (int a = 0, N = tabs.size(); a < N; a++) {
-                int tabWidth = tabs.get(a).getWidth(false, textPaint);
+                int tabWidth = tabContentWidth(tabs.get(a), false);
                 positionToWidth.put(a, tabWidth);
                 positionToX.put(a, xOffset + additionalTabWidth / 2);
                 xOffset += tabWidth + dp(tabMarginDp * 2) + additionalTabWidth;
@@ -2017,7 +2060,7 @@ public class ViewPagerFixed extends FrameLayout {
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-            boolean result = super.drawChild(canvas, child, drawingTime);
+            boolean result = !segmentStyle && super.drawChild(canvas, child, drawingTime);
             if (child == listView) {
                 final int height = getMeasuredHeight();
                 boolean invalidate = false;
@@ -2068,7 +2111,8 @@ public class ViewPagerFixed extends FrameLayout {
                     RecyclerListView.ViewHolder holder = listView.findViewHolderForAdapterPosition(currentPosition);
                     if (holder != null) {
                         TabView tabView = (TabView) holder.itemView;
-                        indicatorWidth = tabView.tabWidth;
+                        // the segment's thumb is drawn before the tabs, which measure their text while drawing
+                        indicatorWidth = segmentStyle ? tabView.getMeasuredWidth() - dp(tabMarginDp * 2) - additionalTabWidth : tabView.tabWidth;
                         indicatorX = (int) (tabView.getX() + (tabView.getMeasuredWidth() - indicatorWidth) / 2);
                     }
                 }
@@ -2086,7 +2130,9 @@ public class ViewPagerFixed extends FrameLayout {
                             indicatorX = (int) AndroidUtilities.lerp(lastDrawnIndicatorX, indicatorX, indicatorProgress2);
                             indicatorWidth = (int) AndroidUtilities.lerp(lastDrawnIndicatorW, indicatorWidth, indicatorProgress2);
                         }
-                        if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                        if (segmentStyle) {
+                            drawSegmentThumb(canvas, indicatorX, indicatorWidth, height);
+                        } else if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
                             final float TAB_INTERNAL_PADDING = 12.5f;
                             final float add = additionalTabWidth / 2f;
                             final int y = height / 2 - dp(14);
@@ -2104,13 +2150,24 @@ public class ViewPagerFixed extends FrameLayout {
                 }
             }
 
+            if (segmentStyle) { // the thumb is solid, it goes under the titles
+                result = super.drawChild(canvas, child, drawingTime);
+            }
+
             return result;
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             if (!tabs.isEmpty()) {
-                int width = MeasureSpec.getSize(widthMeasureSpec) - dp(7) - dp(7);
+                int width = MeasureSpec.getSize(widthMeasureSpec) - (segmentStyle ? listView.getPaddingLeft() + listView.getPaddingRight() : dp(7) + dp(7));
+                if (segmentStyle) {
+                    // the tabs may be older than the style, which changes the text size
+                    allTabsWidth = 0;
+                    for (int a = 0; a < tabs.size(); a++) {
+                        allTabsWidth += tabContentWidth(tabs.get(a), false) + dp(tabMarginDp * 2);
+                    }
+                }
                 int prevWidth = additionalTabWidth;
                 if (tabs.size() == 1 || selectorType == 9 || selectorType == 10) {
                     additionalTabWidth = 0;

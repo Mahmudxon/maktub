@@ -3519,7 +3519,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
     private void checkUi_listPaddings() {
         int pt = ActionBar.getCurrentActionBarHeight();
         updateHeaderOverlayHeight();
-        int pb = showTabs ? AndroidUtilities.dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        int pb = showTabs ? AndroidUtilities.dp(GlassTabView.TABS_HEIGHT_WITH_MARGINS) : 0;
         AndroidUtilities.setViewLayoutMargins(avatarContainer.avatarImageView, 0, mSystemInsets.top + ((ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(42.0f)) / 2), AndroidUtilities.dp(6.0f), 0);
         tabsViewWrapper.setPadding(0, 0, 0, mSystemInsets.bottom);
         if (recyclerListView != null) {

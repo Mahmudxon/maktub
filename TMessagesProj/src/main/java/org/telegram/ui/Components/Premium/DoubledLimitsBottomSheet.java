@@ -31,6 +31,7 @@ import org.telegram.ui.Components.BottomSheetWithRecyclerListView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.PremiumPreviewFragment;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 
@@ -41,6 +42,7 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
     ImageView titleImage;
 
     PremiumButtonView premiumButtonView;
+    private OfficialAppNote purchaseNote;
     PremiumPreviewFragment premiumPreviewFragment;
 
     float titleProgress;
@@ -101,10 +103,30 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
             dismiss();
         });
         recyclerListView.setPadding(0, 0, 0, AndroidUtilities.dp(48 + 24));
+        if (OfficialAppNote.needed()) {
+            purchaseNote = new OfficialAppNote(getContext(), R.string.MaktubPurchasePremium, resourcesProvider);
+            purchaseNote.setMinHeight(AndroidUtilities.dp(72));
+            purchaseNote.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(12), AndroidUtilities.dp(20), AndroidUtilities.dp(12));
+            purchaseNote.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                final int height = b - t;
+                if (purchaseNote.getVisibility() == View.VISIBLE && recyclerListView.getPaddingBottom() != height) {
+                    purchaseNote.post(() -> {
+                        recyclerListView.setPadding(0, 0, 0, height);
+                        divider.getLayoutParams().height = height;
+                        divider.requestLayout();
+                    });
+                }
+            });
+            containerView.addView(purchaseNote, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        }
         bindPremium(UserConfig.getInstance(getCurrentAccount()).isPremium());
     }
 
     private void bindPremium(boolean hasPremium) {
+        if (purchaseNote != null) {
+            purchaseNote.setVisibility(hasPremium ? View.GONE : View.VISIBLE);
+            premiumButtonView.setVisibility(hasPremium ? View.VISIBLE : View.GONE);
+        }
         if (hasPremium) {
             premiumButtonView.setOverlayText(LocaleController.getString(R.string.OK), false, false);
         }

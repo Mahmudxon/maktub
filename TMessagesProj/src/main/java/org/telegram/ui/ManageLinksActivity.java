@@ -54,6 +54,11 @@ import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.group.MaktubLinkIcon;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubIcons;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -707,22 +712,21 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
     @SuppressWarnings("FieldCanBeLocal")
     public class HintInnerCell extends FrameLayout {
 
-        private EmptyView emptyView;
         private TextView messageTextView;
 
         public HintInnerCell(Context context) {
             super(context);
 
-            emptyView = new EmptyView(context);
-            addView(emptyView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 10, 0, 0));
+            final MaktubLinkIcon icon = new MaktubLinkIcon(context);
+            addView(icon, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
 
             messageTextView = new TextView(context);
-            ThemeBind.textColor(messageTextView, Theme.key_chats_message);
-            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteGrayText);
+            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             messageTextView.setGravity(Gravity.CENTER);
             messageTextView.setText(getString(isChannel ? R.string.PrimaryLinkHelpChannel : R.string.PrimaryLinkHelp));
 
-            addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 52, 143, 52, 18));
+            addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 32, MaktubSkin.isOneUi() ? 82 : MaktubSkin.isHyperOs() ? 86 : 120, 32, 12));
         }
 
         @Override
@@ -1032,6 +1036,10 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
         private final static int LINK_STATE_GRAY = 4;
 
         int lastDrawingState;
+        private final int textStart = MaktubSkin.isOneUi() ? 60 : MaktubSkin.isHyperOs() ? 54 : 66;
+        private Drawable icon;
+        private String iconPath;
+        private int iconColor;
 
         private final LinearLayout textLayout;
         private final TextView titleView;
@@ -1064,19 +1072,19 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
 
             textLayout = new LinearLayout(context);
             textLayout.setOrientation(LinearLayout.VERTICAL);
-            addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 64, 0, 30, 0));
+            addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, textStart, 0, 30, 0));
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            MaktubRows.title(titleView);
             ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText);
             titleView.setLines(1);
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             subtitleView = new TextView(context);
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            MaktubRows.subtitle(subtitleView);
             ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText);
-            textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4.33f, 0, 0));
+            textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
 
             optionsView = new ImageView(context);
             optionsView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_ab_other));
@@ -1157,7 +1165,6 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             ThemeBind.selectorBackground(optionsView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1), null, ThemeBind.of(Theme.key_listSelector));
             addView(optionsView, LayoutHelper.createFrame(48, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
 
-            ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite);
             setWillNotDraw(false);
 
             priceLayout = new LinearLayout(context);
@@ -1186,7 +1193,9 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
+            measureChildWithMargins(textLayout, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0);
+            final int height = Math.max(dp(MaktubTokens.rowHeight()), textLayout.getMeasuredHeight() + dp(16));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
             paint2.setStrokeWidth(dp(2));
         }
 
@@ -1197,7 +1206,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             if (invite == null) {
                 return;
             }
-            int cX = dp(32);
+            int cX = dp(MaktubSkin.current() == MaktubSkin.ONEUI || MaktubSkin.current() == MaktubSkin.DEFAULT ? 32 : 28);
             int cY = getMeasuredHeight() / 2;
 
             int drawState;
@@ -1259,15 +1268,22 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
                 color = getColor(drawState, progress);
             }
 
-            paint.setColor(color);
-            canvas.drawCircle(cX, cY, dp(32) / 2f, paint);
+            // the circle is the skin's, what the colour tells is in the ring of the time left and in the icon of a dead link
+            final boolean dark = Theme.isCurrentThemeDark();
+            final boolean circle = MaktubSkin.current() == MaktubSkin.DEFAULT;
+            final boolean dead = invite.expired || invite.revoked;
+            if (circle) {
+                paint.setColor(MaktubTokens.color(dead ? MaktubTokens.FIELD : MaktubTokens.PRIMARY_CONTAINER, dark));
+                canvas.drawCircle(cX, cY, dp(40) / 2f, paint);
+            }
             if (animateHideExpiring || (!invite.expired && invite.expire_date > 0 && !invite.revoked)) {
                 if (animateHideExpiring) {
                     timeProgress = lastDrawExpringProgress;
                 }
 
                 paint2.setColor(color);
-                rectF.set(cX - dp(20), cY - dp(20), cX + dp(20), cY + dp(20));
+                final int ring = dp(circle ? 21 : 17);
+                rectF.set(cX - ring, cY - ring, cX + ring, cY + ring);
 
                 if (animateToStateProgress != 1f && (!hasProgress(animateFromState) || animateHideExpiring)) {
                     canvas.save();
@@ -1290,16 +1306,20 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             if (invite.subscription_pricing != null) {
                 linkIconRevenue.setBounds(cX - dp(12), cY - dp(12), cX + dp(12), cY + dp(12));
                 linkIconRevenue.draw(canvas);
-            } else if (invite.revoked) {
-                linkIconRevoked.setBounds(cX - dp(12), cY - dp(12), cX + dp(12), cY + dp(12));
-                linkIconRevoked.draw(canvas);
             } else {
-                linkIcon.setBounds(cX - dp(12), cY - dp(12), cX + dp(12), cY + dp(12));
-                linkIcon.draw(canvas);
+                final String path = dead ? MaktubLinkIcon.LINK_OFF : MaktubLinkIcon.LINK;
+                final int iconToken = invite.expired && !invite.revoked ? MaktubTokens.ERROR : !circle || dead ? MaktubTokens.ON_SURFACE : MaktubTokens.ON_PRIMARY_CONTAINER;
+                final int newColor = MaktubTokens.color(iconToken, dark);
+                if (icon == null || iconPath != path || iconColor != newColor) {
+                    icon = MaktubIcons.create(iconPath = path, circle ? 22 : 24, 1.8f, iconColor = newColor);
+                }
+                final int half = dp(circle ? 11 : 12);
+                icon.setBounds(cX - half, cY - half, cX + half, cY + half);
+                icon.draw(canvas);
             }
 
             if (drawDivider) {
-                canvas.drawLine(dp(70), getMeasuredHeight() - 1, getMeasuredWidth() + dp(23), getMeasuredHeight(), Theme.dividerPaint);
+                MaktubRows.drawDivider(canvas, this, textStart, Theme.dividerPaint);
             }
         }
 

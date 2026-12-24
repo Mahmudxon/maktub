@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubLinkOtherLimit">Boshqa son</string>
+    <string name="MaktubRequestAccept">Qabul qilish</string>
+    <string name="MaktubRequestDecline">Rad etish</string>
+    <string name="MaktubNewCallHint">Qo\'ng\'iroq qilish uchun telefon belgisini bosing yoki bir necha kishini tanlang.</string>
+</resources>

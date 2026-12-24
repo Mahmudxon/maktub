@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubLinkOtherLimit">Other limit</string>
+    <string name="MaktubRequestAccept">Accept</string>
+    <string name="MaktubRequestDecline">Decline</string>
+    <string name="MaktubNewCallHint">Tap the phone to call a contact, or choose several people.</string>
+</resources>

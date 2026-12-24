@@ -16,7 +16,6 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
@@ -55,25 +54,28 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
-import org.telegram.ui.Cells.EditTextSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
-import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.EmptyTextProgressView;
-import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.EntryButton;
+import org.telegram.ui.maktub.entry.EntryField;
+import org.telegram.ui.maktub.entry.EntryPage;
+import org.telegram.ui.maktub.entry.EntryScrollView;
+import org.telegram.ui.maktub.entry.EntryStyle;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Components.OutlineTextContainerView;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
-import org.telegram.ui.Components.TransformableLoginButtonView;
-import org.telegram.ui.Components.VerticalPositionAutoAnimator;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -87,7 +89,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
     private TextView titleTextView, subtitleTextView;
     private TextView bottomTextView;
     private TextView resetWaitView;
-    private SimpleTextView bottomButton;
+    private TextView bottomButton;
     private TextView cancelResetButton;
     private EditTextBoldCursor passwordEditText;
     private OutlineTextContainerView passwordOutlineView;
@@ -95,8 +97,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
     private EmptyTextProgressView emptyView;
     private ScrollView scrollView;
 
-    private FragmentFloatingButton floatingButton;
-    private TransformableLoginButtonView floatingButtonIcon;
+    private EntryButton nextButton;
 
     private String firstPassword;
     private String hint;
@@ -210,7 +211,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(false);
         if (!passwordEntered || delegate != null) {
-            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
+            actionBar.setBackground(new EntryStyle.Fill(EntryStyle.pick(MaktubTokens.PAGE, MaktubTokens.PAGE, MaktubTokens.CHAT_TOP), 0));
             ThemeBind.actionBarTitleColor(actionBar, Theme.key_windowBackgroundWhiteBlackText);
             ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, false);
             ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarWhiteSelector, false);
@@ -231,10 +232,9 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
-        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundWhite);
 
-        scrollView = new ScrollView(context);
-        scrollView.setFillViewport(true);
+        scrollView = new EntryScrollView(context);
+        ((EntryScrollView) scrollView).setBar(actionBar);
         frameLayout.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         LinearLayout linearLayout = new LinearLayout(context);
@@ -245,27 +245,23 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         lockImageView = new RLottieImageView(context);
         lockImageView.setAnimation(R.raw.tsv_setup_intro, 100, 100);
         lockImageView.playAnimation();
-        lockImageView.setVisibility(AndroidUtilities.isSmallScreen() || (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y && !AndroidUtilities.isTablet()) ? View.GONE : View.VISIBLE);
-        linearLayout.addView(lockImageView, LayoutHelper.createLinear(100, 100, Gravity.CENTER_HORIZONTAL));
+        lockImageView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
 
         titleTextView = new TextView(context);
         ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         titleTextView.setTypeface(AndroidUtilities.bold());
-        linearLayout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 8, 24, 0));
 
         subtitleTextView = new TextView(context);
         ThemeBind.textColor(subtitleTextView, Theme.key_windowBackgroundWhiteGrayText6);
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         subtitleTextView.setVisibility(View.GONE);
-        linearLayout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 42, 8, 42, 0));
 
-        passwordOutlineView = new OutlineTextContainerView(context);
+        passwordOutlineView = new EntryField(context);
         passwordOutlineView.setText(getString(R.string.EnterPassword));
         passwordOutlineView.animateSelection(1f, false);
-        linearLayout.addView(passwordOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 24, 24, 0));
 
         passwordEditText = new EditTextBoldCursor(context);
         passwordEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
@@ -312,52 +308,28 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         bottomTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         bottomTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         bottomTextView.setText(getString(R.string.YourEmailInfo));
-        linearLayout.addView(bottomTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 40, 30, 40, 0));
 
         resetWaitView = new TextView(context);
         ThemeBind.textColor(resetWaitView, Theme.key_windowBackgroundWhiteGrayText6);
         resetWaitView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         resetWaitView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-        linearLayout.addView(resetWaitView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 40, 8, 40, 0));
 
-        LinearLayout linearLayout2 = new LinearLayout(context);
-        linearLayout2.setOrientation(LinearLayout.VERTICAL);
-        linearLayout2.setGravity(Gravity.BOTTOM | Gravity.CENTER_VERTICAL);
-        linearLayout2.setClipChildren(false);
-        linearLayout.addView(linearLayout2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
 
-        bottomButton = new SimpleTextView(context);
-        bottomButton.setTextSize(15);
-        bottomButton.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        bottomButton.setPadding(dp(32), 0, dp(32), 0);
-        frameLayout.addView(bottomButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, 16));
+        bottomButton = new TextView(context);
         bottomButton.setOnClickListener(v -> onPasswordForgot());
-        VerticalPositionAutoAnimator.attach(bottomButton);
 
         cancelResetButton = new TextView(context);
         cancelResetButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        cancelResetButton.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        cancelResetButton.setPadding(dp(32), 0, dp(32), 0);
         cancelResetButton.setText(getString(R.string.CancelReset));
         ThemeBind.textColor(cancelResetButton, Theme.key_windowBackgroundWhiteBlueText4);
         cancelResetButton.setVisibility(View.GONE);
-        frameLayout.addView(cancelResetButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, 16));
         cancelResetButton.setOnClickListener(v -> cancelPasswordReset());
-        VerticalPositionAutoAnimator.attach(cancelResetButton);
 
-        floatingButton = new FragmentFloatingButton(context, resourceProvider);
-        VerticalPositionAutoAnimator.attach(floatingButton);
-        floatingButton.setOnClickListener(view -> processDone());
-
-        floatingButtonIcon = new TransformableLoginButtonView(context);
-        floatingButtonIcon.setTransformType(TransformableLoginButtonView.TRANSFORM_ARROW_CHECK);
-        floatingButtonIcon.setProgress(0f);
-        floatingButtonIcon.setColor(Theme.getColor(Theme.key_chats_actionIcon));
-        floatingButtonIcon.setDrawBackground(false);
-        floatingButton.setContentDescription(getString(R.string.Next));
-        floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
-        floatingButton.addAdditionalView(floatingButtonIcon);
-        frameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+        EntryPage page = EntryPage.of(linearLayout, lockImageView, titleTextView, subtitleTextView);
+        page.add(passwordOutlineView, 0).add(bottomTextView, 8);
+        nextButton = page.button(getString(R.string.Continue), this::processDone);
+        resetWaitView.setGravity(Gravity.CENTER);
+        page.add(resetWaitView, 12).textButton(bottomButton, 4).textButton(cancelResetButton, 0);
 
         emptyView = new EmptyTextProgressView(context);
         emptyView.showProgress();
@@ -448,17 +420,12 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
             ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray);
             fragmentView.setTag(Theme.key_windowBackgroundGray);
         } else {
-            ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
+            ThemeBind.clear(fragmentView);
+            fragmentView.setBackground(EntryStyle.page());
             fragmentView.setTag(Theme.key_windowBackgroundWhite);
         }
 
         return fragmentView;
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        lockImageView.setVisibility(AndroidUtilities.isSmallScreen() || (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y && !AndroidUtilities.isTablet()) ? View.GONE : View.VISIBLE);
     }
 
     private Runnable updateTimeRunnable = this::updateBottomButton;
@@ -806,7 +773,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
                     listView.setEmptyView(emptyView);
                 }
                 if (passwordEditText != null) {
-                    floatingButton.setButtonVisible(false, false);
+                    nextButton.setVisibility(View.INVISIBLE);
                     passwordEditText.setVisibility(View.INVISIBLE);
                     titleTextView.setVisibility(View.INVISIBLE);
                     bottomTextView.setVisibility(View.GONE);
@@ -823,9 +790,10 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
                     emptyView.setVisibility(View.INVISIBLE);
                 }
                 if (passwordEditText != null) {
-                    floatingButton.setButtonVisible(true, false);
+                    nextButton.setVisibility(View.VISIBLE);
                     passwordEditText.setVisibility(View.VISIBLE);
-                    ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
+                    ThemeBind.clear(fragmentView);
+            fragmentView.setBackground(EntryStyle.page());
                     fragmentView.setTag(Theme.key_windowBackgroundWhite);
                     titleTextView.setVisibility(View.VISIBLE);
                     bottomButton.setVisibility(View.VISIBLE);
@@ -1183,8 +1151,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
             View view;
             switch (viewType) {
                 case 0:
-                    view = new TextSettingsCell(mContext);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
+                    view = new TextCell(mContext);
                     break;
                 case 1:
                 default:
@@ -1198,19 +1165,20 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
                 case 0:
-                    TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
-                    textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                    ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
+                    TextCell textCell = (TextCell) holder.itemView;
+                    final boolean off = position == turnPasswordOffRow;
+                    textCell.setColors(off ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteGrayIcon, off ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteBlackText);
+                    textCell.setOpensScreen(!off);
                     if (position == changePasswordRow) {
-                        textCell.setText(getString(R.string.ChangePassword), true);
+                        SettingsRows.text(textCell, getString(R.string.ChangePassword), SettingsIcons.KEY, true);
                     } else if (position == setPasswordRow) {
-                        textCell.setText(getString(R.string.SetAdditionalPassword), true);
-                    } else if (position == turnPasswordOffRow) {
-                        textCell.setText(getString(R.string.TurnPasswordOff), true);
+                        SettingsRows.text(textCell, getString(R.string.SetAdditionalPassword), SettingsIcons.KEY, false);
+                    } else if (off) {
+                        SettingsRows.text(textCell, getString(R.string.TurnPasswordOff), SettingsIcons.DELETE, true);
                     } else if (position == changeRecoveryEmailRow) {
-                        textCell.setText(getString(R.string.ChangeRecoveryEmail), false);
+                        SettingsRows.text(textCell, getString(R.string.ChangeRecoveryEmail), SettingsIcons.EMAIL, false);
                     } else if (position == setRecoveryEmailRow) {
-                        textCell.setText(getString(R.string.SetRecoveryEmail), false);
+                        SettingsRows.text(textCell, getString(R.string.SetRecoveryEmail), SettingsIcons.EMAIL, false);
                     }
                     break;
                 case 1:
@@ -1291,6 +1259,11 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
     }
 
     @Override
+    public int getNavigationBarColor() {
+        return passwordEntered && delegate == null ? super.getNavigationBarColor() : EntryStyle.navigationBarColor();
+    }
+
+    @Override
     public boolean isLightStatusBar() {
         int color = Theme.getColor(Theme.key_windowBackgroundWhite, null, true);
         return ColorUtils.calculateLuminance(color) > 0.7f;
@@ -1304,9 +1277,6 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
                 emptyView.setProgressBarColor(Theme.getColor(Theme.key_progressCircle));
             }
             // passwordEditText cursor: kept by its ThemeBind.cursorColor binding from createView
-            if (floatingButtonIcon != null) {
-                floatingButtonIcon.setColor(Theme.getColor(Theme.key_chats_actionIcon));
-            }
             if (radialProgressView != null) {
                 radialProgressView.setProgressColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
             }

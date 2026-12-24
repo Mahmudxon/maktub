@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -52,6 +54,7 @@ public class TextSettingsCell extends FrameLayout {
     private boolean canDisable;
     private boolean drawLoading;
     private int padding;
+    private final boolean rowStyle;
 
     private boolean incrementLoadingProgress;
     private float loadingProgress;
@@ -77,10 +80,12 @@ public class TextSettingsCell extends FrameLayout {
     public TextSettingsCell(Context context, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        this.rowStyle = MaktubRows.padding(padding) != padding || padding == MaktubTokens.cardPadding();
+        padding = MaktubRows.padding(padding);
         this.padding = padding;
 
         textView = new TextView(context);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        MaktubRows.title(textView);
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
@@ -91,7 +96,7 @@ public class TextSettingsCell extends FrameLayout {
 
         valueTextView = new AnimatedTextView(context, true, true, !LocaleController.isRTL);
         valueTextView.setAnimationProperties(.55f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
-        valueTextView.setTextSize(AndroidUtilities.dp(16));
+        valueTextView.setTextSize(AndroidUtilities.dp(MaktubRows.valueSize()));
         valueTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
         addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, padding - 4, 0, padding - 4, 0));
@@ -119,11 +124,60 @@ public class TextSettingsCell extends FrameLayout {
         this.betterLayout = betterLayout;
     }
 
+    /** The current value stands under the title, except on HyperOS and next to a picture. */
+    private boolean isValueUnder() {
+        return rowStyle && MaktubRows.valueUnderTitle() && valueTextView.getVisibility() == VISIBLE && !TextUtils.isEmpty(valueTextView.getText())
+            && valueImageView.getVisibility() != VISIBLE && valueBackupImageView == null;
+    }
+
+    private boolean hasArrow() {
+        return rowStyle && MaktubRows.arrowSpace() > 0 && (opensScreen || valueTextView.getVisibility() == VISIBLE && !TextUtils.isEmpty(valueTextView.getText()))
+            && valueImageView.getVisibility() != VISIBLE && valueBackupImageView == null;
+    }
+
+    private boolean opensScreen;
+
+    /** The row leads to another screen: HyperOS ends it with an arrow even without a value. Stays until changed, so set it on every bind. */
+    public void setOpensScreen(boolean value) {
+        if (opensScreen != value) {
+            opensScreen = value;
+            requestLayout();
+            invalidate();
+        }
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        final int rowHeight = AndroidUtilities.dp(rowStyle ? MaktubTokens.rowHeight() : 50);
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), rowHeight + (needDivider ? 1 : 0));
 
-        int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
+        final boolean under = isValueUnder();
+        valueTextView.setGravity((under != LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
+        if (under) {
+            if (imageView.getVisibility() == VISIBLE) {
+                final int icon = AndroidUtilities.dp(24);
+                imageView.measure(MeasureSpec.makeMeasureSpec(icon, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(icon, MeasureSpec.EXACTLY));
+            }
+            final int free = getMeasuredWidth() - AndroidUtilities.dp((imageView.getVisibility() == VISIBLE ? MaktubRows.textLeftWithIcon() : padding) + padding);
+            final int freeSpec = MeasureSpec.makeMeasureSpec(Math.max(0, free), MeasureSpec.EXACTLY);
+            textView.measure(freeSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(23), MeasureSpec.EXACTLY));
+            valueTextView.measure(freeSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(19), MeasureSpec.EXACTLY));
+            return;
+        }
+        {
+            final int margin = AndroidUtilities.dp(padding + (hasArrow() ? MaktubRows.arrowSpace() : rowStyle ? 0 : -4));
+            final MarginLayoutParams params = (MarginLayoutParams) valueTextView.getLayoutParams();
+            if (LocaleController.isRTL) {
+                params.leftMargin = margin;
+            } else {
+                params.rightMargin = margin;
+            }
+        }
+
+        int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(rowStyle ? padding * 2 + (hasArrow() ? MaktubRows.arrowSpace() : 0) : 34);
+        if (rowStyle && imageView.getVisibility() == VISIBLE) {
+            availableWidth -= AndroidUtilities.dp(MaktubRows.textLeftWithIcon() - padding);
+        }
         int width = betterLayout ? availableWidth : availableWidth / 2;
         if (valueImageView.getVisibility() == VISIBLE) {
             valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
@@ -167,6 +221,19 @@ public class TextSettingsCell extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
+        final int width = right - left;
+        if (rowStyle && imageView.getVisibility() == VISIBLE) {
+            final int slot = AndroidUtilities.dp(MaktubRows.iconLeft()) + (AndroidUtilities.dp(MaktubRows.iconSlot()) - imageView.getMeasuredWidth()) / 2;
+            final int x = LocaleController.isRTL ? width - slot - imageView.getMeasuredWidth() : slot;
+            imageView.layout(x, imageView.getTop(), x + imageView.getMeasuredWidth(), imageView.getBottom());
+        }
+        if (isValueUnder()) {
+            final int start = AndroidUtilities.dp(imageView.getVisibility() == VISIBLE ? MaktubRows.textLeftWithIcon() : padding);
+            final int x = LocaleController.isRTL ? width - start - textView.getMeasuredWidth() : start;
+            final int y = (bottom - top - textView.getMeasuredHeight() - valueTextView.getMeasuredHeight()) / 2;
+            textView.layout(x, y, x + textView.getMeasuredWidth(), y + textView.getMeasuredHeight());
+            valueTextView.layout(x, y + textView.getMeasuredHeight(), x + valueTextView.getMeasuredWidth(), y + textView.getMeasuredHeight() + valueTextView.getMeasuredHeight());
+        }
         if (measureDelay && getParent() != null) {
             changeProgressStartDelay = (int) ((getTop() / (float) ((View) getParent()).getMeasuredHeight()) * 150f);
         }
@@ -253,14 +320,18 @@ public class TextSettingsCell extends FrameLayout {
             imageView.setBackground(null);
             imageView.setVisibility(VISIBLE);
             if (LocaleController.isRTL) {
-                params.rightMargin = AndroidUtilities.dp(58);
+                params.rightMargin = AndroidUtilities.dp(MaktubRows.textLeftWithIcon());
             } else {
-                params.leftMargin = AndroidUtilities.dp(58);
+                params.leftMargin = AndroidUtilities.dp(MaktubRows.textLeftWithIcon());
             }
         }
     }
 
     public void setColorfulIcon(int resId, int color) {
+        if (rowStyle) { // the design has no coloured squares
+            setIcon(resId);
+            return;
+        }
         MarginLayoutParams params = (MarginLayoutParams) textView.getLayoutParams();
         imageViewIsColorful = true;
         if (resId == 0) {
@@ -276,9 +347,9 @@ public class TextSettingsCell extends FrameLayout {
             imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
             imageView.setVisibility(VISIBLE);
             if (LocaleController.isRTL) {
-                params.rightMargin = AndroidUtilities.dp(58);
+                params.rightMargin = AndroidUtilities.dp(MaktubRows.textLeftWithIcon());
             } else {
-                params.leftMargin = AndroidUtilities.dp(58);
+                params.leftMargin = AndroidUtilities.dp(MaktubRows.textLeftWithIcon());
             }
         }
     }
@@ -364,11 +435,16 @@ public class TextSettingsCell extends FrameLayout {
             invalidate();
         }
         valueTextView.setAlpha(1f - drawLoadingProgress);
+        if (rowStyle && imageView.getVisibility() == VISIBLE) {
+            MaktubRows.drawIconTile(canvas, this, getMeasuredHeight(), false, imageView.getAlpha(), resourcesProvider);
+        }
+        if (hasArrow()) {
+            MaktubRows.drawArrow(canvas, this, getMeasuredHeight(), resourcesProvider);
+        }
         super.dispatchDraw(canvas);
 
         if (needDivider) {
-            int offset = AndroidUtilities.dp(imageView.getVisibility() == View.VISIBLE ? 58 : 20);
-            canvas.drawLine(LocaleController.isRTL ? 0 : offset, getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? offset : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, imageView.getVisibility() == View.VISIBLE ? MaktubRows.textLeftWithIcon() : padding, Theme.dividerPaint);
         }
     }
 

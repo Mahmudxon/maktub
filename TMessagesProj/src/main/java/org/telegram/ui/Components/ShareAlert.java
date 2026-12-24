@@ -448,7 +448,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
         parentFragment = fragment;
-        shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        shadowDrawable = org.telegram.ui.maktub.MaktubShape.sheet(context);
         int backgroundColor = getThemedColor(behindKeyboardColorKey = Theme.key_dialogBackground);
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
 //        fixNavigationBar(backgroundColor);
@@ -972,7 +972,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             public void draw(@NonNull Canvas canvas) {
                 // the sheet's rounded top starts above the header: cut the header's corners along the same curve
                 final android.graphics.Rect b = getBounds();
-                final float r = dp(25);
+                final float r = dp(org.telegram.ui.maktub.MaktubTokens.radiusSheet());
                 final float sheetTop = Math.min(b.top, sheetBackgroundTop - frameLayout.getY());
                 paint.setColor(getThemedColor(Theme.key_dialogBackground));
                 path.rewind();

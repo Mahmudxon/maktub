@@ -159,6 +159,7 @@ import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.layouts.ChatActivityFadeView;
 import org.telegram.ui.Components.glass.GlassTabView;
+import org.telegram.ui.maktub.chat.MaktubAttachTile;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.GradientClip;
 import org.telegram.ui.LaunchActivity;
@@ -1572,8 +1573,23 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     private abstract static class AttachButtonBase extends FrameLayout {
         protected GlassTabView glassTabView;
-        public AttachButtonBase(@NonNull Context context) {
+        private final MaktubAttachTile tile = new MaktubAttachTile();
+        private final Theme.ResourcesProvider tileResources;
+
+        public AttachButtonBase(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
+            tileResources = resourcesProvider;
+            setPadding(dp(3), 0, dp(3), 0);
+        }
+
+        protected void setTileSelected(boolean selected, boolean animate) {
+            tile.setSelected(this, selected, animate);
+        }
+
+        @Override
+        protected void dispatchDraw(@NonNull Canvas canvas) {
+            tile.draw(canvas, dp(3), 0, getWidth() - dp(3), getHeight(), tileResources != null ? tileResources.isDark() : Theme.isCurrentThemeDark());
+            super.dispatchDraw(canvas);
         }
     }
 
@@ -1581,17 +1597,19 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         private int currentId;
 
         public AttachButton(Context context) {
-            super(context);
+            super(context, resourcesProvider);
             setWillNotDraw(false);
             setFocusable(true);
 
             glassTabView = GlassTabView.createAttachTab(context, resourcesProvider);
+            glassTabView.setSkipDrawSelector(true);
             addView(glassTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
 
         void updateCheckedState(boolean animate) {
             final boolean checked = currentId == selectedId;
             glassTabView.setSelected(checked, animate);
+            setTileSelected(checked, animate);
         }
 
         @Override
@@ -1617,13 +1635,14 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         private TLRPC.TL_attachMenuBot attachMenuBot;
 
         public AttachBotButton(Context context) {
-            super(context);
+            super(context, resourcesProvider);
 
             setWillNotDraw(false);
             setFocusable(true);
             setFocusableInTouchMode(true);
 
             glassTabView = GlassTabView.createAttachBotTab(context, resourcesProvider);
+            glassTabView.setSkipDrawSelector(true);
             glassTabView.getBackupImageView().imageReceiver.setDelegate((imageReceiver1, set, thumb, memCache) -> {
                 Drawable drawable = imageReceiver1.getDrawable();
                 if (drawable instanceof RLottieDrawable) {
@@ -1644,6 +1663,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         void updateCheckedState(boolean animate) {
             final boolean checked = attachMenuBot != null && -currentUser.id == selectedId;
             glassTabView.setSelected(checked, animate);
+            setTileSelected(checked, animate);
 
             RLottieDrawable drawable = glassTabView.getBackupImageView().getImageReceiver().getLottieAnimation();
             if (animate) {
@@ -2676,10 +2696,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         topFadeDrawable.setAlpha(0);
         bottomFadeDrawable.setAlpha(0);
 
-        BlurredBackgroundDrawable tabsViewBackground = iBlur3FactoryLiquidGlass.create(buttonsRecyclerViewWrapper, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
-        tabsViewBackground.setRadius(dp(56 / 2f));
-        tabsViewBackground.setPadding(dp(7));
-        buttonsRecyclerViewWrapper.setBackground(tabsViewBackground);
         buttonsRecyclerView.setPadding(dp(11), dp(11), dp(11), dp(11));
         buttonsRecyclerView.setClipToOutline(true);
         buttonsRecyclerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(11), dp(56 / 2f)));
@@ -4888,7 +4904,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         float isGray = 0;
         for (ListAnimator.Entry<Long> entry : animatorCurrentVisibleLayout) {
             long id = entry.item;
-            if (id == LAYOUT_TYPE_PHOTO || id == LAYOUT_TYPE_MUSIC || id == LAYOUT_TYPE_DOCUMENTS || id == LAYOUT_TYPE_CONTACTS || id == LAYOUT_TYPE_LOCATION || id == LAYOUT_TYPE_POLL || id == LAYOUT_TYPE_REPLIES || id == LAYOUT_TYPE_TODO) {
+            if (id == LAYOUT_TYPE_MUSIC || id == LAYOUT_TYPE_DOCUMENTS || id == LAYOUT_TYPE_CONTACTS || id == LAYOUT_TYPE_LOCATION || id == LAYOUT_TYPE_POLL || id == LAYOUT_TYPE_REPLIES || id == LAYOUT_TYPE_TODO) {
                 isGray += entry.getVisibility();
             }
         }
@@ -8398,7 +8414,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             final int count = getItemCount();
             int total = 0;
             for (int i = 0; i < count; i++) {
-                total += getNaturalWidth(i);
+                total += getNaturalWidth(i) + dp(6); // the tile's own margins
             }
             spreadCount = count;
             if (count > 0 && total < targetWidth) {

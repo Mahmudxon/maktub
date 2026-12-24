@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
@@ -376,19 +379,40 @@ public class Switch extends View implements Theme.Colorable {
         invalidate();
     }
 
+    private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    {
+        edgePaint.setStyle(Paint.Style.STROKE);
+        checkPaint.setStyle(Paint.Style.STROKE);
+        checkPaint.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    private int offKnobColor() {
+        return MaktubTokens.color(MaktubTokens.ON_SURFACE_VARIANT, MaktubRows.isDark(resourcesProvider));
+    }
+
+    /** The callers still ask for Telegram's 37 x 20: the switch of the skin is larger, whatever they ask. */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        setMeasuredDimension(AndroidUtilities.dp(MaktubRows.switchWidth()), Math.max(AndroidUtilities.dp(MaktubRows.switchHeight()), MeasureSpec.getSize(heightMeasureSpec)));
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (getVisibility() != VISIBLE) {
             return;
         }
 
-        int width = AndroidUtilities.dp(31);
-        int thumb = AndroidUtilities.dp(20);
-        int x = (getMeasuredWidth() - width) / 2;
-        float y = (getMeasuredHeight() - AndroidUtilities.dpf2(14)) / 2;
-        int tx = x + AndroidUtilities.dp(7) + (int) (AndroidUtilities.dp(17) * progress);
-        int ty = getMeasuredHeight() / 2;
-
+        final float width = AndroidUtilities.dpf2(MaktubRows.switchWidth());
+        final float height = AndroidUtilities.dpf2(MaktubRows.switchHeight());
+        final float x = (getMeasuredWidth() - width) / 2f;
+        final float y = (getMeasuredHeight() - height) / 2f;
+        final boolean bordered = MaktubSkin.current() == MaktubSkin.DEFAULT;
+        final float knobInset = height / 2f;
+        final float knobX = x + knobInset + (width - height) * progress;
+        int tx = Math.round(knobX);
+        int ty = Math.round(getMeasuredHeight() / 2f);
 
         int color1;
         int color2;
@@ -429,6 +453,9 @@ public class Switch extends View implements Theme.Colorable {
 
             color1 = processColor(Theme.getColor(trackColorKey, resourcesProvider));
             color2 = processColor(Theme.getColor(trackCheckedColorKey, resourcesProvider));
+            if (bordered) {
+                color1 = MaktubTokens.color(MaktubTokens.FIELD, MaktubRows.isDark(resourcesProvider));
+            }
             if (a == 0 && iconDrawable != null && lastIconColor != (isChecked ? color2 : color1)) {
                 iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? color2 : color1), PorterDuff.Mode.MULTIPLY));
             }
@@ -450,9 +477,16 @@ public class Switch extends View implements Theme.Colorable {
             paint.setColor(color);
             paint2.setColor(color);
 
-            rectF.set(x, y, x + width, y + AndroidUtilities.dpf2(14));
-            canvasToDraw.drawRoundRect(rectF, AndroidUtilities.dpf2(7), AndroidUtilities.dpf2(7), paint);
-            canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dpf2(10), paint);
+            rectF.set(x, y, x + width, y + height);
+            canvasToDraw.drawRoundRect(rectF, height / 2f, height / 2f, paint);
+            if (bordered && colorProgress < 1f) {
+                final float half = AndroidUtilities.dpf2(1);
+                rectF.inset(half, half);
+                edgePaint.setStrokeWidth(half * 2);
+                edgePaint.setColor(offKnobColor());
+                edgePaint.setAlpha((int) (edgePaint.getAlpha() * (1f - colorProgress)));
+                canvasToDraw.drawRoundRect(rectF, height / 2f - half, height / 2f - half, edgePaint);
+            }
 
             if (a == 0 && rippleDrawable != null) {
                 rippleDrawable.setBounds(tx - AndroidUtilities.dp(18), ty - AndroidUtilities.dp(18), tx + AndroidUtilities.dp(18), ty + AndroidUtilities.dp(18));
@@ -482,8 +516,8 @@ public class Switch extends View implements Theme.Colorable {
                 colorProgress = progress;
             }
 
-            color1 = Theme.getColor(thumbColorKey, resourcesProvider);
-            color2 = processColor(Theme.getColor(thumbCheckedColorKey, resourcesProvider));
+            color1 = bordered ? offKnobColor() : 0xFFFFFFFF;
+            color2 = 0xFFFFFFFF;
             r1 = Color.red(color1);
             r2 = Color.red(color2);
             g1 = Color.green(color1);
@@ -499,7 +533,23 @@ public class Switch extends View implements Theme.Colorable {
             alpha = (int) (a1 + (a2 - a1) * colorProgress);
             paint.setColor(((alpha & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff));
 
-            canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dp(8), paint);
+            final float knobRadius;
+            if (bordered) {
+                knobRadius = AndroidUtilities.dpf2(iconDrawable != null || drawIconType != 0 ? 12 : AndroidUtilities.lerp(8f, 12f, progress));
+            } else {
+                knobRadius = AndroidUtilities.dpf2(MaktubSkin.isOneUi() ? 9.5f : 10);
+                paint.setShadowLayer(AndroidUtilities.dpf2(1.5f), 0, AndroidUtilities.dpf2(1), 0x33000000);
+            }
+            canvasToDraw.drawCircle(knobX, getMeasuredHeight() / 2f, knobRadius, paint);
+            paint.clearShadowLayer();
+            if (bordered && iconDrawable == null && drawIconType == 0 && colorProgress > 0.5f) {
+                checkPaint.setStrokeWidth(AndroidUtilities.dpf2(2));
+                checkPaint.setColor(processColor(Theme.getColor(trackCheckedColorKey, resourcesProvider)));
+                checkPaint.setAlpha((int) (0xFF * (colorProgress - 0.5f) * 2f));
+                final float u = AndroidUtilities.dpf2(1), cy = getMeasuredHeight() / 2f;
+                canvasToDraw.drawLine(knobX - 4.6f * u, cy + 0.2f * u, knobX - 1.4f * u, cy + 3.4f * u, checkPaint);
+                canvasToDraw.drawLine(knobX - 1.4f * u, cy + 3.4f * u, knobX + 4.8f * u, cy - 3.2f * u, checkPaint);
+            }
 
             if (a == 0) {
                 if (iconDrawable != null) {

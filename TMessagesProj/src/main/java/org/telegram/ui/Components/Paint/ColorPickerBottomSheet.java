@@ -80,7 +80,7 @@ public class ColorPickerBottomSheet extends BottomSheet {
 
         fixNavigationBar(0xff252525);
 
-        shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        shadowDrawable = org.telegram.ui.maktub.MaktubShape.sheet(context);
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(0xff252525, PorterDuff.Mode.MULTIPLY));
 
         LinearLayout linearLayout = new LinearLayout(context);

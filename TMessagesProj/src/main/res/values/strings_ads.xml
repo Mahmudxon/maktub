@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FeedAdLabel">Ad</string>
+    <string name="FeedAdMenu">About this ad</string>
+    <string name="FeedAdHide">Hide this ad</string>
+    <string name="FeedAdReport">Report</string>
+    <string name="FeedAdReportTitle">Why are you reporting this ad?</string>
+    <string name="FeedAdHidden">Ad hidden</string>
+    <string name="FeedAdReported">Ad hidden. Your reason was sent to the ad network.</string>
+    <string name="FeedAdReportViaNetwork">To report this ad to %1$s, use its ad information icon on this page.</string>
+</resources>

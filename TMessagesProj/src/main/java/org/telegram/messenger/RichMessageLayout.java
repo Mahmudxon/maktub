@@ -4926,7 +4926,7 @@ public class RichMessageLayout {
             unsupportedBlockDrawable.setCallback(this);
             unsupportedBlockDrawable.setTitle(LocaleController.getString(R.string.UnsupportedBlockTitle));
             unsupportedBlockDrawable.setSubtitle(LocaleController.getString(R.string.UnsupportedBlockMessage));
-            unsupportedBlockDrawable.setButtonText(LocaleController.getString(R.string.UnsupportedUpdate));
+            unsupportedBlockDrawable.setButtonText(BuildVars.canOpenUpdate() ? LocaleController.getString(R.string.UnsupportedUpdate) : null);
             unsupportedBlockDrawable.setOnClickListener(() -> {
                 if (root.delegate != null) {
                     root.delegate.didPressAppUpdateButton();

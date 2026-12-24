@@ -68,6 +68,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.graphics.ColorUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -166,6 +167,10 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.ProfileStoriesCollectionTabs;
 import org.telegram.ui.SelectStoriesBottomSheet;
 import org.telegram.ui.Stars.StarsController;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.profile.MaktubMediaGrid;
+import org.telegram.ui.maktub.profile.MaktubTrackColors;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
@@ -2849,7 +2854,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].listView.setFastScrollEnabled(RecyclerListView.FastScroll.DATE_TYPE);
             mediaPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
             mediaPages[a].listView.setPinnedSectionOffsetY(-dp(2));
-            mediaPages[a].listView.setPadding(0, dp(48 + 6), 0, 0);
+            mediaPages[a].listView.setPadding(0, dp(tabsDp() + 6), 0, 0);
             mediaPages[a].listView.setItemAnimator(null);
             mediaPages[a].listView.setClipToPadding(false);
             mediaPages[a].listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_DATE);
@@ -2878,10 +2883,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                     if (view instanceof SharedPhotoVideoCell2) {
                         SharedPhotoVideoCell2 cell = (SharedPhotoVideoCell2) view;
-                        final int position = mediaPage.animationSupportingListView.getChildAdapterPosition(cell), spanCount = mediaPage.animationSupportingLayoutManager.getSpanCount();
-                        cell.isTop = position < spanCount;
-                        cell.isFirst = position % spanCount == 0;
-                        cell.isLast = position % spanCount == spanCount - 1;
+                        cell.setGridPlace(mediaPage.animationSupportingListView.getChildAdapterPosition(cell), mediaPage.animationSupportingLayoutManager.getSpanCount(), state.getItemCount());
                         outRect.left = 0;
                         outRect.top = 0;
                         outRect.bottom = 0;
@@ -2911,10 +2913,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         outRect.right = mediaPage.layoutManager.isLastInRow(position) ? 0 : dp(2);
                     } else if (view instanceof SharedPhotoVideoCell2) {
                         SharedPhotoVideoCell2 cell = (SharedPhotoVideoCell2) view;
-                        final int position = mediaPage.listView.getChildAdapterPosition(cell), spanCount = mediaPage.layoutManager.getSpanCount();
-                        cell.isTop = position < spanCount;
-                        cell.isFirst = position % spanCount == 0;
-                        cell.isLast = position % spanCount == spanCount - 1;
+                        cell.setGridPlace(mediaPage.listView.getChildAdapterPosition(cell), mediaPage.layoutManager.getSpanCount(), state.getItemCount());
                         outRect.left = 0;
                         outRect.top = 0;
                         outRect.bottom = 0;
@@ -3456,7 +3455,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].emptyView.button.setVisibility(View.GONE);
             mediaPages[a].emptyView.subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
             mediaPages[a].emptyView.button.setVisibility(View.GONE);
-            mediaPages[a].emptyView.addView(mediaPages[a].progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 48 + 12, 12, 12));
+            mediaPages[a].emptyView.addView(mediaPages[a].progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, tabsDp() + 12, 12, 12));
 
             mediaPages[a].listView.setEmptyView(mediaPages[a].emptyView);
             mediaPages[a].listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
@@ -3465,7 +3464,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
 
         if (storiesContainer != null) {
-            addView(storiesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 42, Gravity.TOP, 0, 48, 0, 0));
+            addView(storiesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 42, Gravity.TOP, 0, tabsDp(), 0, 0));
         }
 
         floatingDateView = new ChatActionCell(context);
@@ -3473,7 +3472,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         floatingDateView.setAlpha(0.0f);
         floatingDateView.setOverrideColor(Theme.key_chat_mediaTimeBackground, Theme.key_chat_mediaTimeText);
         floatingDateView.setTranslationY(-dp(48));
-        addView(floatingDateView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 48 + 4, 0, 0));
+        addView(floatingDateView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, tabsDp() + 4, 0, 0));
 
         for (MediaPage page : mediaPages) {
             final RecyclerListView.FastScroll fastScroll = page.listView.getFastScroll();
@@ -3542,7 +3541,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 setVisibleHeight(lastVisibleHeight);
             });
 
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(scrollSlidingTextTabStrip, glassColors);
+            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(scrollSlidingTextTabStrip, new MaktubTrackColors());
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
             scrollSlidingTextTabStrip.setPadding(0, dp(7), 0, dp(7));
@@ -3550,8 +3549,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             scrollSlidingTextTabStrip.setBackground(null);
             scrollSlidingTextTabStrip.setBlurredBackground(filterTabsViewBackground);
             scrollSlidingTextTabStrip.setOpen(false);
+            scrollSlidingTextTabStrip.setSegmented(MaktubTokens.radiusSegment(), MaktubTokens.radiusSegmentThumb());
             // the glass of the tabs (inset by its padding) 6dp from the sides of the screen
-            addView(scrollSlidingTextTabStrip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 50, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 6 - TABS_GLASS_INSET_DP, 0, 6 - TABS_GLASS_INSET_DP, 0));
+            addView(scrollSlidingTextTabStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, tabsDp() + 2, Gravity.CENTER_HORIZONTAL | Gravity.TOP, MaktubTokens.pageMargin() - 7, 0, MaktubTokens.pageMargin() - 7, 0));
             searchTagsList = new SearchTagsList(getContext(), profileActivity, profileActivity.getCurrentAccount(), includeSavedDialogs() ? 0 : dialog_id, resourcesProvider) {
                 @Override
                 protected boolean setFilter(ReactionsLayoutInBubble.VisibleReaction reaction) {
@@ -3578,7 +3578,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     scrollSlidingTextTabStrip.setAlpha(1f - shownT);
                     scrollSlidingTextTabStrip.setPivotX(scrollSlidingTextTabStrip.getWidth() / 2f);
                     scrollSlidingTextTabStrip.setScaleX(.8f + .2f * (1f - shownT));
-                    scrollSlidingTextTabStrip.setPivotY(dp(48));
+                    scrollSlidingTextTabStrip.setPivotY(dp(tabsDp()));
                     scrollSlidingTextTabStrip.setScaleY(.8f + .2f * (1f - shownT));
                 }
 
@@ -3604,7 +3604,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 actionModeBackground.setPadding(dp(6.666f));
                 actionModeLayout.setBackground(actionModeBackground);
                 actionModeLayout.setPadding(dp(8), 0, dp(8), 0);
-                addView(actionModeLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 50, Gravity.LEFT | Gravity.TOP));
+                addView(actionModeLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, tabsDp() + 2, Gravity.LEFT | Gravity.TOP));
             }
             applyTopPanelOffset();
         }
@@ -4158,6 +4158,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        drawSheet(canvas);
         if (scrollSlidingTextTabStrip != null) {
             canvas.save();
             canvas.translate(scrollSlidingTextTabStrip.getX(), scrollSlidingTextTabStrip.getY());
@@ -4199,7 +4200,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             initialTab = -1;
         }
         scrollSlidingTextTabStrip.animationDuration = 320;
-        scrollSlidingTextTabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
+        scrollSlidingTextTabStrip.setColors(Theme.key_profile_tabSelectedLine, getSelectedTabTextKey(), Theme.key_profile_tabText, Theme.key_profile_tabSelector);
         scrollSlidingTextTabStrip.setUseMinimalWidth(true);
         scrollSlidingTextTabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
             @Override
@@ -5562,7 +5563,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (topPanelLayout != null) {
             checkUi_topPanelLayoutY();
         } else if (fragmentContextView != null) {
-            fragmentContextView.setTranslationY(dp(48) + top);
+            fragmentContextView.setTranslationY(dp(tabsDp()) + top);
         }
         additionalFloatingTranslation = top;
         floatingDateView.setTranslationY((floatingDateView.getTag() == null ? -dp(48) : 0) + additionalFloatingTranslation);
@@ -5667,7 +5668,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     fwdRestrictedHint.hide();
                 }
             }
-            if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && ev.getY() >= pagesTabsTop + dp(48 + 42)) {
+            if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && ev.getY() >= pagesTabsTop + dp(tabsDp() + 42)) {
                 startedTrackingPointerId = ev.getPointerId(0);
                 maybeStartTracking = true;
                 startedTrackingX = (int) ev.getX();
@@ -5895,7 +5896,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private int getEmptyViewMinHeight(MediaPage page) {
         final StickerEmptyView emptyView = page.emptyView;
         final boolean stories = page.selectedType == TAB_STORIES || isStoryAlbumPageType(page.selectedType);
-        final int above = pagesTabsTop + dp(48) + (stories ? dp(42) : 0) + dp(12);
+        final int above = pagesTabsTop + dp(tabsDp()) + (stories ? dp(42) : 0) + dp(12);
         final int content = emptyView.linearLayout.getMeasuredHeight() > 0 ? emptyView.linearLayout.getMeasuredHeight() : dp(stories ? 160 : 96);
         return 2 * above + content - (emptyView.getPaddingTop() - emptyView.getPaddingBottom()) + dp(30);
     }
@@ -7297,8 +7298,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
                 if (savedMessagesContainer.getParent() != mediaPages[a]) {
                     AndroidUtilities.removeFromParent(savedMessagesContainer);
-                    mediaPages[a].addView(savedMessagesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 48 + 8, 0, 0));
-                    setTopMargin(savedMessagesContainer, pagesTabsTop + dp(48 + 8));
+                    mediaPages[a].addView(savedMessagesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, tabsDp() + 8, 0, 0));
+                    setTopMargin(savedMessagesContainer, pagesTabsTop + dp(tabsDp() + 8));
                 }
             } else if (mediaPages[a].selectedType == TAB_BOT_PREVIEWS) {
                 if (currentAdapter != null) {
@@ -11334,7 +11335,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
 
         arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip, 0, new Class[]{ScrollSlidingTextTabStrip.class}, new String[]{"selectorDrawable"}, null, null, null, Theme.key_profile_tabSelectedLine));
-        arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_TEXTCOLOR | ThemeDescription.FLAG_CHECKTAG, new Class[]{TextView.class}, null, null, null, Theme.key_profile_tabSelectedText));
+        arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_TEXTCOLOR | ThemeDescription.FLAG_CHECKTAG, new Class[]{TextView.class}, null, null, null, getSelectedTabTextKey()));
         arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_TEXTCOLOR | ThemeDescription.FLAG_CHECKTAG, new Class[]{TextView.class}, null, null, null, Theme.key_profile_tabText));
         arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_BACKGROUNDFILTER | ThemeDescription.FLAG_DRAWABLESELECTEDSTATE, new Class[]{TextView.class}, null, null, null, Theme.key_profile_tabSelector));
 
@@ -11527,6 +11528,49 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
 
         protected void drawBackground(Canvas canvas) {}
+
+        @Override
+        public void updateColors() {
+            final boolean dark = Theme.isCurrentThemeDark();
+            final boolean filled = MaktubSkin.current() == MaktubSkin.DEFAULT;
+            setSegmentThumbColor(
+                ColorUtils.blendARGB(MaktubTokens.color(filled ? MaktubTokens.FILL : MaktubTokens.THUMB, dark), 0x33FFFFFF, getTabsColoredProgress()),
+                Theme.multAlpha(dark ? 0 : filled ? 0x4D000C1E : 0x24000C1E, 1f - getTabsColoredProgress())
+            );
+            super.updateColors();
+        }
+    }
+
+    private static final int SHEET_ABOVE_TABS = 8;
+    private final Paint sheetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** In the default skin the tabs and the pages lie on a sheet up to the bottom of the screen. */
+    private boolean hasSheet() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT && !customTabs();
+    }
+
+    private void drawSheet(Canvas canvas) {
+        if (!hasSheet() || scrollSlidingTextTabStrip == null) {
+            return;
+        }
+        final float radius = dp(MaktubTokens.radiusSheet());
+        sheetPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 1f - getTabsColoredProgress()));
+        canvas.drawRoundRect(0, scrollSlidingTextTabStrip.getY() - dp(SHEET_ABOVE_TABS), getWidth(), getHeight() + radius + pagesOverscanBottom, radius, radius, sheetPaint);
+    }
+
+    /** How much the tabs are over the colours of a profile: their thumb is see-through there. */
+    protected float getTabsColoredProgress() {
+        return 0f;
+    }
+
+    /** The height of the tabs with the space around them, up to what is under them; the strip itself is 2dp higher. */
+    private int tabsDp() {
+        return customTabs() ? 48 : MaktubSkin.current() == MaktubSkin.DEFAULT ? 64 : 60;
+    }
+
+    /** The selected tab is on a filled thumb in the default skin, on a light one in the others. */
+    private static int getSelectedTabTextKey() {
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? Theme.key_featuredStickers_buttonText : Theme.key_windowBackgroundWhiteBlackText;
     }
 
     private int getThemedColor(int key) {
@@ -12011,10 +12055,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
             page.emptyView.setPadding(0, tabsTop, 0, paddingBottom);
             if (savedMessagesContainer != null && savedMessagesContainer.getParent() == page) {
-                setTopMargin(savedMessagesContainer, tabsTop + dp(48 + 8));
+                setTopMargin(savedMessagesContainer, tabsTop + dp(tabsDp() + 8));
             }
             if (botPreviewsContainer != null && botPreviewsContainer.getParent() == page) {
-                setTopMargin(botPreviewsContainer, tabsTop);
+                setTopMargin(botPreviewsContainer, tabsTop + dp(tabsDp() - 48));
             }
         }
         setClipChildren(false);
@@ -12039,7 +12083,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     /** The pages over the host's header: the top of this layout is not the top of a card. */
     @Override
     public int getSectionContentAboveTop() {
-        return pagesFullscreen ? Math.min(pagesVisibleOverscanTop, pagesOverscanTop) : 0;
+        return Math.max(hasSheet() ? dp(SHEET_ABOVE_TABS) : 0, pagesFullscreen ? Math.min(pagesVisibleOverscanTop, pagesOverscanTop) : 0);
     }
 
     private @Nullable GlassEngine pagesGlassEngine;
@@ -12135,7 +12179,15 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (sections) {
                 page.listView.setSectionsDrawBackground(pagesFullscreen);
             }
-            page.setDrawPageBackground(pagesFullscreen && !sections && page.selectedType != TAB_POLL);
+            page.setDrawPageBackground(pagesFullscreen && !sections && page.selectedType != TAB_POLL && !hasSheet());
+        }
+        if (hasSheet()) {
+            // the cards melt into the sheet: no gray corners and gaps on it
+            page.listView.setBitmapSectionsBackgroundColorKey(Theme.key_windowBackgroundWhite);
+            page.listView.setSectionRowGaps(false);
+            if (sections) {
+                page.listView.setSectionsDrawBackground(false);
+            }
         }
         if (page.selectedType == TAB_POLL) {
             final Drawable wallpaper = PreviewView.getBackgroundDrawable(
@@ -12155,7 +12207,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 page.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View view, Outline outline) {
-                        outline.setRoundRect(0, dp(50), view.getWidth(), view.getHeight() + dp(24), dp(24));
+                        outline.setRoundRect(0, dp(tabsDp() + 2), view.getWidth(), view.getHeight() + dp(24), dp(24));
                     }
                 });
                 page.setClipToOutline(true);
@@ -12169,7 +12221,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     private void updateGiftsPaddingTop() {
         if (giftsContainer != null) {
-            giftsContainer.setPaddingTop(pagesTabsTop + dp(48) + (topPanelLayout != null ? (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)) : 0));
+            giftsContainer.setPaddingTop(pagesTabsTop + dp(tabsDp()) + (topPanelLayout != null ? (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)) : 0));
         }
     }
 
@@ -12223,9 +12275,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         setTopMargin(topPanelLayout, tabsTop + dp(TABS_GLASS_INSET_DP) - TOP_PANEL_GLASS_TOP);
         setTopMargin(scrollSlidingTextTabStrip, tabsTop + shift);
         setTopMargin(actionModeLayout, tabsTop + shift);
-        setTopMargin(floatingDateView, tabsTop + dp(48 + 4) + shift);
+        setTopMargin(floatingDateView, tabsTop + dp(tabsDp() + 4) + shift);
         setTopMargin(searchTagsList, tabsTop + dp(4) + shift);
-        setTopMargin(storiesContainer, tabsTop + dp(48) + shift);
+        setTopMargin(storiesContainer, tabsTop + dp(tabsDp()) + shift);
         if (appliedTopPanelShift != shift) {
             appliedTopPanelShift = shift;
             if (onTopPanelShiftChanged != null) {
@@ -12247,7 +12299,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     private void updateProgressViewLayout(MediaPage page) {
         final boolean photos = page.selectedType == TAB_PHOTOVIDEO || isAnyStoryPageType(page.selectedType);
-        final FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, photos ? 0 : 12, 48 + (photos ? 8 : 12), photos ? 0 : 12, photos ? 0 : 12);
+        final FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, photos ? 0 : 12, tabsDp() + (photos ? 8 : 12), photos ? 0 : 12, photos ? 0 : 12);
         lp.topMargin += getStoriesTabsPadding(page.selectedType);
         final ViewGroup.LayoutParams oldLp = page.progressView.getLayoutParams();
         if (oldLp instanceof FrameLayout.LayoutParams) {
@@ -12266,7 +12318,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private int getPagePaddingTop(int type) {
         return (
             pagesTabsTop + pagesOverscanTop +
-            dp(48 + 6) +
+            dp(tabsDp() + 6) +
             topLayoutPadding +
             getStoriesTabsPadding(type) +
             (type == TAB_ARCHIVED_STORIES ? dp(64) : 0)
@@ -12463,7 +12515,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                             int toIndex = currentRow * getAnimateToColumnsCount() + currentColumn + animationSupportingSortedCellsOffset;
                             if (currentColumn >= 0 && currentColumn < getAnimateToColumnsCount() && toIndex >= 0 && toIndex < animationSupportingSortedCells.size()) {
                                 inAnimation = true;
-                                float toScale = (animationSupportingSortedCells.get(toIndex).getMeasuredWidth() - AndroidUtilities.dpf2(2)) / (float) (cell.getMeasuredWidth() - AndroidUtilities.dpf2(2));
+                                float toScale = MaktubMediaGrid.imageWidth(getMeasuredWidth(), getAnimateToColumnsCount()) / MaktubMediaGrid.imageWidth(getMeasuredWidth(), getColumnsCount());
                                 float scale = AndroidUtilities.lerp(fromScale, toScale, getChangeColumnsProgress());
                                 float fromX = cell.getLeft();
                                 float fromY = cell.getTop();
@@ -12505,15 +12557,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     float toScale = getAnimateToColumnsCount() / (float) getColumnsCount();
                     float scale = toScale * (1f - getChangeColumnsProgress()) + getChangeColumnsProgress();
 
-                    float sizeToScale = ((getMeasuredWidth() / (float) getColumnsCount()) - AndroidUtilities.dpf2(2)) / ((getMeasuredWidth() / (float) getAnimateToColumnsCount()) - AndroidUtilities.dpf2(2));
+                    float sizeToScale = MaktubMediaGrid.imageWidth(getMeasuredWidth(), getColumnsCount()) / MaktubMediaGrid.imageWidth(getMeasuredWidth(), getAnimateToColumnsCount());
                     float scaleSize = sizeToScale * (1f - getChangeColumnsProgress()) + getChangeColumnsProgress();
 
                     float fromSize = getMeasuredWidth() / (float) getColumnsCount();
                     float toSize = (getMeasuredWidth() / (float) getAnimateToColumnsCount());
-                    float size1 = (float) ((Math.ceil((getMeasuredWidth() / (float) getAnimateToColumnsCount())) - AndroidUtilities.dpf2(2)) * scaleSize + AndroidUtilities.dpf2(2));
-                    if (isStories()) {
-                        size1 *= 1.25f;
-                    }
+                    float size1 = MaktubMediaGrid.cellHeight(MaktubMediaGrid.imageWidth(getMeasuredWidth(), getAnimateToColumnsCount()) * scaleSize, getColumnsCount(), getAnimateToColumnsCount(), getChangeColumnsProgress(), isStories());
 
                     for (int i = 0; i < drawingViews.size(); i++) {
                         SharedPhotoVideoCell2 view = drawingViews.get(i);
@@ -12546,13 +12595,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     float toScale = getColumnsCount() / (float) getAnimateToColumnsCount();
                     float scale = toScale * getChangeColumnsProgress() + (1f - getChangeColumnsProgress());
 
-                    float sizeToScale = ((getMeasuredWidth() / (float) getAnimateToColumnsCount()) - AndroidUtilities.dpf2(2)) / ((getMeasuredWidth() / (float) getColumnsCount()) - AndroidUtilities.dpf2(2));
+                    float sizeToScale = MaktubMediaGrid.imageWidth(getMeasuredWidth(), getAnimateToColumnsCount()) / MaktubMediaGrid.imageWidth(getMeasuredWidth(), getColumnsCount());
                     float scaleSize = sizeToScale * getChangeColumnsProgress() + (1f - getChangeColumnsProgress());
 
-                    float size1 = (float) ((Math.ceil((getMeasuredWidth() / (float) getColumnsCount())) - AndroidUtilities.dpf2(2)) * scaleSize + AndroidUtilities.dpf2(2));
-                    if (isStories()) {
-                        size1 *= 1.25f;
-                    }
+                    float size1 = MaktubMediaGrid.cellHeight(MaktubMediaGrid.imageWidth(getMeasuredWidth(), getColumnsCount()) * scaleSize, getColumnsCount(), getAnimateToColumnsCount(), getChangeColumnsProgress(), isStories());
                     float fromSize = getMeasuredWidth() / (float) getColumnsCount();
                     float toSize = getMeasuredWidth() / (float) getAnimateToColumnsCount();
 

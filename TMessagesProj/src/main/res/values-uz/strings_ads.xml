@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FeedAdLabel">Reklama</string>
+    <string name="FeedAdMenu">Reklama haqida</string>
+    <string name="FeedAdHide">Bu reklamani yashirish</string>
+    <string name="FeedAdReport">Shikoyat qilish</string>
+    <string name="FeedAdReportTitle">Nima uchun shikoyat qilyapsiz?</string>
+    <string name="FeedAdHidden">Reklama yashirildi</string>
+    <string name="FeedAdReported">Reklama yashirildi. Sababi reklama tarmog‘iga yuborildi.</string>
+    <string name="FeedAdReportViaNetwork">%1$s tarmog‘iga shikoyat qilish uchun shu sahifadagi reklama ma’lumoti belgisini bosing.</string>
+</resources>

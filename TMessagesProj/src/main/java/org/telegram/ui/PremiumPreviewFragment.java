@@ -140,6 +140,7 @@ import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -621,7 +622,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                 backgroundView.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
                 particlesView.getLayoutParams().height = backgroundView.getMeasuredHeight();
 
-                int buttonHeight = (buttonContainer == null || buttonContainer.getVisibility() == View.GONE ? 0 : dp(68));
+                int buttonHeight = (buttonContainer == null || buttonContainer.getVisibility() == View.GONE ? 0 : getPurchaseBarHeight(MeasureSpec.getSize(widthMeasureSpec)) + dp(4));
                 layoutManager.setAdditionalHeight(buttonHeight + statusBarHeight - dp(16));
                 layoutManager.setMinimumLastViewHeight(buttonHeight);
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -924,13 +925,19 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         buttonContainer = new FrameLayout(context);
 
         buttonContainerInternal.setPadding(dp(8), dp(8), dp(8), dp(8));
-        buttonContainerInternal.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (OfficialAppNote.needed()) {
+            buttonContainerInternal.addView(new OfficialAppNote(context, R.string.MaktubPurchasePremium, getResourceProvider()), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        } else {
+            buttonContainerInternal.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         buttonContainerInternal.setBackground(iBlur3Factory.create(buttonContainerInternal)
             .setColorProvider(BlurredBackgroundProviderImpl.premiumButton(resourceProvider))
             .setRadius(dp(28))
             .setPadding(dp(5)));
-        ScaleStateListAnimator.apply(buttonContainerInternal, 0.02f, 1.5f);
-        buttonContainer.addView(buttonContainerInternal, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48 + 8 + 8, Gravity.BOTTOM, 4, 0, 4, 0));
+        if (!OfficialAppNote.needed()) {
+            ScaleStateListAnimator.apply(buttonContainerInternal, 0.02f, 1.5f);
+        }
+        buttonContainer.addView(buttonContainerInternal, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, OfficialAppNote.needed() ? LayoutHelper.WRAP_CONTENT : 48 + 8 + 8, Gravity.BOTTOM, 4, 0, 4, 0));
 
         BlurredBackgroundWithFadeDrawable fade = new BlurredBackgroundWithFadeDrawable(iBlur3Factory.create(buttonContainer));
         fade.setFadeHeight(dp(40), false);
@@ -1136,11 +1143,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
     public static void buyPremium(BaseFragment fragment, SubscriptionTier tier, String source, boolean forcePremium, BillingFlowParams.SubscriptionUpdateParams updateParams) {
         if (BuildVars.IS_BILLING_UNAVAILABLE) {
-            if (fragment == null) {
-                new PremiumNotAvailableBottomSheet(fragment).show();
-            } else {
-                fragment.showDialog(new PremiumNotAvailableBottomSheet(fragment));
-            }
+            OfficialAppNote.showAlert(fragment == null ? null : fragment.getContext(), R.string.MaktubPurchasePremium, fragment == null ? null : fragment.getResourceProvider());
             return;
         }
         final int account = fragment == null ? UserConfig.selectedAccount : fragment.getCurrentAccount();
@@ -1457,9 +1460,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             showAdsInfoRow = rowCount++;
         }
 
-        AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium, 1f, false);
+        AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || !OfficialAppNote.needed() && currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium, 1f, false);
 
-        int buttonHeight = buttonContainer.getVisibility() == View.VISIBLE ? dp(64) : 0;
+        int buttonHeight = buttonContainer.getVisibility() == View.VISIBLE ? getPurchaseBarHeight(listView == null ? 0 : listView.getMeasuredWidth()) : 0;
         layoutManager.setAdditionalHeight(buttonHeight + statusBarHeight - dp(16));
         layoutManager.setMinimumLastViewHeight(buttonHeight);
     }
@@ -1933,7 +1936,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                         }
                     }
 
-                    AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium);
+                    AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || !OfficialAppNote.needed() && currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium);
                 }
             });
             Path path = new Path();
@@ -2129,8 +2132,18 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         }
     }
 
+    /** The button is of one height, the note is as high as its text. */
+    private int getPurchaseBarHeight(int width) {
+        if (!OfficialAppNote.needed() || buttonContainerInternal == null || width <= 0) {
+            return dp(64);
+        }
+        final int available = width - buttonContainer.getPaddingLeft() - buttonContainer.getPaddingRight() - dp(8);
+        buttonContainerInternal.measure(View.MeasureSpec.makeMeasureSpec(Math.max(0, available), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return buttonContainerInternal.getMeasuredHeight();
+    }
+
     private void updateButtonText(boolean animated) {
-        if (premiumButtonView == null) {
+        if (premiumButtonView == null || OfficialAppNote.needed()) {
             return;
         }
         if (getUserConfig().isPremium() && currentSubscriptionTier != null && selectedTierIndex < subscriptionTiers.size() && subscriptionTiers.get(selectedTierIndex).getMonths() < currentSubscriptionTier.getMonths()) {

@@ -115,6 +115,8 @@ import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.FilledTabsView;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.Premium.PremiumGradient;
@@ -2374,7 +2376,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 }
             }
             setContentDescription(button);
-            buttonText = new Text(button, 16);
+            buttonText = new Text(button, 16, MaktubRows.titleTypeface());
             updateColors();
         }
 
@@ -2384,13 +2386,13 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         /** also called on every theme update (Theme.Colorable) */
         @Override
         public void updateColors() {
-            final int iconColor = Theme.getColor(isChannelOrGroup ? Theme.key_windowBackgroundWhiteGrayIcon : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+            final int iconColor = MaktubTokens.color(MaktubRows.hasIconTile() ? MaktubTokens.ON_PRIMARY_CONTAINER : MaktubTokens.ON_SURFACE, MaktubRows.isDark(resourcesProvider));
             if (!drawableColorSet || drawableColor != iconColor) {
                 drawableColorSet = true;
                 drawableColor = iconColor;
                 drawable.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
             }
-            buttonText.setColor(Theme.getColor(isChannelOrGroup ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider));
+            buttonText.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
 
             if (userText != null && userTextBackgroundPaint != null && userTextColorKey != -1) {
                 final int color = Theme.getColor(userTextColorKey, resourcesProvider);
@@ -2518,7 +2520,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(50) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(MaktubTokens.rowHeight()), MeasureSpec.EXACTLY));
         }
 
         private int rtl(int x) {
@@ -2530,10 +2532,12 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            DrawableUtils.setBounds(drawable, rtl(dp(64) / 2), getMeasuredHeight() / 2f, Gravity.CENTER);
+            MaktubRows.drawIconTile(canvas, this, getMeasuredHeight(), false, 1f, resourcesProvider);
+            final int textLeft = dp(MaktubRows.textLeftWithIcon());
+            DrawableUtils.setBounds(drawable, rtl(dp(MaktubRows.iconLeft()) + dp(MaktubRows.iconSlot()) / 2), getMeasuredHeight() / 2f, Gravity.CENTER);
             drawable.draw(canvas);
-            buttonText.ellipsize(getMeasuredWidth() - dp(64 + 7 + 100) - (lock != null ? lock.getIntrinsicWidth() + dp(8) : 0));
-            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - dp(64 + 7) : dp(64 + 7);
+            buttonText.ellipsize(getMeasuredWidth() - textLeft - dp(100) - (lock != null ? lock.getIntrinsicWidth() + dp(8) : 0));
+            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - textLeft : textLeft;
             buttonText.draw(canvas, textX, getMeasuredHeight() / 2f);
             if (lock != null) {
                 int x = (int) (textX + buttonText.getWidth() + dp(6));
@@ -2884,7 +2888,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             }
             if (needDivider) {
                 dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
-                canvas.drawRect(dp(21), getMeasuredHeight() - 1, getMeasuredWidth() - dp(21), getMeasuredHeight(), dividerPaint);
+                MaktubRows.drawDivider(canvas, this, 21, dividerPaint);
             }
         }
 

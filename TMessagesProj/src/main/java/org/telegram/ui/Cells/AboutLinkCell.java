@@ -55,6 +55,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -118,6 +120,9 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         this.resourcesProvider = resourcesProvider;
         parentFragment = fragment;
 
+        Theme.profile_aboutTextPaint.setTextSize(dp(MaktubTokens.textRowTitle()));
+        Theme.profile_aboutTextPaint.setTypeface(MaktubRows.titleTypeface());
+
         container = new FrameLayout(context);
         container.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         links = new LinkSpanDrawable.LinkCollector(container);
@@ -126,14 +131,14 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         valueTextView = new TextView(context);
         valueTextView.setVisibility(GONE);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
-        valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        MaktubRows.subtitle(valueTextView);
         valueTextView.setLines(1);
         valueTextView.setMaxLines(1);
         valueTextView.setSingleLine(true);
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         valueTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueTextView.setFocusable(false);
-        container.addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 18, 0, 18, 10));
+        container.addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, MaktubTokens.cardPadding(), 0, MaktubTokens.cardPadding(), 10));
 
         bottomShadow = new FrameLayout(context);
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
@@ -335,8 +340,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     final float SPACE = dp(3f);
     private void drawText(Canvas canvas) {
         canvas.save();
-        canvas.clipRect(dp(18 - 8), dp(8), getWidth() - dp(18), getHeight());
-        canvas.translate(textX = dp(18), 0);
+        canvas.clipRect(dp(MaktubTokens.cardPadding() - 8), dp(8), getWidth() - dp(MaktubTokens.cardPadding()), getHeight());
+        canvas.translate(textX = dp(MaktubTokens.cardPadding()), 0);
         if (links != null && links.draw(canvas)) {
             invalidate();
         }
@@ -424,7 +429,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         MessageObject.addLinks(false, stringBuilder, false, false, !parseLinks);
         Emoji.replaceEmoji(stringBuilder, Theme.profile_aboutTextPaint.getFontMetricsInt(), false);
         if (lastMaxWidth <= 0) {
-            lastMaxWidth = AndroidUtilities.displaySize.x - dp(18 + 18);
+            lastMaxWidth = AndroidUtilities.displaySize.x - dp(MaktubTokens.cardPadding() * 2);
         }
         checkTextLayout(lastMaxWidth, true);
         updateHeight();
@@ -495,7 +500,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             y >= showMoreTextView.getTop() &&  y <= showMoreTextView.getBottom()) {
             return null;
         }
-        if (getMeasuredWidth() > 0 && x > getMeasuredWidth() - dp(18)) {
+        if (getMeasuredWidth() > 0 && x > getMeasuredWidth() - dp(MaktubTokens.cardPadding())) {
             return null;
         }
         LinkSpanDrawable link;
@@ -732,7 +737,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     @SuppressLint("DrawAllocation")
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - dp(18 + 18), false);
+        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - dp(MaktubTokens.cardPadding() * 2), false);
         int height = updateHeight();
         super.onMeasure(
             widthMeasureSpec,
@@ -882,5 +887,21 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     public void setMoreButtonDisabled(boolean moreButtonDisabled) {
         this.moreButtonDisabled = moreButtonDisabled;
+    }
+
+    private boolean divider;
+
+    /** The line to the next row of the card, One UI only. */
+    public void setDivider(boolean divider) {
+        this.divider = divider;
+        invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (divider) {
+            MaktubRows.drawDivider(canvas, this, MaktubTokens.cardPadding(), Theme.dividerPaint);
+        }
     }
 }

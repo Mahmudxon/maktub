@@ -1,5 +1,9 @@
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubLargeTitle;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
@@ -160,6 +164,141 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         addView(backButton, LayoutHelper.createFrame(46, 46, Gravity.TOP | Gravity.LEFT));
     }
 
+    /* Skin */
+
+    private boolean skinStyle;
+
+    /**
+     * The plain bar of the skin: the title at the left (HyperOS: centered), the buttons without glass (One UI: on white
+     * plates). Off, the default, is Telegram's glass, for a bar over a map or a picture.
+     */
+    public void setSkinStyle(boolean value) {
+        if (skinStyle != value) {
+            skinStyle = value;
+            titleLayout.updateStyle();
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    /* The large title of One UI and HyperOS */
+
+    @Nullable
+    private MaktubLargeTitle largeTitle;
+    @Nullable
+    private Drawable largeTitleBackground;
+    private float largeTitleScroll;
+
+    /**
+     * Opens the header with the large title of the skin, folding up as the content scrolls. Call it in createView of a screen
+     * with a simple glass list; {@code oneUi} is false for a screen whose title is large only in HyperOS. Nothing in the default skin.
+     */
+    public void setLargeTitle(boolean oneUi) {
+        if (largeTitle != null || !MaktubLargeTitle.isAvailable(oneUi)) {
+            return;
+        }
+        largeTitle = new MaktubLargeTitle(getContext(), this);
+        largeTitle.setTitle(getTitle());
+        largeTitle.setColors(titleColor, subtitleColor);
+        addView(largeTitle, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP | Gravity.LEFT));
+        applyFactors();
+    }
+
+    /** The line under the large title, e.g. a count. */
+    public void setLargeSubtitle(CharSequence subtitle) {
+        if (largeTitle != null) {
+            largeTitle.setSubtitle(subtitle);
+        }
+    }
+
+    @Nullable
+    public MaktubLargeTitle getLargeTitle() {
+        return largeTitle;
+    }
+
+    /** 0: the large title is open, 1: folded into the small one. */
+    public void setLargeTitleProgress(float progress) {
+        if (largeTitleScroll != progress) {
+            largeTitleScroll = progress;
+            applyFactors();
+        }
+    }
+
+    /** How far the open large title moves the content down now, px. */
+    public int getLargeTitleShift() {
+        return largeTitle == null ? 0 : Math.round(largeTitle.getExtra() * (1f - getLargeTitleProgress()));
+    }
+
+    private float getLargeTitleProgress() {
+        if (largeTitle == null || largeTitle.getExtra() <= 0) {
+            return 1f;
+        }
+        return Math.max(largeTitleScroll, Math.max(getSearchFactor(), getActionModeFactor()));
+    }
+
+    /** One UI: the buttons go down with the open title. */
+    private float getButtonsShift() {
+        return largeTitle == null ? 0 : largeTitle.getButtonsShift(getRowHeight()) * (1f - getLargeTitleProgress());
+    }
+
+    private int getSmallHeight() {
+        return getRowTop() + getRowHeight() + extraHeight;
+    }
+
+    @Override
+    public void setBackground(Drawable background) {
+        if (largeTitle == null) {
+            super.setBackground(background);
+            return;
+        }
+        // only behind the small header; the bar itself is as high as the open one
+        largeTitleBackground = background;
+        if (background != null) {
+            background.setCallback(this);
+        }
+        invalidate();
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return who == largeTitleBackground || super.verifyDrawable(who);
+    }
+
+    /** A bar whose buttons are tinted for the picture under them keeps Telegram's look. */
+    private boolean isSkin() {
+        return skinStyle && buttonsGlassColorProvider == null && !titleGlass;
+    }
+
+    /** The buttons are bare icons on the page. */
+    private boolean isBare() {
+        return isSkin() && !MaktubSkin.isOneUi();
+    }
+
+    private boolean isTitleAtLeft() {
+        return isSkin() && !MaktubSkin.isHyperOs();
+    }
+
+    // the icons stand where they do in the skin's ActionBar
+    private int getSideStart() {
+        return dp(!isSkin() ? 6 : MaktubSkin.isOneUi() ? 15 : MaktubSkin.isHyperOs() ? 9 : 5);
+    }
+
+    private int getSideEnd() {
+        return dp(!isSkin() ? 6 : MaktubSkin.isOneUi() ? 14 : 2);
+    }
+
+    /** The search field keeps clear of the edge where the bare buttons do not. */
+    private int getSearchSideEnd() {
+        return isBare() ? dp(12) : getSideEnd();
+    }
+
+    private int getTextLeft() {
+        if (!isSkin()) {
+            return dp(66);
+        }
+        return dp(!hasBackButton() && !actionModeVisible ? 24 : MaktubSkin.isOneUi() ? 72 : MaktubSkin.isHyperOs() ? 60 : 56);
+    }
+
     /* Glass */
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -212,6 +351,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      */
     public void setButtonsGlassColorProvider(@Nullable BlurredBackgroundColorProvider provider) {
         buttonsGlassColorProvider = provider;
+        titleLayout.updateStyle();
         final BlurredBackgroundColorProvider colors = provider != null ? provider : glassColorProvider;
         if (glassBack != null) {
             glassBack.setColorProvider(colors);
@@ -379,7 +519,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** Without {@link #setTitleGlass} the title has no glass: the glass of its menu fades in around it. */
     @Override
     public boolean hasGlassUnderMenu(@Nullable ActionBarMenuItem item) {
-        return item != null || glassTitle != null;
+        return item != null && !isBare() || glassTitle != null;
     }
 
     /**
@@ -508,9 +648,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     protected void dispatchDraw(@NonNull Canvas canvas) {
         animationsAllowed = attached;
 
+        if (largeTitleBackground != null) {
+            largeTitleBackground.setBounds(0, 0, getWidth(), getSmallHeight());
+            largeTitleBackground.draw(canvas);
+        }
+
         final int p = dp(6);
 
-        if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+        if (glassBack != null && !isBare() && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
@@ -518,7 +663,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassBack.draw(canvas);
         }
 
-        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
+        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && !isBare() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
             // the scaled button around its pivot (the centre, or the corner it keeps when compact)
             final float cx = getScaledCenter(doneButton.getX(), doneButton.getWidth(), doneButton.getPivotX(), doneButton.getScaleX()), cy = getScaledCenter(doneButton.getY(), doneButton.getHeight(), doneButton.getPivotY(), doneButton.getScaleY());
             final float hw = doneButton.getWidth() / 2f * doneButton.getScaleX(), hh = doneButton.getHeight() / 2f * doneButton.getScaleY();
@@ -557,7 +702,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
 
         if (glassMenu != null) {
-            final float alpha = computeMenuPill(menuPillRect);
+            final float alpha = computeMenuPill(menuPillRect) * getBareMenuFactor();
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();
             if (alpha > 0 && menuPillRect.width() > 0) {
@@ -608,13 +753,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** The glass pills over the content: the back and done buttons, the menu's pill, and screens' own glass children. */
     @Override
     public void getScrimOcclusions(Utilities.Callback<Path> shapes) {
-        if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+        if (glassBack != null && !isBare() && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             addButtonOcclusion(backButton, shapes);
         }
-        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
+        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && !isBare() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
             addButtonOcclusion(doneButton, shapes);
         }
-        if (glassMenu != null && computeMenuPill(occlusionRect) > 0 && occlusionRect.width() > 0) {
+        if (glassMenu != null && computeMenuPill(occlusionRect) * getBareMenuFactor() > 0 && occlusionRect.width() > 0) {
             occlusionPath.rewind();
             occlusionPath.addRoundRect(occlusionRect, occlusionRect.height() / 2f, occlusionRect.height() / 2f, Path.Direction.CW);
             shapes.run(occlusionPath);
@@ -648,6 +793,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         shapes.run(occlusionPath);
     }
 
+    /** Bare buttons have no pill, only the search field they turn into has. */
+    private float getBareMenuFactor() {
+        return isBare() ? getSearchFactor() * (1f - getActionModeFactor()) : 1f;
+    }
+
     /** Where the glass of the right pill starts. */
     public float getMenuPillLeft() {
         computeMenuPill(menuPillRect);
@@ -661,7 +811,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private float computeMenuPill(RectF rect) {
         final int p = dp(6);
         final float half = dp(23);
-        final float cy = getRowTop() + getRowHeight() / 2f;
+        final float cy = getRowTop() + getRowHeight() / 2f + getButtonsShift();
         final float s = getSearchFactor();
         final float a = getActionModeFactor();
         final float menuWidth = menu != null && menu.getVisibility() != GONE ? menu.getPillWidth() : 0;
@@ -671,7 +821,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float sk = s * (1f - a);
             final float inset = dp(12) * (1f - sk);
             final float hh = half * lerp(0.85f, 1f, sk);
-            final float right = getWidth() - p - (searchCloseCircle ? half * 2 + p : 0);
+            final float right = getWidth() - getSearchSideEnd() - (searchCloseCircle ? half * 2 + p : 0);
             rect.set(getSearchPillLeft() + inset, cy - hh, right - inset, cy + hh);
             return sk;
         }
@@ -692,7 +842,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         // a pill narrower than a button shrinks as a circle; a fading pill shrinks a little
         final float k = Math.min(1f, width / (half * 2)) * lerp(0.8f, 1f, fade);
 
-        float right = getWidth() - p - getDoneButtonSpace(false);
+        float right = getWidth() - getSideEnd() - getDoneButtonSpace(false);
         float left = right - Math.max(width, half * 2);
         float top = cy - half, bottom = cy + half;
         if (k < 1f) {
@@ -706,7 +856,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         rect.set(
             lerp(left, getSearchPillLeft(), sk),
             lerp(top, cy - half, sk),
-            lerp(right, getWidth() - p, sk),
+            lerp(right, getWidth() - getSearchSideEnd(), sk),
             lerp(bottom, cy + half, sk)
         );
         return lerp(Math.min(1f, width / (half * 2)) * fade, 1f, sk);
@@ -729,7 +879,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private float getSearchPillLeft() {
-        return hasBackButton() ? dp(6 + 46 + 6) : dp(6);
+        return hasBackButton() ? getSideStart() + dp(46 + 6) : isBare() ? dp(12) : getSideStart();
     }
 
     /** The glass of the search's own close button, growing out of the anchor's glass. Returns false when not shown. */
@@ -741,7 +891,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final int p = dp(6);
         final float half = dp(23);
         final float cy = getRowTop() + getRowHeight() / 2f;
-        final float right = getWidth() - p, left = right - half * 2;
+        final float right = getWidth() - getSearchSideEnd(), left = right - half * 2;
         final View anchor = searchCloseAnchor;
         if (anchor != null && anchor.getParent() == this && anchor.getVisibility() != GONE) {
             ((SearchCloseAnchor) anchor).getSearchCloseGlassRect(rect);
@@ -821,56 +971,65 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final int width = MeasureSpec.getSize(widthMeasureSpec);
         final int rowTop = getRowTop();
         final int rowHeight = getRowHeight();
-        final int height = rowTop + rowHeight + extraHeight;
+        final int height = rowTop + rowHeight + extraHeight + (largeTitle != null ? largeTitle.getExtra() : 0);
+        if (largeTitle != null) {
+            setMargins(largeTitle, 0, rowTop + largeTitle.getTopInRow(rowHeight), 0);
+            largeTitle.getLayoutParams().height = Math.max(0, largeTitle.getHeightInRow(rowHeight));
+            largeTitle.onSizeChanged();
+        }
         final boolean hasBack = hasBackButton();
 
         final int buttonTop = rowTop + (rowHeight - dp(46)) / 2;
-        setMargins(backButton, dp(6), buttonTop, 0);
+        setMargins(backButton, getSideStart(), buttonTop, 0);
 
         final float menuWidth = menu != null && menu.getVisibility() != GONE ? menu.getTargetPillWidth() : 0;
         final float doneSpace = getDoneButtonSpace(true);
-        int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
+        int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + getSideEnd() + dp(12) : 0);
+        if (isTitleAtLeft()) {
+            titleSide = menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + getSideEnd() + dp(8) : dp(18);
+        }
         titleSide = Math.max(titleSide, titleMinSideInset);
         titleLayout.setSideInset(titleSide);
+        titleLayout.textLeft = getTextLeft();
         setMargins(titleLayout, 0, rowTop, 0);
         titleLayout.getLayoutParams().height = rowHeight;
 
         if (menu != null) {
-            setMargins(menu, 0, rowTop, dp(10));
+            setMargins(menu, 0, rowTop, getSideEnd() + dp(4));
             menu.getLayoutParams().height = rowHeight;
         }
         if (actionMode != null) {
-            setMargins(actionMode, 0, rowTop, dp(10));
+            setMargins(actionMode, 0, rowTop, getSideEnd() + dp(4));
             actionMode.getLayoutParams().height = rowHeight;
         }
         if (actionModeTitle != null) {
             final float modeWidth = actionMode != null ? actionMode.getTargetPillWidth() : 0;
-            final int right = (int) modeWidth + dp(6 + 12);
+            final int right = (int) modeWidth + getSideEnd() + dp(12);
             if (hasActionModeSubtitle()) {
-                setMargins(actionModeTitle, dp(66), rowTop + rowHeight / 2 - dp(22), right);
+                setMargins(actionModeTitle, getTextLeft(), rowTop + rowHeight / 2 - dp(22), right);
                 actionModeTitle.getLayoutParams().height = dp(22);
-                setMargins(actionModeSubtitle, dp(66), rowTop + rowHeight / 2 + dp(1), right);
+                setMargins(actionModeSubtitle, getTextLeft(), rowTop + rowHeight / 2 + dp(1), right);
                 actionModeSubtitle.getLayoutParams().height = dp(18);
             } else {
-                setMargins(actionModeTitle, dp(66), rowTop, right);
+                setMargins(actionModeTitle, getTextLeft(), rowTop, right);
                 actionModeTitle.getLayoutParams().height = rowHeight;
             }
         }
         if (searchLayout != null) {
-            setMargins(searchLayout, (int) getSearchPillLeft(), buttonTop, dp(6) + (searchCloseCircle ? dp(46 + 6) : 0));
+            setMargins(searchLayout, (int) getSearchPillLeft(), buttonTop, getSearchSideEnd() + (searchCloseCircle ? dp(46 + 6) : 0));
         }
         if (searchCloseButton != null) {
-            setMargins(searchCloseButton, 0, buttonTop, dp(6));
+            setMargins(searchCloseButton, 0, buttonTop, getSearchSideEnd());
         }
         if (doneButton != null) {
-            setMargins(doneButton, 0, buttonTop, dp(6));
+            setMargins(doneButton, 0, buttonTop, getSideEnd());
         }
 
         super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
     private boolean isOwnChild(View child) {
-        return child == backButton || child == titleLayout || child == menu || child == actionMode || child == actionModeTitle || child == actionModeSubtitle || child == searchLayout || child == doneButton || child == searchCloseButton;
+        return child == backButton || child == titleLayout || child == menu || child == actionMode || child == actionModeTitle || child == actionModeSubtitle || child == searchLayout || child == doneButton || child == searchCloseButton || child == largeTitle;
     }
 
     @Override
@@ -923,6 +1082,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         super.onTouchEvent(event);
+        if (largeTitle != null && (getLargeTitleProgress() < 1f || event.getY() > getSmallHeight())) {
+            return false; // the content scrolls from under the open title
+        }
         return !forceSkipTouches;
     }
 
@@ -944,6 +1106,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     @Override
     public void updateColors() {
         resolveColors();
+        if (largeTitle != null) {
+            largeTitle.setColors(titleColor, subtitleColor);
+        }
         titleLayout.updateColors();
         backButton.updateColors();
         if (menu != null) {
@@ -1043,7 +1208,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /* Back button */
 
     public void setBackButtonImage(int resId) {
-        setBackButtonDrawable(resId != 0 ? ContextCompat.getDrawable(getContext(), resId).mutate() : null);
+        setBackButtonDrawable(resId != 0 ? createBackIcon(resId) : null);
+    }
+
+    /** The arrow of the skin; other icons as they are. */
+    private Drawable createBackIcon(int resId) {
+        return resId == R.drawable.ic_ab_back ? MaktubIcons.back() : ContextCompat.getDrawable(getContext(), resId).mutate();
     }
 
     public void setBackButtonDrawable(@Nullable Drawable drawable) {
@@ -1054,7 +1224,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /** Changes the icon of the back button with a shrink/grow animation; the glass circle stays in place. */
     public void setBackButtonImageAnimated(int resId) {
-        final Drawable drawable = ContextCompat.getDrawable(getContext(), resId).mutate();
+        final Drawable drawable = createBackIcon(resId);
         final boolean hadBack = hasBackButton();
         backButton.replaceDrawable(drawable);
         if (!hadBack) {
@@ -1079,6 +1249,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     public void setTitle(CharSequence value) {
         titleLayout.setTitle(value);
+        if (largeTitle != null) {
+            largeTitle.setTitle(value);
+        }
     }
 
     public void setTitleAnimated(CharSequence title, boolean fromBottom, long duration) {
@@ -1091,6 +1264,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             return;
         }
         titleLayout.setTitleAnimated(title, fromBottom, duration, interpolator);
+        if (largeTitle != null) {
+            largeTitle.setTitle(title);
+        }
     }
 
     /** No arrow at the title. */
@@ -1249,7 +1425,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (doneButton == null) {
             doneButton = new SimpleActionBarDoneButton(getContext(), this, id, text,
                 style != null ? style : SharedSettings.headerDoneButtonStyle.get(),
-                shape != null ? shape : SharedSettings.headerDoneButtonShape.get());
+                shape != null ? shape
+                    : isSkin() && MaktubSkin.current() == MaktubSkin.DEFAULT && !SharedSettings.headerDoneButtonShape.isSet() ? SimpleActionBarDoneButton.Shape.ICON
+                    : SharedSettings.headerDoneButtonShape.get());
             addView(doneButton, indexOfChild(backButton), LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46, Gravity.TOP | Gravity.RIGHT));
             applyFactors();
         }
@@ -1935,7 +2113,23 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         final float titleAlpha = (1f - s) * (1f - a) * titlesAlpha;
         final float titleScale = lerp(1f, 0.94f, Math.max(s, a));
-        setAlphaAndVisibility(titleLayout, titleAlpha);
+        if (largeTitle != null) {
+            final float progress = getLargeTitleProgress();
+            setAlphaAndVisibility(titleLayout, titleAlpha * Math.max(0f, (progress - 0.55f) / 0.45f));
+            setAlphaAndVisibility(largeTitle, Math.max(0f, 1f - progress * 1.8f) * titlesAlpha);
+            largeTitle.setTranslationY(-largeTitle.getExtra() * progress * 0.6f);
+            largeTitle.onSizeChanged();
+            largeTitle.notifyShift();
+            backButton.setTranslationY(getButtonsShift());
+            if (menu != null) {
+                menu.setTranslationY(getButtonsShift());
+            }
+            if (doneButton != null) {
+                doneButton.setTranslationY(getButtonsShift());
+            }
+        } else {
+            setAlphaAndVisibility(titleLayout, titleAlpha);
+        }
         titleLayout.setScaleX(titleScale);
         titleLayout.setScaleY(titleScale);
 
@@ -2249,14 +2443,40 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
 
+        /** Where the title starts when it is not centered. */
+        int textLeft;
+
+        private void styleTitle(SimpleTextView view) {
+            final boolean left = isTitleAtLeft();
+            view.setGravity(left ? Gravity.LEFT | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+            view.setTypeface(!isSkin() ? AndroidUtilities.bold() : MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
+            view.setTextSize(!isSkin() ? 17 : MaktubSkin.isOneUi() ? 21 : MaktubSkin.isHyperOs() ? 18 : 22);
+        }
+
+        void updateStyle() {
+            for (SimpleTextView view : titleViews) {
+                if (view != null) {
+                    styleTitle(view);
+                }
+            }
+            for (SimpleTextView view : new SimpleTextView[] { subtitleView, subtitleOutView }) {
+                if (view != null) {
+                    view.setGravity(isTitleAtLeft() ? Gravity.LEFT | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+                }
+            }
+            requestLayout();
+        }
+
+        private int getLeft(View view, int width) {
+            return isTitleAtLeft() ? textLeft : (width - view.getMeasuredWidth()) / 2;
+        }
+
         void createTitleView(int i) {
             if (titleViews[i] != null) {
                 return;
             }
             final SimpleTextView view = new SimpleTextView(getContext());
-            view.setGravity(Gravity.CENTER);
-            view.setTypeface(AndroidUtilities.bold());
-            view.setTextSize(17);
+            styleTitle(view);
             view.setTextColor(titleColor);
             view.setEmojiColor(titleColor);
             view.setDrawablePadding(dp(4));
@@ -2308,7 +2528,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         private SimpleTextView createSubtitleView() {
             final SimpleTextView view = new SimpleTextView(getContext());
-            view.setGravity(Gravity.CENTER);
+            view.setGravity(isTitleAtLeft() ? Gravity.LEFT | Gravity.CENTER_VERTICAL : Gravity.CENTER);
             view.setTextSize(14);
             view.setTextColor(subtitleColor);
             addView(view, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -2398,11 +2618,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
             final int height = MeasureSpec.getSize(heightMeasureSpec);
-            final int available = Math.max(0, width - sideInset * 2);
+            final int available = Math.max(0, width - (isTitleAtLeft() ? textLeft + sideInset : sideInset * 2));
             for (SimpleTextView view : titleViews) {
                 if (view != null && view.getVisibility() != GONE) {
                     view.measure(MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST),
-                        MeasureSpec.makeMeasureSpec(dp(24) + view.getPaddingTop() + view.getPaddingBottom(), MeasureSpec.AT_MOST));
+                        MeasureSpec.makeMeasureSpec(dp(isSkin() ? 30 : 24) + view.getPaddingTop() + view.getPaddingBottom(), MeasureSpec.AT_MOST));
                 }
             }
             if (hasSubtitle()) {
@@ -2432,7 +2652,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 final int textTop = hasSubtitle
                     ? (rowHeight / 2 - view.getTextHeight()) / 2 + dp(5)
                     : (rowHeight - view.getTextHeight()) / 2;
-                final int l = (width - view.getMeasuredWidth()) / 2;
+                final int l = getLeft(view, width);
                 final int t = textTop - view.getPaddingTop();
                 view.layout(l, t, l + view.getMeasuredWidth(), t + view.getMeasuredHeight());
             }
@@ -2442,7 +2662,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                         continue;
                     }
                     final int textTop = rowHeight / 2 + (rowHeight / 2 - view.getTextHeight()) / 2 - dp(2);
-                    final int l = (width - view.getMeasuredWidth()) / 2;
+                    final int l = getLeft(view, width);
                     view.layout(l, textTop, l + view.getMeasuredWidth(), textTop + view.getTextHeight());
                 }
             }

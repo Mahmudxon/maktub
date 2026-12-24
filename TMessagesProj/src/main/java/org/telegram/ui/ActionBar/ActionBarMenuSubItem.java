@@ -1,5 +1,9 @@
 package org.telegram.ui.ActionBar;
 
+import org.telegram.messenger.R;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -54,7 +58,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     private android.graphics.ColorFilter appliedIconFilter;
     private Drawable appliedSelectorBackground;
 
-    int selectorRad = 12;
+    int selectorRad = MaktubTokens.radiusMenu();
     boolean top;
     boolean bottom;
 
@@ -107,7 +111,8 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         textView.setGravity(Gravity.LEFT);
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setTextColor(textColor);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isOneUi() ? 17 : MaktubSkin.isHyperOs() ? 16 : 15);
+        textView.setTypeface(MaktubRows.titleTypeface());
         addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL));
 
         checkViewLeft = LocaleController.isRTL;
@@ -164,6 +169,9 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     @Override
     public void setPadding(int left, int top, int right, int bottom) {
+        final int telegram = dp(18), side = dp(MaktubSkin.isOneUi() ? 24 : MaktubSkin.isHyperOs() ? 20 : 16);
+        if (left == telegram) left = side;
+        if (right == telegram) right = side;
         super.setPadding(left, top + edgeInsetTop, right, bottom + edgeInsetBottom);
     }
 
@@ -240,6 +248,18 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         textView.setGravity(Gravity.CENTER_VERTICAL);
     }
 
+    private boolean keepIcon;
+
+    /** An icon that tells something the text does not (a check, a state) stays in every skin. Call before the text is set. */
+    public ActionBarMenuSubItem setKeepIcon() {
+        keepIcon = true;
+        return this;
+    }
+
+    private boolean hasIcons() {
+        return keepIcon || MaktubSkin.current() == MaktubSkin.DEFAULT || iconResId == R.drawable.msg_text_check || iconResId == R.drawable.msg_arrow_back;
+    }
+
     public void setTextAndIcon(CharSequence text, int icon, Drawable iconDrawable) {
         textView.setText(text);
         if (icon != 0 || iconDrawable != null || checkView != null) {
@@ -249,6 +269,11 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
             } else {
                 iconResId = icon;
                 imageView.setImageResource(icon);
+            }
+            if (iconResId != 0 && checkView == null && !hasIcons()) { // menus of One UI and HyperOS are text only
+                imageView.setVisibility(INVISIBLE);
+                textView.setPadding(0, 0, 0, 0);
+                return;
             }
             imageView.setVisibility(VISIBLE);
             textView.setPadding(checkViewLeft ? (checkView != null ? dp(43) : 0) : dp(icon != 0 || iconDrawable != null ? 43 : 0), 0, checkViewLeft ? dp(icon != 0 || iconDrawable != null ? 43 : 0) : (checkView != null ? dp(43) : 0), 0);

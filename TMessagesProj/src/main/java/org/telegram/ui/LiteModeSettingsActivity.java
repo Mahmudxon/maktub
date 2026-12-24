@@ -555,7 +555,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(org.telegram.ui.maktub.MaktubTokens.rowHeight()), MeasureSpec.EXACTLY)
             );
         }
 
@@ -660,7 +660,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
                     canvas.drawRect(x - dp(0.66f), (getMeasuredHeight() - dp(20)) / 2f, x, (getMeasuredHeight() + dp(20)) / 2f, Theme.dividerPaint);
                 }
                 if (needDivider) {
-                    canvas.drawLine(getMeasuredWidth() - dp(64) + (textView.getTranslationX() < 0 ? dp(-32) : 0), getMeasuredHeight() - 1, 0, getMeasuredHeight() - 1, Theme.dividerPaint);
+                    org.telegram.ui.maktub.MaktubRows.drawDivider(canvas, this, 64, Theme.dividerPaint);
                 }
             } else {
                 if (needLine) {
@@ -668,7 +668,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
                     canvas.drawRect(x - dp(0.66f), (getMeasuredHeight() - dp(20)) / 2f, x, (getMeasuredHeight() + dp(20)) / 2f, Theme.dividerPaint);
                 }
                 if (needDivider) {
-                    canvas.drawLine(dp(64) + textView.getTranslationX(), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, Theme.dividerPaint);
+                    org.telegram.ui.maktub.MaktubRows.drawDivider(canvas, this, 64, Theme.dividerPaint);
                 }
             }
         }

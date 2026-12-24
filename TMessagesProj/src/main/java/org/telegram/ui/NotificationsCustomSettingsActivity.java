@@ -80,6 +80,8 @@ import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.NotificationsCheckCell;
 import org.telegram.ui.Cells.RadioColorCell;
 import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextColorCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
@@ -354,6 +356,18 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         return true;
     }
 
+    private int getTitleRes() {
+        switch (currentType) {
+            case TYPE_PRIVATE: return R.string.NotificationsPrivateChats;
+            case TYPE_GROUP: return R.string.NotificationsGroups;
+            case TYPE_CHANNEL: return R.string.NotificationsChannels;
+            case TYPE_STORIES: return R.string.NotificationStories;
+            case TYPE_REACTIONS_MESSAGES:
+            case TYPE_REACTIONS_STORIES: return R.string.NotificationReactions;
+            default: return R.string.Notifications;
+        }
+    }
+
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
@@ -364,7 +378,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         if (currentType == -1) {
             simpleActionBar.setTitle(getString("NotificationsExceptions", R.string.NotificationsExceptions));
         } else {
-            simpleActionBar.setTitle(getString("Notifications", R.string.Notifications));
+            simpleActionBar.setTitle(getString(getTitleRes()));
         }
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -1525,6 +1539,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         }
         if (currentType != TYPE_REACTIONS_MESSAGES && currentType != TYPE_REACTIONS_STORIES) {
             if (currentType != -1) {
+                items.add(ItemInner.asHeader(getString(R.string.NotificationsExceptions)));
                 addExceptionRow = items.size();
                 items.add(ItemInner.asButton(6, R.drawable.msg_contact_add, getString("NotificationsAddAnException", R.string.NotificationsAddAnException)));
             }
@@ -2095,11 +2110,11 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                 case VIEW_TYPE_BUTTON: {
                     TextCell textCell = (TextCell) holder.itemView;
                     if (item.resId == 0) {
-                        textCell.setColors(-1, Theme.key_text_RedRegular);
-                        textCell.setText("" + item.text, divider);
+                        textCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                        SettingsRows.text(textCell, "" + item.text, SettingsIcons.DELETE, divider);
                     } else {
                         textCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
-                        textCell.setTextAndIcon("" + item.text, item.resId, divider);
+                        SettingsRows.text(textCell, "" + item.text, SettingsIcons.INVITES, divider);
                     }
                     break;
                 }

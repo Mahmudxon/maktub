@@ -69,7 +69,9 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
-import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.CustomPhoneKeyboardView;
@@ -320,9 +322,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                                     int count = listView.getChildCount();
                                     for (int a = 0; a < count; a++) {
                                         View child = listView.getChildAt(a);
-                                        if (child instanceof TextSettingsCell) {
-                                            TextSettingsCell textCell = (TextSettingsCell) child;
-                                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText7);
+                                        if (child instanceof TextCell) {
+                                            ((TextCell) child).setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteGrayText7);
                                             break;
                                         }
                                     }
@@ -1173,7 +1174,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     view = new TextCheckCell(mContext);
                     break;
                 case VIEW_TYPE_SETTING:
-                    view = new TextSettingsCell(mContext);
+                    view = new TextCell(mContext);
                     break;
                 case VIEW_TYPE_HEADER:
                     view = new HeaderCell(mContext);
@@ -1207,16 +1208,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     break;
                 }
                 case VIEW_TYPE_SETTING: {
-                    TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
+                    TextCell textCell = (TextCell) holder.itemView;
+                    textCell.setOpensScreen(position == changePasscodeRow);
                     if (position == changePasscodeRow) {
-                        textCell.setText(LocaleController.getString(R.string.ChangePasscode), true);
-                        if (SharedConfig.passcodeHash.isEmpty()) {
-                            textCell.setTag(Theme.key_windowBackgroundWhiteGrayText7);
-                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText7);
-                        } else {
-                            textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
-                        }
+                        final boolean off = SharedConfig.passcodeHash.isEmpty();
+                        textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, off ? Theme.key_windowBackgroundWhiteGrayText7 : Theme.key_windowBackgroundWhiteBlackText);
+                        SettingsRows.text(textCell, LocaleController.getString(R.string.ChangePasscode), SettingsIcons.KEY, true);
                     } else if (position == autoLockRow) {
                         String val;
                         if (SharedConfig.autoLockIn == 0) {
@@ -1228,19 +1225,16 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         } else {
                             val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Days", (int) Math.ceil(SharedConfig.autoLockIn / 60.0f / 60 / 24)));
                         }
-                        textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
-                        textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                        ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
+                        textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
+                        SettingsRows.value(textCell, LocaleController.getString(R.string.AutoLock), val, SettingsIcons.TIMER, true, false);
                     } else if (position == disablePasscodeRow) {
-                        textCell.setText(LocaleController.getString(R.string.DisablePasscode), false);
-                        textCell.setTag(Theme.key_text_RedBold);
-                        ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedBold);
+                        textCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                        SettingsRows.text(textCell, LocaleController.getString(R.string.DisablePasscode), SettingsIcons.LOCK, false);
                     }
                     break;
                 }
                 case VIEW_TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
-                    cell.setHeight(46);
                     if (position == captureHeaderRow) {
                         cell.setText(LocaleController.getString(R.string.ScreenCaptureHeader));
                     } else if (position == walletHeaderRow) {

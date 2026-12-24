@@ -23,6 +23,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.chat.MaktubChatBackground;
 import org.telegram.ui.ActionBar.ThemeBind;
 
 import java.util.ArrayList;
@@ -42,8 +44,13 @@ public class ChatBigEmptyView extends LinearLayout {
         super(context);
         this.resourcesProvider = resourcesProvider;
 
-        setBackground(Theme.createServiceDrawable(AndroidUtilities.dp(18), this, parent, getThemedPaint(Theme.key_paint_chatActionBackground)));
-        setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
+        if (MaktubChatBackground.isUsed()) {
+            final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(MaktubTokens.radiusCard()), MaktubTokens.color(MaktubTokens.BUBBLE_IN, dark)));
+        } else {
+            setBackground(Theme.createServiceDrawable(AndroidUtilities.dp(18), this, parent, getThemedPaint(Theme.key_paint_chatActionBackground)));
+        }
+        setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(14), AndroidUtilities.dp(18), AndroidUtilities.dp(16));
         setOrientation(LinearLayout.VERTICAL);
 
         if (type == EMPTY_VIEW_TYPE_SECRET) {

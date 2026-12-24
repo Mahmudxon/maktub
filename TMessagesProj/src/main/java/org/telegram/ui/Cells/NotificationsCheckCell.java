@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubRows;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -46,6 +47,7 @@ public class NotificationsCheckCell extends FrameLayout {
     private boolean drawLine = true;
     private boolean isMultiline;
     private int currentHeight;
+    private int rowPadding;
     private boolean animationsEnabled;
     private Theme.ResourcesProvider resourcesProvider;
 
@@ -67,36 +69,38 @@ public class NotificationsCheckCell extends FrameLayout {
 
         setWillNotDraw(false);
         currentHeight = height;
+        padding = MaktubRows.padding(padding);
+        rowPadding = padding;
 
         if (withImage) {
             imageView = new ImageView(context);
             imageView.setFocusable(false);
             imageView.setScaleType(ImageView.ScaleType.CENTER);
-            addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
+            addView(imageView, LayoutHelper.createFrame(MaktubRows.iconSlot(), MaktubRows.iconSlot(), (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, MaktubRows.iconLeft(), 0, MaktubRows.iconLeft(), 0));
         }
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        MaktubRows.title(textView);
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         textView.setEllipsize(TextUtils.TruncateAt.END);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : (withImage ? 64 : padding), 13 + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? 64 : padding) : 80, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? MaktubRows.switchSpace() + 8 : (withImage ? MaktubRows.textLeftWithIcon() : padding), 13 + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? MaktubRows.textLeftWithIcon() : padding) : MaktubRows.switchSpace() + 8, 0));
 
         valueTextView = new AnimatedTextView(context);
         valueTextView.setAnimationProperties(.55f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
-        valueTextView.setTextSize(dp(13));
+        valueTextView.setTextSize(dp(MaktubRows.subtitleSize()));
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         valueTextView.setPadding(0, 0, 0, 0);
         valueTextView.setEllipsizeByGradient(true);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : (withImage ? 64 : padding), 38 - 9 - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? 64 : padding) : 80, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? MaktubRows.switchSpace() + 8 : (withImage ? MaktubRows.textLeftWithIcon() : padding), 38 - 9 - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? MaktubRows.textLeftWithIcon() : padding) : MaktubRows.switchSpace() + 8, 0));
 
         multilineValueTextView = new TextView(context);
         ThemeBind.textColor(multilineValueTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
-        multilineValueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        MaktubRows.subtitle(multilineValueTextView);
         multilineValueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         multilineValueTextView.setLines(0);
         multilineValueTextView.setMaxLines(0);
@@ -104,7 +108,7 @@ public class NotificationsCheckCell extends FrameLayout {
         multilineValueTextView.setEllipsize(null);
         multilineValueTextView.setPadding(0, 0, 0, 0);
         multilineValueTextView.setVisibility(View.GONE);
-        addView(multilineValueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : (withImage ? 64 : padding), 38 - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? 64 : padding) : 80, 0));
+        addView(multilineValueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? MaktubRows.switchSpace() + 8 : (withImage ? MaktubRows.textLeftWithIcon() : padding), 38 - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? MaktubRows.textLeftWithIcon() : padding) : MaktubRows.switchSpace() + 8, 0));
 
         checkBox = new Switch(context, resourcesProvider) {
             @Override
@@ -113,7 +117,7 @@ public class NotificationsCheckCell extends FrameLayout {
             }
         };
         checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-        addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 21, 0, 21, 0));
+        addView(checkBox, LayoutHelper.createFrame(MaktubRows.switchWidth(), 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, MaktubRows.switchMargin(), 0, MaktubRows.switchMargin(), 0));
         checkBox.setFocusable(false);
     }
 
@@ -154,7 +158,7 @@ public class NotificationsCheckCell extends FrameLayout {
         textView.setText(text);
         if (imageView != null) {
             imageView.setImageResource(iconResId);
-            ThemeBind.colorFilter(imageView, Theme.key_dialogIcon, PorterDuff.Mode.MULTIPLY);
+            ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
         }
         checkBox.setChecked(checked, iconType, animationsEnabled);
         setMultiline(multiline);
@@ -207,17 +211,14 @@ public class NotificationsCheckCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (imageView != null && imageView.getDrawable() != null) {
+            MaktubRows.drawIconTile(canvas, this, getMeasuredHeight(), false, imageView.getAlpha(), resourcesProvider);
+        }
         if (needDivider) {
-            canvas.drawLine(
-                LocaleController.isRTL ? 0 : dp(imageView != null ? 64 : 20),
-                getMeasuredHeight() - 1,
-                getMeasuredWidth() - (LocaleController.isRTL ? dp(imageView != null ? 64 : 20) : 0),
-                getMeasuredHeight() - 1,
-                Theme.dividerPaint
-            );
+            MaktubRows.drawDivider(canvas, this, imageView != null ? MaktubRows.textLeftWithIcon() : rowPadding, Theme.dividerPaint);
         }
         if (drawLine) {
-            int x = LocaleController.isRTL ? dp(76) : getMeasuredWidth() - dp(76) - 1;
+            int x = LocaleController.isRTL ? dp(MaktubRows.switchSpace() + 2) : getMeasuredWidth() - dp(MaktubRows.switchSpace() + 2) - 1;
             int y = (getMeasuredHeight() - dp(22)) / 2;
             canvas.drawRect(x, y, x + 2, y + dp(22), Theme.dividerPaint);
         }

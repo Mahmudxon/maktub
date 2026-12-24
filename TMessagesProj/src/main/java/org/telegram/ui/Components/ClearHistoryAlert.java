@@ -137,7 +137,7 @@ public class ClearHistoryAlert extends BottomSheet {
             newTimer = currentTimer = 3;
         }
 
-        shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        shadowDrawable = org.telegram.ui.maktub.MaktubShape.sheet(context);
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
 
         NestedScrollView scrollView = new NestedScrollView(context) {

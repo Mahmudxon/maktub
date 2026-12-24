@@ -42,6 +42,8 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.profile.MaktubProfileHeader;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -128,9 +130,9 @@ public class ProfileActionsView extends View {
         paint.setColor(Color.BLACK);
         paint.setAlpha(40);
 
-        xpadding = dpf2(14);
-        ypadding = dpf2(12);
-        top = dpf2(8);
+        xpadding = dpf2(MaktubTokens.pageMargin());
+        ypadding = MaktubProfileHeader.actionsBottom();
+        top = MaktubProfileHeader.actionsTop();
         textPadding = dpf2(4);
 
         this.targetHeight = (int) (targetHeight - ypadding - top);
@@ -156,6 +158,22 @@ public class ProfileActionsView extends View {
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
+    }
+
+    private final Paint mutedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** The notifications are off: the tile is filled, as a pressed one. */
+    private boolean isMutedTile(Action action) {
+        return action.key == KEY_NOTIFICATION && !isNotificationsEnabled && !hasColorById;
+    }
+
+    /** Fades away over the photo: every button is the dimmed photo there. */
+    private void drawMutedTile(Canvas canvas, Action action, float radius, float alpha) {
+        if (parentExpanded >= 1f || !isMutedTile(action)) {
+            return;
+        }
+        mutedPaint.setColor(Theme.multAlpha(MaktubTokens.color(MaktubTokens.FILL, Theme.isCurrentThemeDark()), alpha * (1f - parentExpanded)));
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, mutedPaint);
     }
 
     /** The glass of the buttons that are not drawn any more is out of the capture. */
@@ -207,7 +225,7 @@ public class ProfileActionsView extends View {
         int w = getMeasuredWidth();
         if (w <= 0) return;
 
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = MaktubProfileHeader.actionGap();
         float width = (w - betweenPadding * Math.max(0, activeCount - 1) - xpadding * 2f) / Math.max(1, activeCount);
 
         this.radialGradient = new RadialGradient(
@@ -237,7 +255,7 @@ public class ProfileActionsView extends View {
 
     private float getItemWidth() {
         int w = getMeasuredWidth();
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = MaktubProfileHeader.actionGap();
         return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
     }
 
@@ -260,7 +278,7 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        final float betweenPadding = xpadding / 2f;
+        final float betweenPadding = MaktubProfileHeader.actionGap();
         final float width = getItemWidth();
         float left = xpadding;
         float r = getRoundRadius();
@@ -305,6 +323,7 @@ public class ProfileActionsView extends View {
             );
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
+                drawMutedTile(canvas, action, r, action.getAlpha() * alphaFraction1);
                 continue;
             }
             int wasAlpha = paint.getAlpha();
@@ -322,6 +341,7 @@ public class ProfileActionsView extends View {
                 shaderPaint.setAlpha(wasAlpha2);
             }
             paint.setAlpha(wasAlpha);
+            drawMutedTile(canvas, action, r, action.getAlpha() * alphaFraction1);
         }
         hideUnusedGlass();
 
@@ -353,7 +373,8 @@ public class ProfileActionsView extends View {
 
         action.text.setMaxWidth(action.rect.width() - dp(2));
         action.textScale = action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
-        final float drawableTop = Math.max(0, (targetHeight - action.text.getHeight() * action.textScale) / 3f + dpf2(1.33f));
+        final float gap = MaktubProfileHeader.actionIconGap();
+        final float drawableTop = top + Math.max(0, (targetHeight - drawableSize - gap - action.text.getHeight() * action.textScale) / 2f);
         action.setBounds(
             (int) (cx - drawableR),
             (int) (drawableTop),
@@ -372,9 +393,12 @@ public class ProfileActionsView extends View {
 
         final boolean isButtonColorLight = isButtonColorLight();
         // over the photo the buttons are the dimmed photo on every Android (see ProfileButtonsGlass): white icons there
-        final float useFilledWhiteIcon = !isButtonColorLight ? 1 : MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
+        final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
+        final float useFilledWhiteIcon = hasColorById && !isButtonColorLight ? 1 : overPhoto;
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int restColor = hasColorById ? Color.BLACK : isMutedTile(action) ? MaktubTokens.color(MaktubTokens.ON_FILL, dark) : MaktubProfileHeader.actionTextColor(dark);
 
-        final int textColor = ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
+        final int textColor = ColorUtils.blendARGB(restColor, Color.WHITE, useFilledWhiteIcon);
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
             lastColorFilter = new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN);
@@ -390,9 +414,9 @@ public class ProfileActionsView extends View {
 
         updateBounds(action);
 
-        final float textY = action.bounds.bottom + action.bounds.top - action.text.getHeight() * action.textScale / 2.0f - dp(4.66f);
+        final float textY = action.bounds.bottom + MaktubProfileHeader.actionIconGap() - action.text.getHeight() * (1f - action.textScale) / 2.0f;
         canvas.save();
-        canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale / 2.0f);
+        canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() / 2.0f);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);
         canvas.restore();
 
@@ -469,7 +493,7 @@ public class ProfileActionsView extends View {
     }
 
     public float getRoundRadius() {
-        return dp(16);
+        return dp(MaktubTokens.radiusTile());
     }
 
     private Action hit = null;
@@ -898,7 +922,7 @@ public class ProfileActionsView extends View {
         float callAnimateFromY = callView.getTop();
         if (isOpen) {
             int c = actions.size();
-            final float betweenPadding = xpadding / 2f;
+            final float betweenPadding = MaktubProfileHeader.actionGap();
             final float width = getItemWidth();
             float left = xpadding;
 
@@ -986,7 +1010,7 @@ public class ProfileActionsView extends View {
         }
 
         public void setText(CharSequence cs) {
-            this.text = new Text(cs, 11, AndroidUtilities.bold())
+            this.text = new Text(cs, 13, MaktubProfileHeader.actionTypeface())
                 .multiline(3)
                 .align(Layout.Alignment.ALIGN_CENTER);
         }

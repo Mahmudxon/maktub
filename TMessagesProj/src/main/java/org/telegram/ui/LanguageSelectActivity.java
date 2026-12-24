@@ -131,6 +131,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(LocaleController.getString(R.string.Language));
+        simpleActionBar.setLargeTitle(true);
         if (parentLayout != null && parentLayout.isRightLayout()) {
             simpleActionBar.setBackButtonImage(R.drawable.ic_ab_close);
         }

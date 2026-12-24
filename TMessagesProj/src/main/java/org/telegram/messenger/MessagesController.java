@@ -1726,8 +1726,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         scheduleTranscriptionUpdate();
-        BuildVars.GOOGLE_AUTH_CLIENT_ID = mainPreferences.getString("googleAuthClientId", BuildVars.GOOGLE_AUTH_CLIENT_ID);
-        if (mainPreferences.contains("dcDomainName2")) {
+                if (mainPreferences.contains("dcDomainName2")) {
             dcDomainName = mainPreferences.getString("dcDomainName2", "apv3.stel.com");
         } else {
             dcDomainName = isTest ? "tapv3.stel.com" : "apv3.stel.com";
@@ -2592,14 +2591,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     break;
                 }
                 case "login_google_oauth_client_id": {
-                    if (value.value instanceof TLRPC.TL_jsonString) {
-                        String str = ((TLRPC.TL_jsonString) value.value).value;
-                        if (!Objects.equals(BuildVars.GOOGLE_AUTH_CLIENT_ID, str)) {
-                            BuildVars.GOOGLE_AUTH_CLIENT_ID = str;
-                            editor.putString("googleAuthClientId", BuildVars.GOOGLE_AUTH_CLIENT_ID);
-                            changed = true;
-                        }
-                    }
+                    // the server sends the client id of the official app, which Google rejects for our package
                     break;
                 }
                 case "premium_promo_order": {
@@ -7163,6 +7155,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void saveTheme(Theme.ThemeInfo themeInfo, Theme.ThemeAccent accent, boolean night, boolean unsave) {
+        if (true) return; // Maktub keeps no themes on the server
         TLRPC.TL_theme info = accent != null ? accent.info : themeInfo.info;
         if (info != null) {
             TL_account.saveTheme req = new TL_account.saveTheme();
@@ -7216,9 +7209,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void saveThemeToServer(Theme.ThemeInfo themeInfo, Theme.ThemeAccent accent) {
-        if (themeInfo == null) {
-            return;
-        }
+        if (true) return; // Maktub keeps no themes on the server
         String key;
         if (accent != null) {
             key = accent.saveToFile().getAbsolutePath();
@@ -14333,6 +14324,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         getUserConfig().clearConfig();
         FeedReports.loggedOut(currentAccount);
+        org.telegram.ui.maktub.feed.FeedCache.delete(currentAccount);
         SharedPrefsHelper.cleanupAccount(currentAccount);
 
         boolean shouldHandle = true;
@@ -18854,9 +18846,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_update.TL_updateMessageExtendedMedia extendedMedia = (TL_update.TL_updateMessageExtendedMedia) baseUpdate;
                         getNotificationCenter().postNotificationName(NotificationCenter.didUpdateExtendedMedia, DialogObject.getPeerDialogId(extendedMedia.peer), extendedMedia.msg_id, extendedMedia.extended_media);
                     } else if (baseUpdate instanceof TL_update.TL_updateTheme) {
-                        TL_update.TL_updateTheme update = (TL_update.TL_updateTheme) baseUpdate;
-                        TLRPC.TL_theme theme = (TLRPC.TL_theme) update.theme;
-                        Theme.setThemeUploadInfo(null, null, theme, currentAccount, true);
+                        // a cloud theme changed: Maktub has none
                     } else if (baseUpdate instanceof TL_update.TL_updateDialogFilter) {
                         loadRemoteFilters(true);
                     } else if (baseUpdate instanceof TL_update.TL_updateDialogFilterOrder) {
@@ -22081,9 +22071,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
-    /** The Calls main tab takes the place of Settings: the user turned it on, and News are not there instead. */
+    /** Maktub's bottom bar has four fixed tabs: calls open from Contacts and from Settings. */
     public boolean callsTabShown() {
-        return getUserConfig().showCallsTab && !newsFeedAllowed();
+        return false;
     }
 
     /** The speech_to_text app config: on-device speech recognition offered to this user. */

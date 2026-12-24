@@ -162,12 +162,9 @@ public class VoIpCoverView extends View {
             voipCoverEmoji.onDraw(canvas);
         }
 
-        int oldDarkAlpha = backgroundProvider.getDarkPaint().getAlpha();
         saveLayerPaint.setAlpha(255);
         canvas.saveLayer(0, 0, getMeasuredWidth(), getMeasuredHeight(), saveLayerPaint, Canvas.ALL_SAVE_FLAG);
-        backgroundProvider.getDarkPaint().setAlpha(255);
         canvas.drawRect(bgRect, backgroundProvider.getDarkPaint());
-        backgroundProvider.getDarkPaint().setAlpha(oldDarkAlpha);
 
         if (backgroundProvider.isReveal()) {
             int oldRevealDarkAlpha = backgroundProvider.getRevealDarkPaint().getAlpha();

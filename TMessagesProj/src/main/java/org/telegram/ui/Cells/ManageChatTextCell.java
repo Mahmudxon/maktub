@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubRows;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
@@ -29,7 +31,7 @@ public class ManageChatTextCell extends FrameLayout {
     private ImageView imageView;
     private boolean divider;
     private int dividerColor = 0;
-    private int textLeft = 71;
+    private int textLeft = MaktubRows.textLeftWithIcon();
 
     private final Theme.ResourcesProvider resourcesProvider;
 
@@ -43,13 +45,13 @@ public class ManageChatTextCell extends FrameLayout {
 
         textView = new SimpleTextView(context);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        textView.setTextSize(16);
+        MaktubRows.title(textView);
         textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         addView(textView);
 
         valueTextView = new SimpleTextView(context);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
-        valueTextView.setTextSize(16);
+        valueTextView.setTextSize(MaktubRows.valueSize());
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
         addView(valueTextView);
 
@@ -81,15 +83,15 @@ public class ManageChatTextCell extends FrameLayout {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         int height = AndroidUtilities.dp(48);
 
-        valueTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(24), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
-        textView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(textLeft + 24), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
+        valueTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(MaktubTokens.cardPadding()), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
+        textView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(textLeft + MaktubTokens.cardPadding()), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
         imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
 
         setMeasuredDimension(width, getFullHeight() + (divider ? 1 : 0));
     }
 
     protected int getFullHeight() {
-        return AndroidUtilities.dp(56);
+        return AndroidUtilities.dp(MaktubTokens.rowHeight());
     }
 
     @Override
@@ -98,15 +100,16 @@ public class ManageChatTextCell extends FrameLayout {
         int width = right - left;
 
         int viewTop = (height - valueTextView.getTextHeight()) / 2;
-        int viewLeft = LocaleController.isRTL ? AndroidUtilities.dp(24) : 0;
+        int viewLeft = LocaleController.isRTL ? AndroidUtilities.dp(MaktubTokens.cardPadding()) : width - AndroidUtilities.dp(MaktubTokens.cardPadding()) - valueTextView.getMeasuredWidth();
         valueTextView.layout(viewLeft, viewTop, viewLeft + valueTextView.getMeasuredWidth(), viewTop + valueTextView.getMeasuredHeight());
 
         viewTop = (height - textView.getTextHeight()) / 2;
-        viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(textLeft) : AndroidUtilities.dp(24);
+        viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(textLeft) : AndroidUtilities.dp(MaktubTokens.cardPadding());
         textView.layout(viewLeft, viewTop, viewLeft + textView.getMeasuredWidth(), viewTop + textView.getMeasuredHeight());
 
-        viewTop = AndroidUtilities.dp(9);
-        viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(21) : width - imageView.getMeasuredWidth() - AndroidUtilities.dp(21);
+        viewTop = (height - imageView.getMeasuredHeight()) / 2;
+        final int slot = AndroidUtilities.dp(MaktubRows.iconLeft()) + (AndroidUtilities.dp(MaktubRows.iconSlot()) - imageView.getMeasuredWidth()) / 2;
+        viewLeft = !LocaleController.isRTL ? slot : width - imageView.getMeasuredWidth() - slot;
         imageView.layout(viewLeft, viewTop, viewLeft + imageView.getMeasuredWidth(), viewTop + imageView.getMeasuredHeight());
     }
 
@@ -133,19 +136,19 @@ public class ManageChatTextCell extends FrameLayout {
         } else {
             valueTextView.setVisibility(INVISIBLE);
         }
-        imageView.setPadding(0, AndroidUtilities.dp(paddingTop), 0, 0);
         imageView.setImageResource(resId);
         divider = needDivider;
-        setWillNotDraw(!divider);
+        setWillNotDraw(false);
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
+        MaktubRows.drawIconTile(canvas, this, getMeasuredHeight(), imageView.getTag() instanceof Integer && MaktubRows.isDangerKey((int) imageView.getTag()), 1f, resourcesProvider);
         if (divider) {
             if (dividerColor != 0) {
                 Theme.dividerExtraPaint.setColor(Theme.getColor(dividerColor, resourcesProvider));
             }
-            canvas.drawLine(AndroidUtilities.dp(textLeft), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, dividerColor != 0 ? Theme.dividerExtraPaint : Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider));
+            MaktubRows.drawDivider(canvas, this, textLeft, dividerColor != 0 ? Theme.dividerExtraPaint : Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider));
         }
     }
 }

@@ -1,6 +1,5 @@
 package org.telegram.ui.Components;
 
-import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -12,22 +11,12 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.RectF;
-import android.graphics.Shader;
-import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.Editable;
@@ -42,14 +31,12 @@ import android.view.HapticFeedbackConstants;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.IdRes;
@@ -58,9 +45,6 @@ import androidx.annotation.Nullable;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
-import androidx.dynamicanimation.animation.FloatValueHolder;
-import androidx.dynamicanimation.animation.SpringAnimation;
-import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -72,26 +56,21 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.support.fingerprint.FingerprintManagerCompat;
-import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
-import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
-import org.telegram.utils.glass.source.GlassSourceBitmap;
-import org.telegram.ui.QrShare.QrGlass;
-import org.telegram.ui.QrShare.QrRender;
-import org.telegram.ui.Components.chat.ViewPositionWatcher;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.PasscodeBackground;
+import org.telegram.ui.maktub.entry.EntryStyle;
+import org.telegram.ui.maktub.entry.PasscodeDotsView;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.KeyboardNotifier;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedList;
-import java.util.List;
 import java.util.concurrent.Executor;
 
-import me.vkryl.core.reference.ReferenceList;
 
 public class PasscodeView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
-    private final static float BACKGROUND_SPRING_STIFFNESS = 300f;
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
@@ -112,352 +91,14 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         void didAcceptedPassword(PasscodeView view);
     }
 
-    private final int BUTTON_X_MARGIN = 28;
-    private final int BUTTON_Y_MARGIN = 16;
-    private final int BUTTON_SIZE = 60;
+    /** Size of a key and of the lock over the title, dp; keys shrink on short screens. */
+    private static int keySize() { return EntryStyle.pick(72, 76, 78); }
+    private static int keyMargin() { return EntryStyle.pick(24, 32, 28); }
+    private static int lockSize() { return EntryStyle.pick(72, 72, 44); }
+    private static final int KEY_MARGIN_Y = 16;
 
-    private void checkTitle() {
-        final boolean isEmpty = passwordEditText2 == null || passwordEditText2.length() > 0;
-        if (numbersTitleContainer != null) {
-            numbersTitleContainer.animate().cancel();
-            numbersTitleContainer.animate().alpha(isEmpty ? 0f : 1f).scaleX(isEmpty ? .8f : 1f).scaleY(isEmpty ? .8f : 1f).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(320).start();
-        }
-    }
-
-    private class AnimatingTextView extends FrameLayout {
-
-        private ArrayList<TextView> characterTextViews;
-        private ArrayList<TextView> dotTextViews;
-        private StringBuilder stringBuilder;
-        private final static String DOT = "\u2022";
-        private AnimatorSet currentAnimation;
-        private Runnable dotRunnable;
-
-        public AnimatingTextView(Context context) {
-            super(context);
-            characterTextViews = new ArrayList<>(4);
-            dotTextViews = new ArrayList<>(4);
-            stringBuilder = new StringBuilder(4);
-
-            for (int a = 0; a < 4; a++) {
-                TextView textView = new TextView(context);
-                textView.setTextColor(0xffffffff);
-                textView.setTypeface(AndroidUtilities.bold());
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36);
-                textView.setGravity(Gravity.CENTER);
-                textView.setAlpha(0);
-                textView.setPivotX(AndroidUtilities.dp(25));
-                textView.setPivotY(AndroidUtilities.dp(25));
-                addView(textView, LayoutHelper.createFrame(50, 50, Gravity.TOP | Gravity.LEFT));
-                characterTextViews.add(textView);
-
-                textView = new TextView(context);
-                textView.setTextColor(0xffffffff);
-                textView.setTypeface(AndroidUtilities.bold());
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36);
-                textView.setGravity(Gravity.CENTER);
-                textView.setAlpha(0);
-                textView.setText(DOT);
-                textView.setPivotX(AndroidUtilities.dp(25));
-                textView.setPivotY(AndroidUtilities.dp(25));
-                addView(textView, LayoutHelper.createFrame(50, 50, Gravity.TOP | Gravity.LEFT));
-                dotTextViews.add(textView);
-            }
-        }
-
-        private int getXForTextView(int pos) {
-            return (getMeasuredWidth() - stringBuilder.length() * dp(30)) / 2 + pos * dp(30) - dp(10);
-        }
-
-        public void appendCharacter(String c) {
-            if (stringBuilder.length() == 4) {
-                return;
-            }
-            try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-
-
-            ArrayList<Animator> animators = new ArrayList<>();
-            final int newPos = stringBuilder.length();
-            stringBuilder.append(c);
-
-            TextView textView = characterTextViews.get(newPos);
-            textView.setText(c);
-            textView.setTranslationX(getXForTextView(newPos));
-            animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0, 1));
-            animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0, 1));
-            animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0, 1));
-            animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, dp(20), 0));
-            textView = dotTextViews.get(newPos);
-            textView.setTranslationX(getXForTextView(newPos));
-            textView.setAlpha(0);
-            animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0, 1));
-            animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0, 1));
-            animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, dp(20), 0));
-
-            for (int a = newPos + 1; a < 4; a++) {
-                textView = characterTextViews.get(a);
-                if (textView.getAlpha() != 0) {
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                }
-
-                textView = dotTextViews.get(a);
-                if (textView.getAlpha() != 0) {
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                }
-            }
-
-            if (dotRunnable != null) {
-                AndroidUtilities.cancelRunOnUIThread(dotRunnable);
-            }
-            dotRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    if (dotRunnable != this) {
-                        return;
-                    }
-                    ArrayList<Animator> animators = new ArrayList<>();
-
-                    TextView textView = characterTextViews.get(newPos);
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                    textView = dotTextViews.get(newPos);
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 1));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 1));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 1));
-
-                    currentAnimation = new AnimatorSet();
-                    currentAnimation.setDuration(150);
-                    currentAnimation.playTogether(animators);
-                    currentAnimation.addListener(new AnimatorListenerAdapter() {
-                        @Override
-                        public void onAnimationEnd(Animator animation) {
-                            if (currentAnimation != null && currentAnimation.equals(animation)) {
-                                currentAnimation = null;
-                            }
-                        }
-                    });
-                    currentAnimation.start();
-                }
-            };
-            AndroidUtilities.runOnUIThread(dotRunnable, 1500);
-
-            for (int a = 0; a < newPos; a++) {
-                textView = characterTextViews.get(a);
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-                animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, 0));
-                textView = dotTextViews.get(a);
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-                animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 1));
-                animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 1));
-                animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 1));
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, 0));
-            }
-
-            if (currentAnimation != null) {
-                currentAnimation.cancel();
-            }
-            currentAnimation = new AnimatorSet();
-            currentAnimation.setDuration(150);
-            currentAnimation.playTogether(animators);
-            currentAnimation.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    if (currentAnimation != null && currentAnimation.equals(animation)) {
-                        currentAnimation = null;
-                    }
-                }
-            });
-            currentAnimation.start();
-
-            checkTitle();
-        }
-
-        public String getString() {
-            return stringBuilder.toString();
-        }
-
-        public int length() {
-            return stringBuilder.length();
-        }
-
-        public boolean eraseLastCharacter() {
-            if (stringBuilder.length() == 0) {
-                return false;
-            }
-            try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-
-            ArrayList<Animator> animators = new ArrayList<>();
-            int deletingPos = stringBuilder.length() - 1;
-            if (deletingPos != 0) {
-                stringBuilder.deleteCharAt(deletingPos);
-            }
-
-            for (int a = deletingPos; a < 4; a++) {
-                TextView textView = characterTextViews.get(a);
-                if (textView.getAlpha() != 0) {
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-                }
-
-                textView = dotTextViews.get(a);
-                if (textView.getAlpha() != 0) {
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_Y, 0));
-                    animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-                }
-            }
-
-            if (deletingPos == 0) {
-                stringBuilder.deleteCharAt(deletingPos);
-            }
-
-            for (int a = 0; a < deletingPos; a++) {
-                TextView textView = characterTextViews.get(a);
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-                textView = dotTextViews.get(a);
-                animators.add(ObjectAnimator.ofFloat(textView, View.TRANSLATION_X, getXForTextView(a)));
-            }
-
-            if (dotRunnable != null) {
-                AndroidUtilities.cancelRunOnUIThread(dotRunnable);
-                dotRunnable = null;
-            }
-
-            if (currentAnimation != null) {
-                currentAnimation.cancel();
-            }
-            currentAnimation = new AnimatorSet();
-            currentAnimation.setDuration(150);
-            currentAnimation.playTogether(animators);
-            currentAnimation.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    if (currentAnimation != null && currentAnimation.equals(animation)) {
-                        currentAnimation = null;
-                    }
-                }
-            });
-            currentAnimation.start();
-
-            checkTitle();
-
-            return true;
-        }
-
-        private void eraseAllCharacters(final boolean animated) {
-            if (stringBuilder.length() == 0) {
-                return;
-            }
-            if (dotRunnable != null) {
-                AndroidUtilities.cancelRunOnUIThread(dotRunnable);
-                dotRunnable = null;
-            }
-            if (currentAnimation != null) {
-                currentAnimation.cancel();
-                currentAnimation = null;
-            }
-            stringBuilder.delete(0, stringBuilder.length());
-            if (animated) {
-                ArrayList<Animator> animators = new ArrayList<>();
-
-                for (int a = 0; a < 4; a++) {
-                    TextView textView = characterTextViews.get(a);
-                    if (textView.getAlpha() != 0) {
-                        animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                        animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                        animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                    }
-
-                    textView = dotTextViews.get(a);
-                    if (textView.getAlpha() != 0) {
-                        animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_X, 0));
-                        animators.add(ObjectAnimator.ofFloat(textView, View.SCALE_Y, 0));
-                        animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, 0));
-                    }
-                }
-
-                currentAnimation = new AnimatorSet();
-                currentAnimation.setDuration(150);
-                currentAnimation.playTogether(animators);
-                currentAnimation.addListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        if (currentAnimation != null && currentAnimation.equals(animation)) {
-                            currentAnimation = null;
-                        }
-                    }
-                });
-                currentAnimation.start();
-            } else {
-                for (int a = 0; a < 4; a++) {
-                    characterTextViews.get(a).setAlpha(0);
-                    dotTextViews.get(a).setAlpha(0);
-                }
-            }
-
-            checkTitle();
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            if (dotRunnable != null) {
-                AndroidUtilities.cancelRunOnUIThread(dotRunnable);
-                dotRunnable = null;
-            }
-            if (currentAnimation != null) {
-                currentAnimation.cancel();
-                currentAnimation = null;
-            }
-
-            for (int a = 0; a < 4; a++) {
-                if (a < stringBuilder.length()) {
-                    TextView textView = characterTextViews.get(a);
-                    textView.setAlpha(0);
-                    textView.setScaleX(1);
-                    textView.setScaleY(1);
-                    textView.setTranslationY(0);
-                    textView.setTranslationX(getXForTextView(a));
-
-                    textView = dotTextViews.get(a);
-                    textView.setAlpha(1);
-                    textView.setScaleX(1);
-                    textView.setScaleY(1);
-                    textView.setTranslationY(0);
-                    textView.setTranslationX(getXForTextView(a));
-                } else {
-                    characterTextViews.get(a).setAlpha(0);
-                    dotTextViews.get(a).setAlpha(0);
-                }
-            }
-            super.onLayout(changed, left, top, right, bottom);
-        }
-    }
-
-    private FrameLayout container;
-    private Drawable backgroundDrawable;
-    private Drawable backgroundDarkDrawable;
     private FrameLayout numbersTitleContainer;
+    private TextView titleView;
     private TextView subtitleView;
     private FrameLayout numbersContainer;
     public FrameLayout numbersFrameLayout;
@@ -468,24 +109,11 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
     private ImageView eraseView;
     private PasscodeButton fingerprintView;
     private EditTextBoldCursor passwordEditText;
-    private AnimatingTextView passwordEditText2;
+    private PasscodeDotsView passwordEditText2;
     private FrameLayout backgroundFrameLayout;
-    private int backgroundFrameLayoutColor;
-    private TextView passcodeTextView;
     private TextView retryTextView;
     private ImageView checkImage;
     private ImageView fingerprintImage;
-    private View border;
-    private int keyboardHeight = 0;
-
-    // glass of the number buttons, as on the QR screen: the background keeps a low-res copy of itself
-    // that is used directly as the blur source
-    private static final int GLASS_WIDTH = 54;
-    private final GlassSourceBitmap glassSource = new GlassSourceBitmap();
-    private final BlurredBackgroundDrawableViewFactory glassFactory = new BlurredBackgroundDrawableViewFactory(glassSource);
-    private final ReferenceList<View> glassViews = new ReferenceList<>();
-    private @Nullable Bitmap glassBitmap;
-    private @Nullable Canvas glassCanvas;
 
     private boolean selfCancelled;
 
@@ -493,7 +121,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     private RLottieImageView imageView;
 
-    private Rect rect = new Rect();
 
     private PasscodeViewDelegate delegate;
     private final String title;
@@ -505,10 +132,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     private final static int id_fingerprint_textview = 1000;
     private final static int id_fingerprint_imageview = 1001;
-
-    private SpringAnimation backgroundAnimationSpring;
-    private LinkedList<Runnable> backgroundSpringQueue = new LinkedList<>();
-    private LinkedList<Boolean> backgroundSpringNextQueue = new LinkedList<>();
 
     private static class InnerAnimator {
         private AnimatorSet animatorSet;
@@ -545,108 +168,60 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         setWillNotDraw(false);
         setVisibility(GONE);
 
-        backgroundFrameLayout = new FrameLayout(context) {
-
-            private Paint paint = new Paint();
-
-            @Override
-            protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-                super.onSizeChanged(w, h, oldw, oldh);
-                if (w > 0 && h > 0) {
-                    glassBitmap = Bitmap.createBitmap(GLASS_WIDTH, Math.max(1, Math.round(GLASS_WIDTH * h / (float) w)), Bitmap.Config.ARGB_8888);
-                    glassCanvas = new Canvas(glassBitmap);
-                    glassSource.setBitmap(glassBitmap);
-                    glassSource.setParentSize(w, h, 0);
-                }
-            }
-
-            @Override
-            protected void onDraw(Canvas canvas) {
-                drawBackground(canvas);
-                // the copy follows every frame of the background, e.g. the gradient animation
-                if (glassBitmap != null && glassCanvas != null && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
-                    glassBitmap.eraseColor(0);
-                    glassCanvas.save();
-                    glassCanvas.scale(glassBitmap.getWidth() / (float) getMeasuredWidth(), glassBitmap.getHeight() / (float) getMeasuredHeight());
-                    drawBackground(glassCanvas);
-                    glassCanvas.restore();
-                    glassFactory.invalidateAllLinkedViews();
-                }
-            }
-
-            private void drawBackground(Canvas canvas) {
-                if (backgroundDrawable != null) {
-                    if (backgroundDrawable instanceof MotionBackgroundDrawable || backgroundDrawable instanceof ColorDrawable || backgroundDrawable instanceof GradientDrawable) {
-                        backgroundDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                        backgroundDrawable.draw(canvas);
-                    } else {
-                        // a negative value (system bar insets) would leave the bottom edge uncovered
-                        final int keyboardHeight = Math.max(0, PasscodeView.this.keyboardHeight);
-                        float scaleX = (float) getMeasuredWidth() / (float) backgroundDrawable.getIntrinsicWidth();
-                        float scaleY = (float) (getMeasuredHeight() + keyboardHeight) / (float) backgroundDrawable.getIntrinsicHeight();
-                        float scale = Math.max(scaleX, scaleY);
-                        int width = (int) Math.ceil(backgroundDrawable.getIntrinsicWidth() * scale);
-                        int height = (int) Math.ceil(backgroundDrawable.getIntrinsicHeight() * scale);
-                        int x = (getMeasuredWidth() - width) / 2;
-                        int y = (getMeasuredHeight() - height + keyboardHeight) / 2;
-                        backgroundDrawable.setBounds(x, y, x + width, y + height);
-                        backgroundDrawable.draw(canvas);
-                    }
-                } else {
-                    super.onDraw(canvas);
-                }
-                canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
-            }
-
-            @Override
-            public void setBackgroundColor(int color) {
-                paint.setColor(color);
-            }
-        };
+        backgroundFrameLayout = new FrameLayout(context);
+        backgroundFrameLayout.setBackground(new PasscodeBackground());
         backgroundFrameLayout.setWillNotDraw(false);
         addView(backgroundFrameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        glassFactory.setSourceRootView(new ViewPositionWatcher(backgroundFrameLayout), backgroundFrameLayout);
-        glassFactory.setLinkedViewsRef(glassViews);
-
         imageView = new RLottieImageView(context);
         imageView.setAnimation(R.raw.passcode_lock, 58, 58);
         imageView.setAutoRepeat(false);
-        addView(imageView, LayoutHelper.createFrame(58, 58, Gravity.LEFT | Gravity.TOP));
+        imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (!MaktubSkin.isHyperOs()) {
+            imageView.setPadding(dp(13), dp(13), dp(13), dp(13));
+            imageView.setBackground(new EntryStyle.Fill(MaktubTokens.PRIMARY_CONTAINER, EntryStyle.pick(36, 27, 0)));
+        }
+        addView(imageView, LayoutHelper.createFrame(lockSize(), lockSize(), Gravity.LEFT | Gravity.TOP));
 
         passwordFrameLayout = new FrameLayout(context);
         backgroundFrameLayout.addView(passwordFrameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        passcodeTextView = new TextView(context);
-        passcodeTextView.setTextColor(0xffffffff);
-        passcodeTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18.33f);
-        passcodeTextView.setGravity(Gravity.CENTER_HORIZONTAL);
-        passcodeTextView.setTypeface(AndroidUtilities.bold());
-        passcodeTextView.setAlpha(0f);
-        passwordFrameLayout.addView(passcodeTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 128));
+        numbersTitleContainer = new FrameLayout(context);
+        passwordFrameLayout.addView(numbersTitleContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        titleView = new TextView(context);
+        EntryStyle.text(titleView, EntryStyle.pick(22, 28, 22), titleHeight(), EntryStyle.pick(600, 700, 400), EntryStyle.pick(0f, -.4f, 0f));
+        titleView.setGravity(Gravity.CENTER_HORIZONTAL);
+        titleView.setSingleLine();
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        numbersTitleContainer.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 0, 24, 0));
+
+        subtitleView = new TextView(context);
+        EntryStyle.text(subtitleView, 14, 20, 400, 0);
+        subtitleView.setGravity(Gravity.CENTER_HORIZONTAL);
+        subtitleView.setMaxLines(2);
+        numbersTitleContainer.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 32, 0, 32, 0));
 
         retryTextView = new TextView(context);
-        retryTextView.setTextColor(0xffffffff);
         retryTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         retryTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         retryTextView.setVisibility(INVISIBLE);
-        backgroundFrameLayout.addView(retryTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        backgroundFrameLayout.addView(retryTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 0));
 
-        passwordEditText2 = new AnimatingTextView(context);
-        passwordFrameLayout.addView(passwordEditText2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 70, 0, 70, 46));
+        passwordEditText2 = new PasscodeDotsView(context);
+        passwordFrameLayout.addView(passwordEditText2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, PasscodeDotsView.heightDp(), Gravity.TOP, 0, titleHeight() + dotsMargin() - (PasscodeDotsView.heightDp() - 14) / 2f, 0, 0));
 
         passwordEditText = new EditTextBoldCursor(context);
-        passwordEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36);
-        passwordEditText.setTextColor(0xffffffff);
+        passwordEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
         passwordEditText.setMaxLines(1);
         passwordEditText.setLines(1);
-        passwordEditText.setGravity(Gravity.CENTER_HORIZONTAL);
+        passwordEditText.setGravity(Gravity.CENTER);
         passwordEditText.setSingleLine(true);
         passwordEditText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        passwordEditText.setTypeface(Typeface.DEFAULT);
-        passwordEditText.setBackgroundDrawable(null);
-        passwordEditText.setCursorColor(0xffffffff);
-        passwordEditText.setCursorSize(dp(32));
-        passwordFrameLayout.addView(passwordEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 70, 0, 70, 0));
+        passwordEditText.setTypeface(MaktubFonts.weight(500));
+        passwordEditText.setPadding(dp(56), 0, dp(56), 0);
+        passwordEditText.setBackground(new EntryStyle.Fill(EntryStyle.pick(MaktubTokens.FIELD, MaktubTokens.SHEET, MaktubTokens.NAV), EntryStyle.fieldRadius()));
+        passwordEditText.setCursorSize(dp(24));
+        passwordFrameLayout.addView(passwordEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, EntryStyle.fieldHeight(), Gravity.TOP, 24, titleHeight() + dotsMargin(), 24, 0));
         passwordEditText.setOnEditorActionListener((textView, i, keyEvent) -> {
             if (i == EditorInfo.IME_ACTION_DONE) {
                 processDone(false);
@@ -658,60 +233,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-                    boolean needAnimation = false;
-                    MotionBackgroundDrawable motionBackgroundDrawable = (MotionBackgroundDrawable) backgroundDrawable;
-                    motionBackgroundDrawable.setAnimationProgressProvider(null);
-                    float progress = motionBackgroundDrawable.getPosAnimationProgress();
-                    boolean next;
-                    if (count == 0 && after == 1) {
-                        motionBackgroundDrawable.switchToNextPosition(true);
-                        needAnimation = true;
-                        next = true;
-                    } else if (count == 1 && after == 0) {
-                        motionBackgroundDrawable.switchToPrevPosition(true);
-                        needAnimation = true;
-                        next = false;
-                    } else {
-                        next = false;
-                    }
-
-                    if (needAnimation) {
-                        if (progress >= 1f) {
-                            animateBackground(motionBackgroundDrawable);
-                        } else {
-                            backgroundSpringQueue.offer(()-> {
-                                if (next) {
-                                    motionBackgroundDrawable.switchToNextPosition(true);
-                                } else {
-                                    motionBackgroundDrawable.switchToPrevPosition(true);
-                                }
-                                animateBackground(motionBackgroundDrawable);
-                            });
-                            backgroundSpringNextQueue.offer(next);
-
-                            List<Runnable> remove = new ArrayList<>();
-                            List<Integer> removeIndex = new ArrayList<>();
-                            for (int i = 0; i < backgroundSpringQueue.size(); i++) {
-                                Runnable callback = backgroundSpringQueue.get(i);
-                                boolean qNext = backgroundSpringNextQueue.get(i);
-
-                                if (qNext != next) {
-                                    remove.add(callback);
-                                    removeIndex.add(i);
-                                }
-                            }
-                            for (Runnable callback : remove) {
-                                backgroundSpringQueue.remove(callback);
-                            }
-                            for (int i : removeIndex) {
-                                if (i < backgroundSpringNextQueue.size()) {
-                                    backgroundSpringNextQueue.remove(i);
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             @Override
@@ -746,63 +267,27 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         checkImage = new ImageView(context);
         checkImage.setImageResource(R.drawable.passcode_check);
         checkImage.setScaleType(ImageView.ScaleType.CENTER);
-        checkImage.setBackgroundResource(R.drawable.bar_selector_lock);
-        passwordFrameLayout.addView(checkImage, LayoutHelper.createFrame(BUTTON_SIZE, BUTTON_SIZE, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 10, 4));
+        checkImage.setBackground(EntryStyle.ripple(MaktubTokens.ON_SURFACE, 24));
+        passwordFrameLayout.addView(checkImage, LayoutHelper.createFrame(48, EntryStyle.fieldHeight(), Gravity.TOP | Gravity.RIGHT, 30, titleHeight() + dotsMargin(), 30, 0));
         checkImage.setContentDescription(LocaleController.getString(R.string.Done));
         checkImage.setOnClickListener(v -> processDone(false));
 
         fingerprintImage = new ImageView(context);
         fingerprintImage.setImageResource(R.drawable.fingerprint);
         fingerprintImage.setScaleType(ImageView.ScaleType.CENTER);
-        fingerprintImage.setBackgroundResource(R.drawable.bar_selector_lock);
-        passwordFrameLayout.addView(fingerprintImage, LayoutHelper.createFrame(BUTTON_SIZE, BUTTON_SIZE, Gravity.BOTTOM | Gravity.LEFT, 10, 0, 0, 4));
+        fingerprintImage.setBackground(EntryStyle.ripple(MaktubTokens.ON_SURFACE, 24));
+        passwordFrameLayout.addView(fingerprintImage, LayoutHelper.createFrame(48, EntryStyle.fieldHeight(), Gravity.TOP | Gravity.LEFT, 30, titleHeight() + dotsMargin(), 30, 0));
         fingerprintImage.setContentDescription(LocaleController.getString(R.string.AccDescrFingerprint));
         fingerprintImage.setOnClickListener(v -> checkFingerprint());
-
-        border = new View(context);
-        border.setBackgroundColor(0x30FFFFFF);
-        passwordFrameLayout.addView(border, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM));
 
         numbersContainer = new FrameLayout(context);
         numbersContainer.setClipChildren(false); // the outer keys' rims reach past the keypad's own bounds
         backgroundFrameLayout.addView(numbersContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
 
-        numbersFrameLayout = new FrameLayout(context) {
-            @Override
-            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-                super.onLayout(changed, left, top, right, bottom);
-
-                if ((getParent() instanceof View)) {
-                    int parentHeight = ((View) getParent()).getHeight();
-                    int height = getHeight();
-                    float scale = Math.min((float) parentHeight / height, 1f);
-
-                    setPivotX(getWidth() / 2f);
-                    setPivotY(((LayoutParams) getLayoutParams()).gravity == Gravity.CENTER ? getHeight() / 2f : 0);
-                    setScaleX(scale);
-                    setScaleY(scale);
-                }
-            }
-        };
+        numbersFrameLayout = new FrameLayout(context);
         // the rim of the glass goes beyond the buttons
         numbersFrameLayout.setClipChildren(false);
         numbersContainer.addView(numbersFrameLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-
-        numbersTitleContainer = new FrameLayout(context);
-        numbersFrameLayout.addView(numbersTitleContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-
-        TextView titleView = new TextView(context);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        titleView.setTypeface(AndroidUtilities.bold());
-        titleView.setTextColor(0xFFFFFFFF);
-        titleView.setText(title);
-        numbersTitleContainer.addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
-
-        subtitleView = new TextView(context);
-        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        subtitleView.setTextColor(0xFFFFFFFF);
-        subtitleView.setText(subtitle);
-        numbersTitleContainer.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 23, 0, 0));
 
         numberFrameLayouts = new ArrayList<>(10);
         for (int a = 0; a < 12; a++) {
@@ -810,29 +295,24 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             ScaleStateListAnimator.apply(frameLayout, .15f, 1.5f);
             frameLayout.setTag(a);
             if (a == 11) {
-                frameLayout.setBackground(createGlass(frameLayout));
-                frameLayout.setForeground(Theme.createSimpleSelectorRoundRectDrawable(dp(30), 0, 0x26ffffff));
-                frameLayout.setImage(R.drawable.filled_clear);
+                frameLayout.setForeground(EntryStyle.ripple(MaktubTokens.ON_SURFACE, 40));
+                frameLayout.setImage(MaktubIcons.create(BACKSPACE, 26, 1.8f, 0xFFFFFFFF));
                 frameLayout.setOnLongClickListener(v -> {
                     passwordEditText.setText("");
                     passwordEditText2.eraseAllCharacters(true);
-                    if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-                        ((MotionBackgroundDrawable) backgroundDrawable).switchToPrevPosition(true);
-                    }
                     return true;
                 });
                 frameLayout.setContentDescription(LocaleController.getString(R.string.AccDescrBackspace));
                 setNextFocus(frameLayout, R.id.passcode_btn_0);
             } else if (a == 10) {
                 fingerprintView = frameLayout;
-                frameLayout.setBackground(createGlass(frameLayout));
-                frameLayout.setForeground(Theme.createSimpleSelectorRoundRectDrawable(dp(30), 0, 0x26ffffff));
+                frameLayout.setForeground(EntryStyle.ripple(MaktubTokens.ON_SURFACE, 40));
                 frameLayout.setContentDescription(LocaleController.getString(R.string.AccDescrFingerprint));
-                frameLayout.setImage(R.drawable.fingerprint);
+                frameLayout.setImage(MaktubIcons.create(FINGERPRINT, 28, 1.6f, 0xFFFFFFFF));
                 setNextFocus(frameLayout, R.id.passcode_btn_1);
             } else {
-                frameLayout.setBackground(createGlass(frameLayout));
-                frameLayout.setForeground(Theme.createSimpleSelectorRoundRectDrawable(dp(30), 0, 0x26ffffff));
+                frameLayout.setBackground(keyBackground());
+                frameLayout.setForeground(EntryStyle.ripple(MaktubTokens.ON_SURFACE, 40));
                 frameLayout.setContentDescription(a + "");
                 frameLayout.setNum(a);
                 if (a == 0) {
@@ -852,7 +332,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 if (!pinShown || dismissing)
                     return;
                 int tag = (Integer) v.getTag();
-                boolean erased = false;
                 switch (tag) {
                     case 0:
                         passwordEditText2.appendCharacter("0");
@@ -888,65 +367,8 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                         checkFingerprint();
                         break;
                     case 11:
-                        erased = passwordEditText2.eraseLastCharacter();
+                        passwordEditText2.eraseLastCharacter();
                         break;
-                }
-                if (tag == 11) {
-
-                } else {
-                    if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-                        MotionBackgroundDrawable motionBackgroundDrawable = (MotionBackgroundDrawable) backgroundDrawable;
-                        motionBackgroundDrawable.setAnimationProgressProvider(null);
-                        boolean needAnimation = false;
-                        float progress = motionBackgroundDrawable.getPosAnimationProgress();
-                        boolean next;
-                        if (tag == 10) {
-                            if (erased) {
-                                motionBackgroundDrawable.switchToPrevPosition(true);
-                                needAnimation = true;
-                            }
-                            next = false;
-                        } else {
-                            motionBackgroundDrawable.switchToNextPosition(true);
-                            needAnimation = true;
-                            next = true;
-                        }
-
-                        if (needAnimation) {
-                            if (progress >= 1f) {
-                                animateBackground(motionBackgroundDrawable);
-                            } else {
-                                backgroundSpringQueue.offer(()-> {
-                                    if (next) {
-                                        motionBackgroundDrawable.switchToNextPosition(true);
-                                    } else {
-                                        motionBackgroundDrawable.switchToPrevPosition(true);
-                                    }
-                                    animateBackground(motionBackgroundDrawable);
-                                });
-                                backgroundSpringNextQueue.offer(next);
-
-                                List<Runnable> remove = new ArrayList<>();
-                                List<Integer> removeIndex = new ArrayList<>();
-                                for (int i = 0; i < backgroundSpringQueue.size(); i++) {
-                                    Runnable callback = backgroundSpringQueue.get(i);
-                                    Boolean qNext = backgroundSpringNextQueue.get(i);
-
-                                    if (qNext != null && qNext != next) {
-                                        remove.add(callback);
-                                        removeIndex.add(i);
-                                    }
-                                }
-                                for (Runnable callback : remove) {
-                                    backgroundSpringQueue.remove(callback);
-                                }
-                                Collections.sort(removeIndex, (o1, o2) -> o2 - o1);
-                                for (int i : removeIndex) {
-                                    backgroundSpringNextQueue.remove(i);
-                                }
-                            }
-                        }
-                    }
                 }
                 // after the background step of the last digit, so a wrong code can turn the background back smoothly
                 if (passwordEditText2.length() == 4) {
@@ -957,127 +379,59 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         }
         for (int a = 11; a >= 0; a--) {
             FrameLayout frameLayout = numberFrameLayouts.get(a);
-            numbersFrameLayout.addView(frameLayout, LayoutHelper.createFrame(BUTTON_SIZE, BUTTON_SIZE, Gravity.TOP | Gravity.LEFT));
+            numbersFrameLayout.addView(frameLayout, LayoutHelper.createFrame(keySize(), keySize(), Gravity.TOP | Gravity.LEFT));
         }
+        updateColors();
         checkFingerprintButton();
     }
 
-    private void animateBackground(MotionBackgroundDrawable motionBackgroundDrawable) {
-        if (backgroundAnimationSpring != null && backgroundAnimationSpring.isRunning()) {
-            backgroundAnimationSpring.cancel();
+    private static int titleHeight() { return EntryStyle.pick(28, 36, 30); }
+    private static int dotsMargin() { return EntryStyle.pick(20, 20, 26); }
+
+    /** The page follows the theme of the app: called again each time the screen is shown. */
+    private void updateColors() {
+        final int text = MaktubTokens.color(MaktubTokens.ON_SURFACE), secondary = MaktubTokens.color(MaktubTokens.ON_SURFACE_VARIANT);
+        titleView.setTextColor(text);
+        subtitleView.setTextColor(secondary);
+        retryTextView.setTextColor(MaktubTokens.color(MaktubTokens.ERROR));
+        passwordEditText.setTextColor(text);
+        passwordEditText.setCursorColor(MaktubTokens.color(MaktubTokens.PRIMARY));
+        checkImage.setColorFilter(MaktubTokens.color(MaktubTokens.PRIMARY));
+        fingerprintImage.setColorFilter(secondary);
+        imageView.setColorFilter(new android.graphics.PorterDuffColorFilter(MaktubSkin.isHyperOs() ? text : MaktubTokens.color(MaktubTokens.ON_PRIMARY_CONTAINER), android.graphics.PorterDuff.Mode.SRC_IN));
+        for (int a = 0; a < numberFrameLayouts.size(); a++) {
+            ((PasscodeButton) numberFrameLayouts.get(a)).updateColors();
         }
-
-        FloatValueHolder animationValue = new FloatValueHolder(0);
-        motionBackgroundDrawable.setAnimationProgressProvider(obj -> animationValue.getValue() / 100f);
-        backgroundAnimationSpring = new SpringAnimation(animationValue)
-                .setSpring(new SpringForce(100)
-                        .setStiffness(BACKGROUND_SPRING_STIFFNESS)
-                        .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
-        backgroundAnimationSpring.addEndListener((animation, canceled, value, velocity) -> {
-            backgroundAnimationSpring = null;
-            motionBackgroundDrawable.setAnimationProgressProvider(null);
-
-            if (!canceled) {
-                motionBackgroundDrawable.setPosAnimationProgress(1f);
-                if (!backgroundSpringQueue.isEmpty()) {
-                    backgroundSpringQueue.poll().run();
-                    backgroundSpringNextQueue.poll();
-                }
-            }
-        });
-        backgroundAnimationSpring.addUpdateListener((animation, value, velocity) -> motionBackgroundDrawable.updateAnimation());
-        backgroundAnimationSpring.start();
+        backgroundFrameLayout.invalidate();
     }
 
-    /**
-     * Turns the background back after a wrong code. A running step is not cut short: jumping to its end made
-     * the whole screen jerk. The steps waiting behind it are dropped, they belong to the erased digits.
-     */
-    private void rotateBackgroundBack(MotionBackgroundDrawable drawable) {
-        backgroundSpringQueue.clear();
-        backgroundSpringNextQueue.clear();
-        if (backgroundAnimationSpring != null && backgroundAnimationSpring.isRunning()) {
-            backgroundSpringQueue.offer(() -> drawable.rotatePreview(true));
-            backgroundSpringNextQueue.offer(false);
-        } else {
-            drawable.rotatePreview(true);
-        }
+    private static final String BACKSPACE = "M8.500 5.500H20a1.500 1.500 0 0 1 1.500 1.500v10A1.500 1.500 0 0 1 20 18.500H8.500L2.500 12zM11 9.500l5 5M16 9.500l-5 5";
+    private static final String FINGERPRINT = "M7 19.500c-.5-1.500-.8-3-.8-4.800a5.800 5.800 0 0 1 11.600 0c0 1.200-.1 2.300-.3 3.300M10 20.500c-.4-1.800-.6-3.700-.6-5.800a2.600 2.600 0 0 1 5.200 0c0 2.100-.2 4-.6 5.800M4.500 10A8.500 8.500 0 0 1 19.500 10M12 14.700v2.800";
+
+    private static Drawable keyBackground() {
+        return MaktubSkin.isHyperOs() ? new GlassKey() : new EntryStyle.Fill(EntryStyle.pick(MaktubTokens.FIELD, MaktubTokens.SHEET, MaktubTokens.NAV), 40);
     }
 
-    /**
-     * The glass of the QR screen controls (Big group): the blurred background, the white fill, the top sheen and the baked
-     * rim, no shadow. The buttons are measured with {@link #BUTTON_SIZE}, so it is a circle.
-     */
-    private Drawable createGlass(View view) {
-        final BlurredBackgroundProviderBuilder provider = new BlurredBackgroundProviderBuilder(null)
-            .setBackgroundColor((r, isDark) -> QrGlass.controlFill());
-        if (!QrRender.hasNodes()) {
-            // the rim is baked only from Android 10 (its crescents need Plus): the plain strokes before
-            provider.setStrokeColorTop(0x4DFFFFFF, 0x4DFFFFFF)
-                .setStrokeColorBottom(0x1AFFFFFF, 0x1AFFFFFF)
-                .setStrokeWidth(dpf2(1), dpf2(2 / 3f));
-        }
-        // the position is taken on screen: the keypad is scaled down on short screens
-        return new QrGlassButton(glassFactory.create(view, provider.build(), true).setRadius(dp(BUTTON_SIZE / 2)));
-    }
-
-    /** The blurred background with the QR glass's sheen and rim over it (the rim reaches ~2dp past the bounds). */
-    private static class QrGlassButton extends Drawable implements Drawable.Callback {
-        private final Drawable blur;
-        private final RectF bounds = new RectF();
-        private int alpha = 255;
-
-        QrGlassButton(Drawable blur) {
-            this.blur = blur;
-            blur.setCallback(this);
-        }
-
-        @Override
-        protected void onBoundsChange(@NonNull Rect b) {
-            blur.setBounds(b);
-        }
+    /** HyperOS: a half transparent circle with a light rim over the gradient. */
+    private static class GlassKey extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            blur.draw(canvas);
-            bounds.set(getBounds());
-            final float radius = Math.min(bounds.width(), bounds.height()) / 2f;
-            final float a = alpha / 255f;
-            QrGlass.drawSheenRound(canvas, bounds, radius, false, a);
-            QrGlass.drawRim(canvas, bounds, radius, QrGlass.RIM_BIG, a);
+            final Rect b = getBounds();
+            final float radius = Math.min(b.width(), b.height()) / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(MaktubTokens.color(MaktubTokens.NAV));
+            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), radius, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1));
+            paint.setColor(MaktubTokens.color(MaktubTokens.RIM));
+            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), radius - dp(1) / 2f, paint);
         }
 
-        @Override
-        public void setAlpha(int alpha) {
-            this.alpha = alpha;
-            blur.setAlpha(alpha);
-            invalidateSelf();
-        }
-
-        @Override
-        public void setColorFilter(@Nullable ColorFilter colorFilter) {
-            blur.setColorFilter(colorFilter);
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
-
-        @Override
-        public void invalidateDrawable(@NonNull Drawable who) {
-            invalidateSelf();
-        }
-
-        @Override
-        public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
-            scheduleSelf(what, when);
-        }
-
-        @Override
-        public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
-            unscheduleSelf(what);
-        }
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private void setNextFocus(View view, @IdRes int nextId) {
@@ -1119,9 +473,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 passwordEditText.setText("");
                 passwordEditText2.eraseAllCharacters(true);
                 onPasscodeError();
-                if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-                    rotateBackgroundBack((MotionBackgroundDrawable) backgroundDrawable);
-                }
                 return;
             }
         }
@@ -1216,7 +567,8 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         if (num == 6) {
             return;
         }
-        AndroidUtilities.shakeViewSpring(numbersTitleContainer, shiftDp = -shiftDp);
+        shiftDp = -shiftDp;
+        AndroidUtilities.shakeViewSpring(SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? passwordEditText : passwordEditText2, shiftDp);
     }
 
     private Runnable checkRunnable = new Runnable() {
@@ -1356,9 +708,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             numbersFrameLayout.setScaleY(AndroidUtilities.lerp(.8f, 1f, t));
             numbersFrameLayout.setAlpha(AndroidUtilities.lerp(0f, 1f, t));
 
-            passcodeTextView.setScaleX(AndroidUtilities.lerp(1f, .9f, t));
-            passcodeTextView.setScaleY(AndroidUtilities.lerp(1f, .9f, t));
-            passcodeTextView.setAlpha(AndroidUtilities.lerp(1f, 0f, t));
 
             passwordEditText2.setAlpha(AndroidUtilities.lerp(0f, 1f, t));
         });
@@ -1370,9 +719,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 numbersFrameLayout.setScaleY(AndroidUtilities.lerp(.8f, 1f, t));
                 numbersFrameLayout.setAlpha(AndroidUtilities.lerp(0f, 1f, t));
 
-                passcodeTextView.setScaleX(AndroidUtilities.lerp(1f, .9f, t));
-                passcodeTextView.setScaleY(AndroidUtilities.lerp(1f, .9f, t));
-                passcodeTextView.setAlpha(AndroidUtilities.lerp(1f, 0f, t));
 
                 passwordEditText2.setAlpha(AndroidUtilities.lerp(0f, 1f, t));
             }
@@ -1448,9 +794,8 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
             fingerprintImage.setVisibility(fingerprintView.getVisibility());
         }
-        subtitleView.setText(subtitle != null ? subtitle : LocaleController.getString(
-                SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? R.string.EnterPassword :
-                hasFingerprint ? R.string.EnterPINorFingerprint : R.string.EnterPIN));
+        titleView.setText(subtitle != null ? subtitle : LocaleController.getString(SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? R.string.EnterPassword : R.string.EnterPIN));
+        subtitleView.setText(title);
     }
 
     public void onShow(boolean fingerprint, boolean animated, int x, int y, Runnable onShow, Runnable onStart) {
@@ -1476,58 +821,8 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             return;
         }
         setTranslationY(0);
-        boolean saturateColors = false;
-        backgroundDrawable = null;
-        backgroundFrameLayoutColor = 0;
-        if (Theme.getCachedWallpaper() instanceof MotionBackgroundDrawable) {
-            saturateColors = !Theme.isCurrentThemeDark();
-            backgroundDrawable = Theme.getCachedWallpaper();
-            backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);
-        } else if (Theme.isCustomTheme() && !"CJz3BZ6YGEYBAAAABboWp6SAv04".equals(Theme.getSelectedBackgroundSlug()) && !"qeZWES8rGVIEAAAARfWlK1lnfiI".equals(Theme.getSelectedBackgroundSlug())) {
-            backgroundDrawable = Theme.getCurrentGradientWallpaper();
-            if (backgroundDrawable == null) {
-                backgroundDrawable = Theme.getCachedWallpaper();
-            }
-            if (backgroundDrawable instanceof BackgroundGradientDrawable) {
-                backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x22000000);
-            } else {
-                backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);
-            }
-        } else {
-            String selectedBackgroundSlug = Theme.getSelectedBackgroundSlug();
-            if (Theme.DEFAULT_BACKGROUND_SLUG.equals(selectedBackgroundSlug) || Theme.isPatternWallpaper()) {
-                backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xff517c9e);
-            } else {
-                backgroundDrawable = Theme.getCachedWallpaper();
-                if (backgroundDrawable instanceof BackgroundGradientDrawable) {
-                    backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x22000000);
-                } else if (backgroundDrawable != null) {
-                    backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);
-                } else {
-                    backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xff517c9e);
-                }
-            }
-        }
-        if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-            MotionBackgroundDrawable drawable = (MotionBackgroundDrawable) backgroundDrawable;
-            int[] colors = drawable.getColors();
-            if (saturateColors) {
-                int[] newColors = new int[colors.length];
-                for (int i = 0; i < colors.length; ++i) {
-                    newColors[i] = Theme.adaptHSV(colors[i], +.14f, 0.0f);
-                }
-                colors = newColors;
-            }
-            backgroundDrawable = new MotionBackgroundDrawable(colors[0], colors[1], colors[2], colors[3], false);
-            if (drawable.hasPattern() && drawable.getIntensity() < 0) {
-                backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x7f000000);
-            } else {
-                backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x22000000);
-            }
-            ((MotionBackgroundDrawable) backgroundDrawable).setParentView(backgroundFrameLayout);
-        }
+        updateColors();
 
-        passcodeTextView.setText(isAppLock() ? LocaleController.getString(R.string.AppLocked) : title);
 
         if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
             if (retryTextView.getVisibility() != VISIBLE) {
@@ -1683,14 +978,14 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
                     float ix;
                     if (!AndroidUtilities.isTablet() && getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                        ix = (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? w / 2f : w) / 2 - dp(30);
+                        ix = (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? w / 2f : w) / 2 - dp(lockSize()) / 2f;
                     } else {
-                        ix = w / 2f - dp(29);
+                        ix = w / 2f - dp(lockSize()) / 2f;
                     }
 
                     animatorSet2.playTogether(
-                        ObjectAnimator.ofFloat(imageView, View.TRANSLATION_X, x - dp(29), ix),
-                        ObjectAnimator.ofFloat(imageView, View.TRANSLATION_Y, y - dp(29), imageY),
+                        ObjectAnimator.ofFloat(imageView, View.TRANSLATION_X, x - dp(lockSize()) / 2f, ix),
+                        ObjectAnimator.ofFloat(imageView, View.TRANSLATION_Y, y - dp(lockSize()) / 2f, imageY),
                         ObjectAnimator.ofFloat(imageView, View.SCALE_X, 0.5f, 1.0f),
                         ObjectAnimator.ofFloat(imageView, View.SCALE_Y, 0.5f, 1.0f)
                     );
@@ -1720,228 +1015,72 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int width = MeasureSpec.getSize(widthMeasureSpec);
-        int height = AndroidUtilities.displaySize.y - (Build.VERSION.SDK_INT >= 21 ? 0 : AndroidUtilities.statusBarHeight);
-        if (!isAppLock()) height = MeasureSpec.getSize(heightMeasureSpec);
+        final int width = MeasureSpec.getSize(widthMeasureSpec), height = MeasureSpec.getSize(heightMeasureSpec);
+        final boolean pin = SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN;
+        final boolean landscape = !AndroidUtilities.isTablet() && width > height;
+        final int top = isAppLock() || height >= AndroidUtilities.displaySize.y ? AndroidUtilities.statusBarHeight : 0;
+        final int bottom = Math.max(AndroidUtilities.navigationBarHeight, dp(12));
+        final int available = Math.max(0, height - top - bottom);
 
-        LayoutParams layoutParams;
+        final int lock = dp(lockSize() + 16);
+        final int header = dp(titleHeight() + dotsMargin()) + (pin ? dp(14 + 12 + 40) : dp(EntryStyle.fieldHeight() + 12 + 40));
+        final int headerWidth = landscape && pin ? width / 2 : width;
+        final int gapY = dp(KEY_MARGIN_Y), belowHeader = dp(12);
+        final int keysSpace = landscape ? available - dp(16) : available - lock - header - belowHeader;
+        final int key = Math.max(dp(36), Math.min(dp(keySize()), (keysSpace - 3 * gapY) / 4));
+        final int gapX = dp(keyMargin()) + (dp(keySize()) - key) / 2;
+        final int padHeight = 4 * key + 3 * gapY, padWidth = 3 * key + 2 * gapX;
 
-        int sizeBetweenNumbersX = dp(BUTTON_X_MARGIN);
-        int sizeBetweenNumbersY = dp(BUTTON_Y_MARGIN);
-        int buttonSize = dp(BUTTON_SIZE);
-
-        final boolean landscape = !AndroidUtilities.isTablet() && getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-
-        if (border != null) {
-            border.setVisibility(SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? VISIBLE : GONE);
-        }
-
-        if (landscape) {
-            imageView.setTranslationX((SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? width / 2f : width) / 2 - dp(29));
-
-            layoutParams = (LayoutParams) passwordFrameLayout.getLayoutParams();
-            layoutParams.width = SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? width / 2 : width;
-            layoutParams.height = dp(180);
-            layoutParams.topMargin = (height - dp(140)) / 2 + (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
-            passwordFrameLayout.setLayoutParams(layoutParams);
-
-            layoutParams = (LayoutParams) numbersContainer.getLayoutParams();
-            layoutParams.height = height;
-            layoutParams.leftMargin = width / 2;
-            layoutParams.topMargin = height - layoutParams.height + (Build.VERSION.SDK_INT >= 21 ? AndroidUtilities.statusBarHeight : 0);
-            layoutParams.width = width / 2;
-            numbersContainer.setLayoutParams(layoutParams);
-
-            int cols = 3;
-            int rows = 4;
-            layoutParams = (LayoutParams) numbersFrameLayout.getLayoutParams();
-            layoutParams.height = dp(82) + buttonSize * rows + sizeBetweenNumbersY * Math.max(0, rows - 1);
-            layoutParams.width =  buttonSize * cols + sizeBetweenNumbersX * Math.max(0, cols - 1);
-            layoutParams.gravity = Gravity.CENTER;
-            numbersFrameLayout.setLayoutParams(layoutParams);
+        final int headerTop, padTop;
+        if (!pin || landscape) {
+            headerTop = top + Math.max(0, (available - lock - header) / 2);
+            padTop = top + Math.max(0, (available - padHeight) / 2);
+        } else if (MaktubSkin.current() == MaktubSkin.DEFAULT || AndroidUtilities.isTablet()) {
+            headerTop = top + Math.max(0, (available - lock - header - belowHeader - padHeight) / 2);
+            padTop = headerTop + lock + header + belowHeader;
         } else {
-            imageView.setTranslationX(width / 2f - dp(29));
-
-            int top = AndroidUtilities.statusBarHeight;
-            int left = 0;
-            if (AndroidUtilities.isTablet()) {
-                if (width > dp(498)) {
-                    left = (width - dp(498)) / 2;
-                    width = dp(498);
-                }
-                if (height > dp(528)) {
-                    top = (height - dp(528)) / 2;
-                    height = dp(528);
-                }
-            }
-            layoutParams = (LayoutParams) passwordFrameLayout.getLayoutParams();
-            layoutParams.height = height / 3 + (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
-            layoutParams.width = width;
-            layoutParams.topMargin = top;
-            layoutParams.leftMargin = left;
-            passwordFrameLayout.setTag(top);
-            passwordFrameLayout.setLayoutParams(layoutParams);
-            int passwordTop = layoutParams.topMargin + layoutParams.height;
-
-            int cols = 3;
-            int rows = 4;
-            layoutParams = (LayoutParams) numbersFrameLayout.getLayoutParams();
-            layoutParams.height = dp(82) + buttonSize * rows + sizeBetweenNumbersY * Math.max(0, rows - 1);
-            layoutParams.width =  buttonSize * cols + sizeBetweenNumbersX * Math.max(0, cols - 1);
-            if (AndroidUtilities.isTablet()) {
-                layoutParams.gravity = Gravity.CENTER;
-            } else {
-                layoutParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            }
-            numbersFrameLayout.setLayoutParams(layoutParams);
-
-            int buttonHeight = height - layoutParams.height;
-            layoutParams = (LayoutParams) numbersContainer.getLayoutParams();
-            layoutParams.leftMargin = left;
-            if (AndroidUtilities.isTablet()) {
-                layoutParams.topMargin = (height - buttonHeight) / 2;
-            } else {
-                layoutParams.topMargin = passwordTop;
-            }
-            layoutParams.width = width;
-            layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            numbersContainer.setLayoutParams(layoutParams);
+            // the keypad within reach of the thumb, the title in the middle of the rest
+            final int free = Math.max(0, available - lock - header - padHeight);
+            final int under = Math.min(dp(EntryStyle.pick(0, 36, 44)), free / 4);
+            padTop = top + available - under - padHeight;
+            headerTop = top + (padTop - top - lock - header) / 2;
+        }
+        imageY = headerTop;
+        if (imageAnimator == null || !imageAnimator.isRunning()) {
+            imageView.setTranslationX((headerWidth - dp(lockSize())) / 2f);
+            imageView.setTranslationY(imageY);
         }
 
-        int headerMargin = dp(landscape ? 52 : 82);
+        LayoutParams lp = (LayoutParams) passwordFrameLayout.getLayoutParams();
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.width = headerWidth;
+        lp.height = header;
+        lp.topMargin = headerTop + lock;
+
+        lp = (LayoutParams) numbersFrameLayout.getLayoutParams();
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.width = padWidth;
+        lp.height = padHeight;
+        lp.topMargin = padTop;
+        lp.leftMargin = landscape ? width / 2 + (width / 2 - padWidth) / 2 : (width - padWidth) / 2;
+
         for (int a = 0; a < 12; a++) {
-            LayoutParams layoutParams1;
-            int num;
-            if (a == 0) {
-                num = 10;
-            } else if (a == 10) {
-                num = 11;
-            } else if (a == 11) {
-                num = 9;
-            } else {
-                num = a - 1;
-            }
-            int row = num / 3;
-            int col = num % 3;
-            FrameLayout frameLayout = numberFrameLayouts.get(a);
-            layoutParams1 = (LayoutParams) frameLayout.getLayoutParams();
-            layoutParams1.topMargin = headerMargin + (buttonSize + sizeBetweenNumbersY) * row;
-            layoutParams1.leftMargin = (buttonSize + sizeBetweenNumbersX) * col;
-            frameLayout.setLayoutParams(layoutParams1);
+            final int num = a == 0 ? 10 : a == 10 ? 9 : a == 11 ? 11 : a - 1; // fingerprint, 0, backspace
+            lp = (LayoutParams) numberFrameLayouts.get(a).getLayoutParams();
+            lp.width = lp.height = key;
+            lp.topMargin = (key + gapY) * (num / 3);
+            lp.leftMargin = (key + gapX) * (num % 3);
         }
-
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     private int[] pos = new int[2];
 
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        View rootView = getRootView();
-        int usableViewHeight = rootView.getHeight() - AndroidUtilities.statusBarHeight - AndroidUtilities.getViewInset(rootView);
-        getWindowVisibleDisplayFrame(rect);
-        keyboardHeight = usableViewHeight - (rect.bottom - rect.top);
-
-        if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD && (AndroidUtilities.isTablet() || getContext().getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE)) {
-            int t = 0;
-            if (passwordFrameLayout.getTag() != null) {
-                t = (Integer) passwordFrameLayout.getTag();
-            }
-            LayoutParams layoutParams = (LayoutParams) passwordFrameLayout.getLayoutParams();
-            layoutParams.topMargin = t + layoutParams.height - keyboardHeight / 2 - (Build.VERSION.SDK_INT >= 21 ? AndroidUtilities.statusBarHeight : 0);
-            passwordFrameLayout.setLayoutParams(layoutParams);
-        }
-
-        super.onLayout(changed, left, top, right, bottom);
-
-        passcodeTextView.getLocationInWindow(pos);
-        if (!AndroidUtilities.isTablet() && getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            imageView.setTranslationY(imageY = pos[1] - dp(100));
-        } else {
-            imageView.setTranslationY(imageY = pos[1] - dp(100));
-        }
-    }
-
-    private static class BlurBackground extends Drawable {
-
-        private final int[] pos = new int[2];
-        private final View view;
-        private final int rad;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Bitmap bitmap;
-        private final BitmapShader shader;
-        private final Matrix matrix = new Matrix();
-        private final float scale;
-
-        public BlurBackground(View view, Drawable drawable, int overlay, int rad) {
-            this.view = view;
-
-            if (drawable != null) {
-                final float a = (float) AndroidUtilities.displaySize.x / AndroidUtilities.displaySize.y;
-                final int w = (int) (50 * a);
-                final int h = (int) (50 / a);
-                bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                scale = (float) AndroidUtilities.displaySize.x / w;
-                Canvas canvas = new Canvas(bitmap);
-                drawable.setBounds(0, 0, AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
-                canvas.scale(1f / scale, 1f / scale);
-                drawable.draw(canvas);
-                canvas.drawColor(overlay);
-            } else {
-                bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-                new Canvas(bitmap).drawColor(0x60000000);
-                scale = 1f;
-            }
-
-            ColorMatrix colorMatrix = new ColorMatrix();
-            if (Theme.isCurrentThemeDark()) {
-                AndroidUtilities.adjustBrightnessColorMatrix(colorMatrix, +.15f);
-            } else {
-                colorMatrix.setSaturation(1.25f);
-                AndroidUtilities.adjustBrightnessColorMatrix(colorMatrix, -.1f);
-            }
-
-            shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            matrix.reset();
-            matrix.postScale(scale, scale);
-            shader.setLocalMatrix(matrix);
-            paint.setShader(shader);
-            paint.setColorFilter(new ColorMatrixColorFilter(colorMatrix));
-
-            this.rad = rad;
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            view.getLocationOnScreen(pos);
-            matrix.reset();
-            matrix.postScale(scale, scale);
-            matrix.postTranslate(-pos[0], -pos[1]);
-            shader.setLocalMatrix(matrix);
-            AndroidUtilities.rectTmp.set(getBounds());
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, rad, rad, paint);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
-        }
-
-        @Override
-        public void setColorFilter(@Nullable ColorFilter colorFilter) {
-
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSPARENT;
-        }
-    }
 
     public static class PasscodeButton extends FrameLayout {
 
         private final ImageView imageView;
-        private final TextView textView1, textView2;
+        private final TextView textView1;
 
         public PasscodeButton(@NonNull Context context) {
             super(context);
@@ -1952,48 +1091,29 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             addView(imageView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
             textView1 = new TextView(context);
-            textView1.setTypeface(AndroidUtilities.bold());
-            textView1.setTextColor(0xffffffff);
-            textView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
+            textView1.setTypeface(MaktubFonts.weight(EntryStyle.pick(500, 500, 400)));
+            textView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, EntryStyle.pick(26, 28, 32));
             textView1.setGravity(Gravity.CENTER);
-            addView(textView1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, -5.33f, 0, 0));
-
-            textView2 = new TextView(context);
-            textView2.setTypeface(AndroidUtilities.bold());
-            textView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
-            textView2.setTextColor(0x7fffffff);
-            textView2.setGravity(Gravity.CENTER);
-            addView(textView2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 14, 0, 0));
+            addView(textView1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+            updateColors();
         }
 
-        public void setImage(int resId) {
+        public void setImage(Drawable icon) {
             imageView.setVisibility(View.VISIBLE);
             textView1.setVisibility(View.GONE);
-            textView2.setVisibility(View.GONE);
-            imageView.setImageResource(resId);
+            imageView.setImageDrawable(icon);
         }
 
         public void setNum(int num) {
             imageView.setVisibility(View.GONE);
             textView1.setVisibility(View.VISIBLE);
-            textView2.setVisibility(View.VISIBLE);
             textView1.setText("" + num);
-            textView2.setText(letter(num));
         }
 
-        public static String letter(int num) {
-            switch (num) {
-                case 0: return "+";
-                case 2: return "ABC";
-                case 3: return "DEF";
-                case 4: return "GHI";
-                case 5: return "JKL";
-                case 6: return "MNO";
-                case 7: return "PQRS";
-                case 8: return "TUV";
-                case 9: return "WXYZ";
-            }
-            return "";
+        public void updateColors() {
+            final int color = MaktubTokens.color(MaktubTokens.ON_SURFACE);
+            textView1.setTextColor(color);
+            imageView.setColorFilter(color);
         }
 
         @Override

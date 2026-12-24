@@ -56,6 +56,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_communities;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.ui.maktub.profile.MaktubSaveButton;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
@@ -334,6 +335,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
         if (currentChat == null) {
             return;
         }
+        updateLargeSubtitle();
         recentActionsRow = -1;
         antiSpamRow = -1;
         antiSpamInfoRow = -1;
@@ -669,6 +671,10 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                 }
             }
         }
+        if (type == TYPE_KICKED || type == TYPE_USERS && selectType == SELECT_TYPE_MEMBERS) {
+            simpleActionBar.setLargeTitle(false);
+            updateLargeSubtitle();
+        }
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -831,6 +837,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
         listView.setVerticalScrollbarPosition(LocaleController.isRTL ? RecyclerListView.SCROLLBAR_POSITION_LEFT : RecyclerListView.SCROLLBAR_POSITION_RIGHT);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         frameLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        MaktubSaveButton.attach(this, frameLayout, listView, doneItem, getString(R.string.Save), this::processDone);
 
         listView.setOnItemClickListener((view, position, x, y) -> {
             boolean listAdapter = listView.getAdapter() == listViewAdapter;
@@ -1451,6 +1458,13 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
         return fragmentView;
     }
 
+    private void updateLargeSubtitle() {
+        final int count = getParticipantsCount();
+        if (simpleActionBar != null && type == TYPE_USERS && selectType == SELECT_TYPE_MEMBERS) {
+            simpleActionBar.setLargeSubtitle(count > 0 ? LocaleController.formatPluralString(isChannel ? "Subscribers" : "Members", count) : null);
+        }
+    }
+
     private int getParticipantsCount() {
         if (info == null) {
             return 0;
@@ -1519,6 +1533,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                     ObjectAnimator a = ObjectAnimator.ofFloat(child, View.ALPHA, 0, 1f);
                     a.setStartDelay(delay);
                     a.setDuration(200);
+                    a.addUpdateListener(animation -> listView.invalidate()); // the cards appear with their rows
                     animatorSet.playTogether(a);
                 }
 
@@ -3941,7 +3956,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                 }
             }
             if (view != null) {
-                layoutManager.scrollToPositionWithOffset(position, view.getTop() - listView.getPaddingTop());
+                layoutManager.scrollToPositionWithOffset(position, layoutManager.getDecoratedTop(view) - listView.getPaddingTop());
             }
         }
     }

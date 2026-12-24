@@ -62,6 +62,9 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.HideViewAfterAnimation;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -99,6 +102,38 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
     private View blurredView;
 
     Paint blackoutPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /* The months, in dp: on one sheet in the default skin, in a card each in the other two */
+    private static final int DAY_SIZE = 44, DAY_STEP = 50, DAY_RADIUS = 12;
+    private static final boolean MONTH_CARDS = MaktubSkin.current() != MaktubSkin.DEFAULT;
+    private static final int MONTH_TITLE_TOP = MONTH_CARDS ? 14 : 8;
+    /** Where the rows of the days start, a row is a little higher than its days. */
+    private static final int MONTH_DAYS_TOP = MONTH_TITLE_TOP + 28 + (MONTH_CARDS ? 10 : -2);
+    private static final int MONTH_BOTTOM = 10;
+    private static final int MONTH_SIDE = MONTH_CARDS ? 12 + 14 : 16;
+
+    private final RectF monthRect = new RectF();
+
+    private static float getDayX(int width, int column) {
+        final float step = (width - dp(MONTH_SIDE) * 2) / 7f;
+        return dp(MONTH_SIDE) + step * column + step / 2f;
+    }
+
+    private static float getDayY(int row) {
+        return dp(DAY_STEP) * row + dp(DAY_STEP) / 2f + dp(MONTH_DAYS_TOP);
+    }
+
+    private void drawDay(Canvas canvas, float cx, float cy, float size, Paint paint) {
+        monthRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+        final float radius = dp(DAY_RADIUS) * size / dp(DAY_SIZE);
+        canvas.drawRoundRect(monthRect, radius, radius, paint);
+    }
+
+    /** The ring of the first and the last selected day. */
+    private void drawDayRing(Canvas canvas, float cx, float cy, float progress) {
+        selectOutlinePaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground), progress));
+        drawDay(canvas, cx, cy, dp(DAY_SIZE), selectOutlinePaint);
+    }
 
     private long dialogId;
     private long topicId;
@@ -204,8 +239,8 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                                 holder.storyImage = imageReceiver;
                                 if (storiesPlaceDrawAbove == null) {
                                     storiesPlaceDrawAbove = (canvas, bounds, alpha, opening) -> {
-                                        blackoutPaint.setAlpha((int) (80 * alpha));
-                                        float r = AndroidUtilities.lerp(0, Math.min(bounds.width(), bounds.height()) / 2f, alpha);
+                                        blackoutPaint.setAlpha((int) (140 * alpha));
+                                        float r = AndroidUtilities.lerp(0, Math.min(bounds.width(), bounds.height()) * DAY_RADIUS / DAY_SIZE, alpha);
                                         canvas.drawRoundRect(bounds, r, r, blackoutPaint);
 
                                         float textAlpha = Utilities.clamp((alpha - .5f) / .5f, 1, 0);
@@ -274,19 +309,48 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public View createView(Context context) {
-        textPaint.setTextSize(dp(16));
+        textPaint.setTextSize(dp(14));
         textPaint.setTextAlign(Paint.Align.CENTER);
 
-        textPaint2.setTextSize(dp(11));
+        textPaint2.setTextSize(dp(12));
         textPaint2.setTextAlign(Paint.Align.CENTER);
-        textPaint2.setTypeface(AndroidUtilities.bold());
+        textPaint2.setTypeface(MaktubFonts.weight(400));
 
-        activeTextPaint.setTextSize(dp(16));
-        activeTextPaint.setTypeface(AndroidUtilities.bold());
+        activeTextPaint.setTextSize(dp(14));
+        activeTextPaint.setTypeface(MaktubFonts.weight(MaktubSkin.isHyperOs() ? 500 : 600));
         activeTextPaint.setTextAlign(Paint.Align.CENTER);
 
         contentView = new FrameLayout(context) {
             int lastSize;
+            private final Paint sheetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                if (!MONTH_CARDS && listTopOverlay != null) {
+                    final float radius = dp(MaktubTokens.radiusSheet());
+                    sheetPaint.setColor(MaktubTokens.color(MaktubTokens.SHEET, Theme.isCurrentThemeDark()));
+                    canvas.drawRoundRect(0, listTopOverlay.getMeasuredHeight(), getWidth(), getHeight() + radius, radius, radius, sheetPaint);
+                }
+                super.dispatchDraw(canvas);
+            }
+
+            private final Path sheetPath = new Path();
+
+            @Override
+            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (child != listView || listTopOverlay == null) {
+                    return super.drawChild(canvas, child, drawingTime);
+                }
+                // the names of the days have no plate of their own: the months end under them
+                final float radius = MONTH_CARDS ? 0 : dp(MaktubTokens.radiusSheet());
+                sheetPath.rewind();
+                sheetPath.addRoundRect(0, listTopOverlay.getMeasuredHeight(), getWidth(), getHeight() + radius, radius, radius, Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(sheetPath);
+                final boolean result = super.drawChild(canvas, child, drawingTime);
+                canvas.restore();
+                return result;
+            }
 
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
@@ -338,22 +402,13 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             protected void onDraw(@NonNull Canvas canvas) {
                 super.onDraw(canvas);
 
-                final int left = getPaddingLeft();
-                final int width = getWidth() - left - getPaddingRight();
-                float xStep = width / 7f;
                 for (int i = 0; i < 7; i++) {
-                    float cx = left + xStep * i + xStep / 2f;
+                    float cx = getDayX(getWidth(), i);
                     float cy = (getMeasuredHeight() - dp(2)) / 2f;
                     canvas.drawText(daysOfWeek[i], cx, cy + dp(5), textPaint2);
                 }
             }
         };
-        calendarSignatureView.setPadding(dp(4), 0, dp(4), 0);
-        calendarSignatureView.setBackground(getBaseSimpleGlass().factory
-            .create(calendarSignatureView)
-            .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
-            .setPadding(dp(9.66f))
-            .setRadius(dp(18)));
         calendarSignatureView.setTranslationY(BaseFragmentSimpleGlass.getPillGlassTop(0) - dp(9.66f));
 
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -469,7 +524,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
         ViewGroup.LayoutParams layoutParams = listTopOverlay.getLayoutParams();
         layoutParams.height = mSystemInsets.top + ActionBar.getCurrentActionBarHeight() + dp(44);
 
-        contentView.addView(calendarSignatureView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, 0, -4, 0, -4, 0));
+        contentView.addView(calendarSignatureView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56));
 
         return fragmentView;
     }
@@ -563,7 +618,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
     private void updateColors() {
         activeTextPaint.setColor(Color.WHITE);
         textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        textPaint2.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        textPaint2.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         backDrawable.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
     }
 
@@ -898,11 +953,12 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 });
             }
             ThemeBind.selectorBackground(titleView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2), null, ThemeBind.of(Theme.key_listSelector));
-            titleView.setTextSize(15);
-            titleView.setTypeface(AndroidUtilities.bold());
-            titleView.setGravity(Gravity.CENTER);
-            ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText);
-            addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, 0, 0, 12, 0, 4));
+            titleView.setTextSize(MaktubTokens.textSectionHeader());
+            titleView.setTypeface(MaktubFonts.weight(600));
+            titleView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteGrayText);
+            final int titleSide = MONTH_CARDS ? MaktubTokens.pageMargin() + MaktubTokens.cardPadding() : 20;
+            addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.TOP, titleSide, MONTH_TITLE_TOP - 4, titleSide, 0));
 
             gestureDetector = new GestureDetectorCompat(context, new GestureDetector.SimpleOnGestureListener() {
 
@@ -984,12 +1040,10 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     int currentCell = 0;
                     int currentColumn = startDayOfWeek;
 
-                    float xStep = getMeasuredWidth() / 7f;
-                    float yStep = dp(44 + 8);
-                    int hrad = dp(44) / 2;
+                    int hrad = dp(DAY_SIZE) / 2;
                     for (int i = 0; i < daysInMonth; i++) {
-                        float cx = xStep * currentColumn + xStep / 2f;
-                        float cy = yStep * currentCell + yStep / 2f + dp(44);
+                        float cx = getDayX(getMeasuredWidth(), currentColumn);
+                        float cy = getDayY(currentCell);
 
                         if (pressedX >= cx - hrad && pressedX <= cx + hrad && pressedY >= cy - hrad && pressedY <= cy + hrad) {
                             PeriodDay day = messagesByDays.get(i, null);
@@ -1153,7 +1207,6 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             ValueAnimator a = rowAnimators.get(row);
             if (a != null) a.cancel();
 
-            float xStep = getMeasuredWidth() / 7f;
 
             float cxFrom1, cxFrom2, fromAlpha;
             RowAnimationValue p = rowSelectionPos.get(row);
@@ -1162,12 +1215,12 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 cxFrom2 = p.endX;
                 fromAlpha = p.alpha;
             } else {
-                cxFrom1 = xStep * startColumn + xStep / 2f;
-                cxFrom2 = xStep * startColumn + xStep / 2f;
+                cxFrom1 = getDayX(getMeasuredWidth(), startColumn);
+                cxFrom2 = getDayX(getMeasuredWidth(), startColumn);
                 fromAlpha = 0;
             }
-            float cxTo1 = appear ? xStep * startColumn + xStep / 2f : cxFrom1;
-            float cxTo2 = appear ? xStep * endColumn + xStep / 2f : cxFrom2;
+            float cxTo1 = appear ? getDayX(getMeasuredWidth(), startColumn) : cxFrom1;
+            float cxTo2 = appear ? getDayX(getMeasuredWidth(), endColumn) : cxFrom2;
             float toAlpha = appear ? 1 : 0;
 
             RowAnimationValue pr = new RowAnimationValue(cxFrom1, cxFrom2);
@@ -1280,7 +1333,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                                 }
                             }
                         }
-                        receiver.setRoundRadius(dp(22));
+                        receiver.setRoundRadius(dp(DAY_RADIUS));
                         imagesByDays.put(key, receiver);
                     }
                 }
@@ -1304,7 +1357,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(cellCount * (44 + 8) + 44), MeasureSpec.EXACTLY));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(MONTH_DAYS_TOP + cellCount * DAY_STEP + MONTH_BOTTOM), MeasureSpec.EXACTLY));
         }
 
         @Override
@@ -1313,24 +1366,27 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
             int currentCell = 0;
             int currentColumn = startDayOfWeek;
-            float xStep = getMeasuredWidth() / 7f;
-            float yStep = dp(44 + 8);
+            if (MONTH_CARDS) {
+                final float radius = dp(MaktubTokens.radiusCard());
+                selectPaint.setColor(MaktubTokens.color(MaktubTokens.SHEET, Theme.isCurrentThemeDark()));
+                canvas.drawRoundRect(dp(MaktubTokens.pageMargin()), dp(MONTH_DAYS_TOP - 10), getMeasuredWidth() - dp(MaktubTokens.pageMargin()), getMeasuredHeight(), radius, radius, selectPaint);
+            }
 
-            int selSize = dp(44);
+            int selSize = dp(DAY_SIZE);
             for (int row = 0; row < Math.ceil((startDayOfWeek + daysInMonth) / 7f); row++) {
-                float cy = yStep * row + yStep / 2f + dp(44);
+                float cy = getDayY(row);
                 RowAnimationValue v = rowSelectionPos.get(row);
                 if (v != null) {
                     selectPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
                     selectPaint.setAlpha((int) (v.alpha * (255 * 0.16f)));
                     AndroidUtilities.rectTmp.set(v.startX - selSize / 2f, cy - selSize / 2f, v.endX + selSize / 2f, cy + selSize / 2f);
-                    int dp = dp(32);
+                    int dp = dp(DAY_RADIUS);
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, dp, dp, selectPaint);
                 }
             }
             for (int i = 0; i < daysInMonth; i++) {
-                float cx = xStep * currentColumn + xStep / 2f;
-                float cy = yStep * currentCell + yStep / 2f + dp(44);
+                float cx = getDayX(getMeasuredWidth(), currentColumn);
+                float cy = getDayY(currentCell);
                 int nowTime = (int) (System.currentTimeMillis() / 1000L);
 
                 PeriodDay day = messagesByDays != null ? messagesByDays.get(i, null) : null;
@@ -1372,21 +1428,19 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                         if (day.selectStartEndProgress >= 0.01f) {
                             selectPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                             selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                            canvas.drawCircle(cx, cy, dp(44) / 2f, selectPaint);
+                            drawDay(canvas, cx, cy, dp(DAY_SIZE), selectPaint);
 
-                            selectOutlinePaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-                            AndroidUtilities.rectTmp.set(cx - dp(44) / 2f, cy - dp(44) / 2f, cx + dp(44) / 2f, cy + dp(44) / 2f);
-                            canvas.drawArc(AndroidUtilities.rectTmp, -90, day.selectStartEndProgress * 360, false, selectOutlinePaint);
+                            drawDayRing(canvas, cx, cy, day.selectStartEndProgress);
                         }
 
                         imagesByDays.get(i).setAlpha(day.enterAlpha);
-                        imagesByDays.get(i).setImageCoords(cx - (dp(44) - pad) / 2f, cy - (dp(44) - pad) / 2f, dp(44) - pad, dp(44) - pad);
+                        imagesByDays.get(i).setImageCoords(cx - (dp(DAY_SIZE) - pad) / 2f, cy - (dp(44) - pad) / 2f, dp(44) - pad, dp(44) - pad);
                         imagesByDays.get(i).draw(canvas);
 
                         if (messagesByDays.get(i) != null && messagesByDays.get(i).messageObject != null && messagesByDays.get(i).messageObject.hasMediaSpoilers()) {
                             float rad = (dp(44) - pad) / 2f;
                             path.rewind();
-                            path.addCircle(cx, cy, rad, Path.Direction.CW);
+                            path.addRoundRect(cx - rad, cy - rad, cx + rad, cy + rad, dp(DAY_RADIUS), dp(DAY_RADIUS), Path.Direction.CW);
 
                             canvas.save();
                             canvas.clipPath(path);
@@ -1401,8 +1455,8 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                             canvas.restore();
                         }
 
-                        blackoutPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, (int) (day.enterAlpha * 80)));
-                        canvas.drawCircle(cx, cy, (dp(44) - pad) / 2f, blackoutPaint);
+                        blackoutPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, (int) (day.enterAlpha * 140)));
+                        drawDay(canvas, cx, cy, dp(DAY_SIZE) - pad, blackoutPaint);
                         day.wasDrawn = true;
                         if (alpha != 1f) {
                             canvas.restore();
@@ -1425,16 +1479,14 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     if (day != null && day.selectStartEndProgress >= 0.01f) {
                         selectPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                         selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                        canvas.drawCircle(cx, cy, dp(44) / 2f, selectPaint);
+                        drawDay(canvas, cx, cy, dp(DAY_SIZE), selectPaint);
 
-                        selectOutlinePaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-                        AndroidUtilities.rectTmp.set(cx - dp(44) / 2f, cy - dp(44) / 2f, cx + dp(44) / 2f, cy + dp(44) / 2f);
-                        canvas.drawArc(AndroidUtilities.rectTmp, -90, day.selectStartEndProgress * 360, false, selectOutlinePaint);
+                        drawDayRing(canvas, cx, cy, day.selectStartEndProgress);
 
                         int pad = (int) (dp(7f) * day.selectStartEndProgress);
                         selectPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
                         selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                        canvas.drawCircle(cx, cy, (dp(44) - pad) / 2f, selectPaint);
+                        drawDay(canvas, cx, cy, dp(DAY_SIZE) - pad, selectPaint);
 
                         float alpha = day.selectStartEndProgress;
                         if (alpha != 1f) {

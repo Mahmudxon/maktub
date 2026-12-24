@@ -5,7 +5,6 @@ import android.transition.ChangeBounds;
 import android.transition.Fade;
 import android.transition.TransitionManager;
 import android.transition.TransitionSet;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -23,9 +22,10 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.RadioCell;
+import org.telegram.ui.Cells.ShadowSectionCell;
+import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
@@ -33,7 +33,9 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SectionsScrollView;
-import org.telegram.ui.Components.StickerImageView;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 
 import java.util.ArrayList;
 
@@ -47,7 +49,7 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
     RadioCellInternal afterOneDay;
     RadioCellInternal afterOneWeek;
     RadioCellInternal afterOneMonth;
-    RadioCellInternal customTimeButton;
+    TextCell customTimeButton;
     LinearLayout checkBoxContainer;
 
     ArrayList<RadioCellInternal> arrayList = new ArrayList<>();
@@ -103,22 +105,14 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
         scrollView.addView(mainContainer);
         frameLayout.addView(scrollView);
 
-        FrameLayout stickerHeaderCell = new FrameLayout(context);
-        StickerImageView backupImageView = new StickerImageView(context, currentAccount);
-        backupImageView.setStickerNum(10);
-        stickerHeaderCell.addView(backupImageView, LayoutHelper.createFrame(130, 130, Gravity.CENTER));
-        stickerHeaderCell.setTag(RecyclerListView.TAG_NOT_SECTION);
-
-        mainContainer.addView(stickerHeaderCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 170));
+        HeaderCell headerCell = new HeaderCell(getContext());
+        headerCell.setText(LocaleController.getString(R.string.MessageLifetime));
+        headerCell.setTag(RecyclerListView.TAG_NOT_SECTION);
+        mainContainer.addView(headerCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         checkBoxContainer = new LinearLayout(getContext());
         checkBoxContainer.setOrientation(LinearLayout.VERTICAL);
-        ThemeBind.backgroundColor(checkBoxContainer, Theme.key_windowBackgroundWhite);
         mainContainer.addView(checkBoxContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        HeaderCell headerCell = new HeaderCell(getContext());
-        headerCell.setText(LocaleController.getString(R.string.MessageLifetime));
-        checkBoxContainer.addView(headerCell);
 
         offCell = new RadioCellInternal(getContext());
         offCell.setText(LocaleController.getString(R.string.ShortMessageLifetimeForever), false, true);
@@ -136,20 +130,27 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
         checkBoxContainer.addView(afterOneWeek);
 
         afterOneMonth = new RadioCellInternal(getContext());
-        afterOneMonth.setText(LocaleController.getString(R.string.AutoDeleteAfter1Month), false, true);
+        afterOneMonth.setText(LocaleController.getString(R.string.AutoDeleteAfter1Month), false, false);
         afterOneMonth.time = ONE_MONTH;
         checkBoxContainer.addView(afterOneMonth);
 
-        customTimeButton = new RadioCellInternal(getContext());
-        customTimeButton.setText(LocaleController.getString(R.string.SetCustomTime), false, false);
-        customTimeButton.hideRadioButton();
-        checkBoxContainer.addView(customTimeButton);
+        mainContainer.addView(new ShadowSectionCell(context, MaktubSkin.isOneUi() ? 14 : 12));
+        customTimeButton = new TextCell(getContext());
+        customTimeButton.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
+        SettingsRows.text(customTimeButton, LocaleController.getString(R.string.SetCustomTime), SettingsIcons.TIMER, false);
+        customTimeButton.setBackground(Theme.getSelectorDrawable(false));
+        customTimeButton.setOnClickListener(v -> AlertsCreator.createAutoDeleteDatePickerDialog(getContext(), 1, null, new AlertsCreator.ScheduleDatePickerDelegate() {
+            @Override
+            public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+                AndroidUtilities.runOnUIThread(() -> selectDate(scheduleDate, true), 50);
+            }
+        }));
+        mainContainer.addView(customTimeButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         arrayList.add(offCell);
         arrayList.add(afterOneDay);
         arrayList.add(afterOneWeek);
         arrayList.add(afterOneMonth);
-        arrayList.add(customTimeButton);
 
         updateItems();
 
@@ -192,36 +193,24 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
 
     private void updateItems() {
         for (int i = 0; i < arrayList.size(); i++) {
-            ThemeBind.selectorBackground(arrayList.get(i), Theme.createSelectorWithBackgroundDrawable(Theme.getColor(Theme.key_windowBackgroundWhite), Theme.getColor(Theme.key_listSelector)), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector));
+            arrayList.get(i).setBackground(Theme.getSelectorDrawable(false)); // the card is drawn by the scroll view
             arrayList.get(i).setOnClickListener(v -> {
-                if (v == customTimeButton) {
-                    AlertsCreator.createAutoDeleteDatePickerDialog(getContext(), 1, null, new AlertsCreator.ScheduleDatePickerDelegate() {
-                        @Override
-                        public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-                            AndroidUtilities.runOnUIThread(() -> {
-                                selectDate(scheduleDate, true);
-                            }, 50);
-
-                        }
+                int time = ((RadioCellInternal)v).time;
+                int selctedTime = getSelectedTime();
+                if (selctedTime == 0 && time > 0) {
+                    AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
+                    builder.setTitle(LocaleController.getString(R.string.MessageLifetime));
+                    builder.setMessage(LocaleController.formatString("AutoDeleteConfirmMessage", R.string.AutoDeleteConfirmMessage, LocaleController.formatTTLString(time * 60)));
+                    builder.setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> {
+                        dialog.dismiss();
                     });
-                } else {
-                    int time = ((RadioCellInternal)v).time;
-                    int selctedTime = getSelectedTime();
-                    if (selctedTime == 0 && time > 0) {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-                        builder.setTitle(LocaleController.getString(R.string.MessageLifetime));
-                        builder.setMessage(LocaleController.formatString("AutoDeleteConfirmMessage", R.string.AutoDeleteConfirmMessage, LocaleController.formatTTLString(time * 60)));
-                        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> {
-                            dialog.dismiss();
-                        });
-                        builder.setPositiveButton(LocaleController.getString(R.string.Enable), (dialog, which) -> {
-                            dialog.dismiss();
-                            selectRadioButton(v, true);
-                        });
-                        builder.show();
-                    } else {
+                    builder.setPositiveButton(LocaleController.getString(R.string.Enable), (dialog, which) -> {
+                        dialog.dismiss();
                         selectRadioButton(v, true);
-                    }
+                    });
+                    builder.show();
+                } else {
+                    selectRadioButton(v, true);
                 }
             });
         }
@@ -268,7 +257,7 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
         int position = arrayList.size();
         for (int i = 0; i < arrayList.size(); i++) {
             if (scheduleDate < arrayList.get(i).time) {
-                position = i + 1;
+                position = i;
                 break;
             }
         }
@@ -276,7 +265,7 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
         customTimeButton.custom = true;
         customTimeButton.time = scheduleDate;
 
-        customTimeButton.setText(LocaleController.formatString("AutoDeleteAfterShort", R.string.AutoDeleteAfterShort, LocaleController.formatTTLString(scheduleDate * 60)), false, true);
+        customTimeButton.setText(LocaleController.formatString("AutoDeleteAfterShort", R.string.AutoDeleteAfterShort, LocaleController.formatTTLString(scheduleDate * 60)), false, position < arrayList.size());
         arrayList.add(position, customTimeButton);
         checkBoxContainer.addView(customTimeButton, position);
         updateItems();

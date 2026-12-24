@@ -1,5 +1,11 @@
 package org.telegram.ui.Components;
 
+import android.graphics.Canvas;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.NestedScrollingParentHelper;
+import androidx.core.view.NestedScrollingParent3;
+import androidx.annotation.NonNull;
+import android.animation.ValueAnimator;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -181,7 +187,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
             }
         });
 
-        final FrameLayout frameLayout = new FrameLayout(context) {
+        final FrameLayout frameLayout = new LargeTitleLayout(context) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll()) {
@@ -225,6 +231,14 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
         simpleActionBar.setBackground(null);
 
+        if (type == TYPE_MEDIA && dialogId == getUserConfig().getClientUserId() && topicId == 0) {
+            simpleActionBar.setLargeTitle(false);
+        }
+        largeTitleFolded = 0;
+        if (simpleActionBar.getLargeTitle() != null) {
+            simpleActionBar.getLargeTitle().setOnShift(this::checkLargeTitleShift);
+            frameLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> setLargeTitleFolded(largeTitleFolded));
+        }
         updateTitle(false);
         if (type == TYPE_STORIES_SEARCH && storiesCount != -1) {
             simpleActionBar.setSubtitle(LocaleController.formatPluralStringSpaced("FoundStories", storiesCount));
@@ -305,10 +319,10 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
             storiesTabsView.setViewVisible(storiesTabs[i], true, false);
         }
         final BlurredBackgroundDrawable tabsBackground = glass.factory.create(storiesTabsView, BlurredBackgroundProviderImpl.mainTabs(getResourceProvider()));
-        tabsBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+        tabsBackground.setRadius(dp(GlassTabView.TABS_HEIGHT / 2f));
         tabsBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
         storiesTabsView.setBackground(tabsBackground);
-        frameLayout.addView(storiesTabsView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        frameLayout.addView(storiesTabsView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, GlassTabView.TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
         buttonContainer = new FrameLayout(context);
         buttonContainer.setPadding(dp(16), dp(DialogsActivity.MAIN_TABS_MARGIN), dp(16), dp(DialogsActivity.MAIN_TABS_MARGIN));
@@ -318,16 +332,16 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         button.setCount(0, false);
         button.setEnabled(false);
         button.setOnClickListener(v -> onStoriesButtonClick());
-        buttonContainer.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT));
+        buttonContainer.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, GlassTabView.TABS_HEIGHT));
         buttonContainer.setVisibility(View.INVISIBLE);
-        frameLayout.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM));
+        frameLayout.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, GlassTabView.TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM));
 
         actionModeBottomAnimator = new BoolAnimator(0, (id, factor, fraction, callee) -> checkStoriesBottom(), CubicBezierInterpolator.EASE_OUT_QUINT, 320);
 
         Bulletin.addDelegate(this, new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return mSystemInsets.bottom + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+                return mSystemInsets.bottom + dp(GlassTabView.TABS_HEIGHT_WITH_MARGINS);
             }
         });
     }
@@ -338,7 +352,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
             return;
         }
         final float factor = actionModeBottomAnimator.getFloatValue();
-        final int height = dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) + mSystemInsets.bottom;
+        final int height = dp(GlassTabView.TABS_HEIGHT_WITH_MARGINS) + mSystemInsets.bottom;
         storiesTabsView.setTranslationY(-mSystemInsets.bottom + height * factor);
         storiesTabsView.setAlpha(1f - factor);
         storiesTabsView.setVisibility(factor < 1f ? View.VISIBLE : View.INVISIBLE);
@@ -414,12 +428,124 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         });
     }
 
+    /*
+     * HyperOS, saved messages: the large title over the pages. The pages are several lists, so the title does not lie
+     * in one of them: they give it their nested scroll, and all of them move together.
+     */
+
+    private int largeTitleFolded;
+    private ValueAnimator largeTitleAnimator;
+
+    private void checkLargeTitleShift() {
+        if (sharedMediaLayout != null) {
+            sharedMediaLayout.setTranslationY(simpleActionBar.getLargeTitleShift());
+        }
+    }
+
+    private int getLargeTitleExtra() {
+        // the search and the selection keep it folded
+        return simpleActionBar == null || simpleActionBar.getLargeTitle() == null || simpleActionBar.getSearchFactor() > 0 || simpleActionBar.isActionModeShowed() ? 0 : simpleActionBar.getLargeTitle().getExtra();
+    }
+
+    private void setLargeTitleFolded(int value) {
+        final int extra = simpleActionBar == null || simpleActionBar.getLargeTitle() == null ? 0 : simpleActionBar.getLargeTitle().getExtra();
+        largeTitleFolded = Math.max(0, Math.min(extra, value));
+        if (extra > 0) {
+            simpleActionBar.setLargeTitleProgress(largeTitleFolded / (float) extra);
+        }
+        checkLargeTitleShift();
+    }
+
+    private void snapLargeTitle() {
+        final int extra = getLargeTitleExtra();
+        if (largeTitleFolded <= 0 || largeTitleFolded >= extra) {
+            return;
+        }
+        largeTitleAnimator = ValueAnimator.ofInt(largeTitleFolded, largeTitleFolded < extra / 2 ? 0 : extra);
+        largeTitleAnimator.addUpdateListener(a -> setLargeTitleFolded((int) a.getAnimatedValue()));
+        largeTitleAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        largeTitleAnimator.setDuration(280);
+        largeTitleAnimator.start();
+    }
+
+    private class LargeTitleLayout extends FrameLayout implements NestedScrollingParent3 {
+
+        private final NestedScrollingParentHelper helper = new NestedScrollingParentHelper(this);
+
+        LargeTitleLayout(Context context) {
+            super(context);
+        }
+
+        private final android.graphics.Paint pagePaint = new android.graphics.Paint();
+
+        @Override
+        protected void dispatchDraw(@NonNull Canvas canvas) {
+            if (sharedMediaLayout != null && sharedMediaLayout.getTranslationY() > 0) {
+                // the pages draw the background and have moved down
+                pagePaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
+                canvas.drawRect(0, 0, getWidth(), sharedMediaLayout.getTranslationY(), pagePaint);
+            }
+            super.dispatchDraw(canvas);
+        }
+
+        @Override
+        public boolean onStartNestedScroll(@NonNull View child, @NonNull View target, int axes, int scrollType) {
+            return axes == ViewCompat.SCROLL_AXIS_VERTICAL && getLargeTitleExtra() > 0;
+        }
+
+        @Override
+        public void onNestedScrollAccepted(@NonNull View child, @NonNull View target, int axes, int scrollType) {
+            helper.onNestedScrollAccepted(child, target, axes, scrollType);
+            if (largeTitleAnimator != null) {
+                largeTitleAnimator.cancel();
+                largeTitleAnimator = null;
+            }
+        }
+
+        @Override
+        public void onNestedPreScroll(@NonNull View target, int dx, int dy, @NonNull int[] consumed, int scrollType) {
+            if (dy > 0) {
+                final int by = Math.min(dy, getLargeTitleExtra() - largeTitleFolded);
+                if (by > 0) {
+                    setLargeTitleFolded(largeTitleFolded + by);
+                    consumed[1] += by;
+                }
+            }
+        }
+
+        @Override
+        public void onNestedScroll(@NonNull View target, int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int scrollType, @NonNull int[] consumed) {
+            if (dyUnconsumed < 0 && getLargeTitleExtra() > 0) {
+                final int by = Math.min(-dyUnconsumed, largeTitleFolded);
+                if (by > 0) {
+                    setLargeTitleFolded(largeTitleFolded - by);
+                    consumed[1] -= by;
+                }
+            }
+        }
+
+        @Override
+        public void onNestedScroll(@NonNull View target, int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int scrollType) {
+            onNestedScroll(target, dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, scrollType, new int[2]);
+        }
+
+        @Override
+        public void onStopNestedScroll(@NonNull View target, int scrollType) {
+            helper.onStopNestedScroll(target, scrollType);
+            post(() -> { // a fling begins right after the finger is lifted
+                if (helper.getNestedScrollAxes() == ViewCompat.SCROLL_AXIS_NONE) {
+                    snapLargeTitle();
+                }
+            });
+        }
+    }
+
     private void applyInsets() {
         if (sharedMediaLayout == null) {
             return;
         }
         // the tabs pill right under the glass header, the same overscan as the lists of other simple screens
-        final int bottomTabsHeight = storiesTabsView != null ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        final int bottomTabsHeight = storiesTabsView != null ? dp(GlassTabView.TABS_HEIGHT_WITH_MARGINS) : 0;
         sharedMediaLayout.setPagesInsets(
             SharedMediaLayout.getPagesTabsTop(mSystemInsets.top + ActionBar.getCurrentActionBarHeight()),
             BaseFragmentSimpleGlass.getOverscan(mSystemInsets.top),
@@ -658,6 +784,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
     private int lastTab;
 
     private void setSubtitle(CharSequence text) {
+        simpleActionBar.setLargeSubtitle(text);
         simpleActionBar.setSubtitleAnimated(text);
     }
 

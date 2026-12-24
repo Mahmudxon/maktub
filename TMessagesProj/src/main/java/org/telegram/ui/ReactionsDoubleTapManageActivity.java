@@ -3,7 +3,6 @@ package org.telegram.ui;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +32,8 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.AvailableReactionCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.ThemePreviewMessagesCell;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
@@ -213,10 +214,10 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
             super(context);
 
             TextView textView = new TextView(context);
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            MaktubRows.title(textView);
             ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, ReactionsDoubleTapManageActivity.this.getResourceProvider());
             textView.setText(LocaleController.getString(R.string.DoubleTapSetting));
-            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, 48, 0));
+            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, MaktubTokens.cardPadding(), 0, 56, 0));
 
             imageDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, AndroidUtilities.dp(24));
         }
@@ -238,9 +239,9 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
 
         public void updateImageBounds() {
             imageDrawable.setBounds(
-                getWidth() - imageDrawable.getIntrinsicWidth() - AndroidUtilities.dp(21),
+                getWidth() - imageDrawable.getIntrinsicWidth() - AndroidUtilities.dp(MaktubTokens.cardPadding()),
                 (getHeight() - imageDrawable.getIntrinsicHeight()) / 2,
-                getWidth() - AndroidUtilities.dp(21),
+                getWidth() - AndroidUtilities.dp(MaktubTokens.cardPadding()),
                 (getHeight() + imageDrawable.getIntrinsicHeight()) / 2
             );
         }
@@ -256,7 +257,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(MaktubTokens.rowHeight()), MeasureSpec.EXACTLY)
             );
         }
 

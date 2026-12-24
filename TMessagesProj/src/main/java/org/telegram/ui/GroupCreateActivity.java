@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import androidx.core.math.MathUtils;
+import org.telegram.ui.maktub.MaktubLargeTitle;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -30,6 +32,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.util.TypedValue;
+import android.widget.TextView;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -58,6 +62,8 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -111,6 +117,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     private final BoolAnimator animatorCallButtonsVisible = new BoolAnimator(ANIMATOR_ID_CALL_BUTTONS_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
 
+    private final boolean hasSheet = MaktubSkin.current() == MaktubSkin.DEFAULT;
+    private final Paint sheetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private View actionBarBackgroundView;
     private HeaderShadowView headerShadowView;
     private FragmentSearchField searchField;
@@ -305,7 +313,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             doneButtonVisible = !addToGroup;
         }
 
-        actionBar.setBackgroundColor(0);
+        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundGray, resourceProvider);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         if (!TextUtils.isEmpty(customTitle)) {
@@ -372,8 +380,15 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     iBlur3Invalidated = false;
                 }
 
+                if (hasSheet) {
+                    // the default skin has one white sheet under the whole list
+                    final int top = actionBar.getMeasuredHeight() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + (int) animatorSelectorContainerHeight.getFactor();
+                    final int radius = dp(MaktubTokens.radiusSheet());
+                    sheetPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    canvas.drawRoundRect(0, top, getMeasuredWidth(), getMeasuredHeight() + radius, radius, radius, sheetPaint);
+                }
                 super.dispatchDraw(canvas);
-                AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
+                AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(hasSheet ? Theme.key_windowBackgroundWhite : Theme.key_windowBackgroundGray), navigationBarHeight);
             }
 
             @Override
@@ -387,14 +402,17 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
 
                 measureChildWithMargins(actionBar, widthMeasureSpec, 0, heightMeasureSpec, 0);
-                ((MarginLayoutParams) emptyView.getLayoutParams()).topMargin = actionBar.getMeasuredHeight() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT);
+                ((MarginLayoutParams) emptyView.getLayoutParams()).topMargin = actionBar.getMeasuredHeight() + getLargeTitleHeight() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT);
                 ((MarginLayoutParams) headerShadowView.getLayoutParams()).topMargin = actionBar.getMeasuredHeight();
                 ((MarginLayoutParams) searchField.getLayoutParams()).topMargin = actionBar.getMeasuredHeight();
                 ((MarginLayoutParams) spansContainer.getLayoutParams()).topMargin = actionBar.getMeasuredHeight();
                 spansContainer.getLayoutParams().height = maxSize;
 
                 MarginLayoutParams lp = (MarginLayoutParams) actionBarBackgroundView.getLayoutParams();
-                lp.height = actionBar.getMeasuredHeight() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT + 5) + maxSize;
+                lp.height = actionBar.getMeasuredHeight() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT + 5) + maxSize + getLargeTitleHeight();
+                if (largeTitle != null) {
+                    largeTitle.place(actionBar.getMeasuredHeight());
+                }
 
                 checkUi_listViewPadding();
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -406,12 +424,14 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
                 checkUi_bottomButtons();
                 checkUi_floatingButton();
+                checkUi_largeTitle();
                 checkUi_searchFieldY();
                 checkUi_listClip();
                 checkUi_headerShadowY();
             }
         };
         contentView.setFocusableInTouchMode(true);
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, resourceProvider);
         contentView.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
 
         spansContainer = new FragmentSpansContainer(context, currentAccount) {
@@ -513,6 +533,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
         layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
         listView = new RecyclerListView(context);
+        if (!hasSheet) {
+            listView.setSections();
+        }
         listView.setFastScrollEnabled(RecyclerListView.FastScroll.LETTER_TYPE);
         listView.setEmptyView(emptyView);
         listView.setAdapter(adapter = new GroupCreateAdapter(context));
@@ -645,7 +668,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 final int firstViewTop = topChild != null ? topChild.getTop() : 0;
 
                 final boolean shadowVisible = !(firstVisibleItem == 0 && firstViewTop >= listView.getPaddingTop());
-                headerShadowView.setShadowVisible(shadowVisible, true);
+                headerShadowView.setShadowVisible(shadowVisible && getLargeTitleScroll() >= getLargeTitleHeight(), true);
+                checkUi_largeTitle();
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
                     scrollableViewNoiseSuppressor.onScrolled(dx, dy);
@@ -658,6 +682,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     searchField.editText.hideActionMode();
                     AndroidUtilities.hideKeyboard(searchField.editText);
+                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    final int scroll = getLargeTitleScroll(), height = getLargeTitleHeight();
+                    if (scroll > 0 && scroll < height) { // the title does not stay half folded
+                        listView.smoothScrollBy(0, scroll < height / 2 ? -scroll : height - scroll, CubicBezierInterpolator.EASE_OUT_QUINT);
+                    }
                 }
             }
         });
@@ -685,7 +714,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
                 @Override
                 protected void dispatchDraw(@NonNull Canvas canvas) {
-                    paint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    paint.setColor(getThemedColor(hasSheet ? Theme.key_windowBackgroundWhite : Theme.key_windowBackgroundGray));
                     canvas.save();
                     canvas.translate(0, -getTop());
                     rectTmp.set(0, 0, getWidth(), getHeight());
@@ -722,7 +751,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             sb.append(getString(R.string.GroupCallCreateVideo));
             videoButton.setText(sb, false);
             buttonsLayout.addView(videoButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL, 6, 0, 0, 0));
-            videoButton.setOnClickListener(v -> onCallUsersSelected(getSelectedUsers(), false));
+            videoButton.setOnClickListener(v -> onCallUsersSelected(getSelectedUsers(), true));
 
             contentView.addView(buttonsContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
             checkUi_bottomButtons();
@@ -739,12 +768,18 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 super.dispatchDraw(canvas);
                 final int searchH = dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + (int) (animatorSelectorContainerHeight.getFactor());
 
-                paint.setColor(getThemedColor(Theme.key_actionBarDefault));
-                rectTmp.set(0, 0, getMeasuredWidth(), actionBar.getMeasuredHeight() + searchH);
+                paint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
+                rectTmp.set(0, 0, getMeasuredWidth(), actionBar.getMeasuredHeight() + largeTitleShift + searchH);
                 drawBlurRect(canvas, rectTmp, paint);
             }
         };
         contentView.addView(actionBarBackgroundView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        largeTitle = !isCall ? null : MaktubLargeTitle.createSeparate(context, actionBar.getTitle(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        largeTitleShift = 0;
+        if (largeTitle != null) {
+            largeTitle.setSubtitle(actionBar.getSubtitle());
+            contentView.addView(largeTitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        }
         contentView.addView(actionBar);
         contentView.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.TOP, 11, 0, 11, 0));
         contentView.addView(spansContainer);
@@ -821,7 +856,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             } else if (isAlwaysShare || isNeverShare) {
                 searchField.editText.setHint(getString(R.string.SearchForPeopleAndGroups));
             } else if (isCall) {
-                searchField.editText.setHint(getString(R.string.NewCallSearch));
+                searchField.editText.setHint(getString(R.string.SearchForPeople));
             } else {
                 searchField.editText.setHint(getString(R.string.SendMessageTo));
             }
@@ -845,6 +880,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 ObjectAnimator a = ObjectAnimator.ofFloat(child, View.ALPHA, 0, 1f);
                 a.setStartDelay(delay);
                 a.setDuration(200);
+                a.addUpdateListener(animation -> listView.invalidate()); // the cards appear with their rows
                 animatorSet.playTogether(a);
             }
             animatorSet.start();
@@ -889,6 +925,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             View child = listView.getChildAt(a);
             if (child instanceof GroupCreateUserCell) {
                 GroupCreateUserCell cell = (GroupCreateUserCell) child;
+                cell.setChoosing(!selectedContacts.isEmpty());
                 Object object = cell.getObject();
                 long id;
                 if (object instanceof TLRPC.User) {
@@ -993,6 +1030,20 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             set.add(selectedContacts.keyAt(a));
         }
         return set;
+    }
+
+    private void callUser(GroupCreateUserCell cell) {
+        if (!(cell.getObject() instanceof TLRPC.User)) {
+            return;
+        }
+        final long id = ((TLRPC.User) cell.getObject()).id;
+        if (cell.isBlocked()) {
+            showPremiumBlockedToast(cell, id);
+            return;
+        }
+        final HashSet<Long> users = new HashSet<>();
+        users.add(id);
+        onCallUsersSelected(users, false);
     }
 
     protected void onCallUsersSelected(HashSet<Long> users, boolean video) {
@@ -1127,6 +1178,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
             }
         }
+        if (largeTitle != null) {
+            largeTitle.setSubtitle(actionBar.getSubtitle());
+        }
         if (chatType != ChatObject.CHAT_TYPE_CHANNEL && addToGroup) {
             if (doneButtonVisible && allSpans.isEmpty()) {
                 floatingButton.setButtonVisible(false, true);
@@ -1175,6 +1229,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         private int userTypesHeaderRow;
         private int firstSectionRow;
         private int createCallLinkRow;
+        private int callHintRow;
         private int premiumRow;
         private int miniAppsRow;
         private int usersStartRow;
@@ -1304,6 +1359,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             noContactsStubRow = -1;
             userTypesHeaderRow = -1;
             createCallLinkRow = -1;
+            callHintRow = -1;
             firstSectionRow = -1;
             premiumRow = -1;
             miniAppsRow = -1;
@@ -1320,6 +1376,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             } else {
                 count = 0;
                 if (isCall) {
+                    callHintRow = count++;
                     createCallLinkRow = count++;
                 }
                 if (allowPremium) {
@@ -1363,10 +1420,25 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             View view;
             switch (viewType) {
                 case 0:
-                    view = new GraySectionCell(context);
+                    final GraySectionCell sectionCell = new GraySectionCell(context).setSearchStyle();
+                    if (hasSheet) {
+                        sectionCell.setTextColor(Theme.key_windowBackgroundWhiteBlueText);
+                    }
+                    view = sectionCell;
                     break;
                 case 1:
-                    view = new GroupCreateUserCell(context, 1, 0, false);//.showPremiumBlocked();
+                    final GroupCreateUserCell userCell = new GroupCreateUserCell(context, 1, 0, false);//.showPremiumBlocked();
+                    view = isCall ? userCell.withCallButton(v -> callUser(userCell)) : userCell.withSideCheck();
+                    break;
+                case 4:
+                    final TextView hintView = new TextView(context);
+                    hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                    ThemeBind.textColor(hintView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
+                    hintView.setText(getString(R.string.MaktubNewCallHint));
+                    final int hintSide = hasSheet ? 20 : MaktubTokens.pageMargin() + MaktubTokens.cardPadding();
+                    hintView.setPadding(dp(hintSide), dp(12), dp(hintSide), dp(8));
+                    hintView.setTag(RecyclerListView.TAG_NOT_SECTION);
+                    view = hintView;
                     break;
                 case 3:
                     StickerEmptyView stickerEmptyView = new StickerEmptyView(context, null, StickerEmptyView.STICKER_TYPE_NO_CONTACTS) {
@@ -1380,11 +1452,18 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     stickerEmptyView.subtitle.setVisibility(View.GONE);
                     stickerEmptyView.title.setText(getString(R.string.NoContacts));
                     stickerEmptyView.setAnimateLayoutChange(true);
+                    stickerEmptyView.setTag(RecyclerListView.TAG_NOT_SECTION);
                     view = stickerEmptyView;
                     break;
                 case 2:
                 default:
                     view = new TextCell(context);
+                    if (hasSheet) {
+                        // the icon stands over the photos of the people under it
+                        final RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        params.leftMargin = params.rightMargin = dp(4);
+                        view.setLayoutParams(params);
+                    }
                     break;
             }
             return new RecyclerListView.Holder(view);
@@ -1491,6 +1570,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                         object = contacts.get(position - usersStartRow);
                     }
                     cell.setObject(object, name, username);
+                    cell.setChoosing(!selectedContacts.isEmpty());
                     long id;
                     if (object instanceof TLRPC.User) {
                         id = ((TLRPC.User) object).id;
@@ -1535,6 +1615,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
                 return 1;
             } else {
+                if (position == callHintRow) {
+                    return 4;
+                }
                 if (position == createCallLinkRow) {
                     return 2;
                 }
@@ -1573,7 +1656,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            if (holder.getItemViewType() == 0) return false;
+            if (holder.getItemViewType() == 0 || holder.getItemViewType() == 4) return false;
             if (ignoreUsers != null && holder.itemView instanceof GroupCreateUserCell) {
                 GroupCreateUserCell cell = (GroupCreateUserCell) holder.itemView;
                 Object object = cell.getObject();
@@ -1795,23 +1878,59 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         return WindowInsetsCompat.CONSUMED;
     }
 
+    /** HyperOS, a new call: the large title between the header and the search field; it folds with the list. */
+    private MaktubLargeTitle largeTitle;
+    private int largeTitleShift;
+
+    private int getLargeTitleHeight() {
+        return largeTitle == null ? 0 : largeTitle.getExtra();
+    }
+
+    private int getLargeTitleScroll() {
+        final int height = getLargeTitleHeight();
+        if (height <= 0 || listView == null || listView.getVisibility() != View.VISIBLE || listView.getChildCount() == 0) {
+            return 0;
+        }
+        final View first = layoutManager.findViewByPosition(0);
+        return first == null ? height : MathUtils.clamp(listView.getPaddingTop() - first.getTop(), 0, height);
+    }
+
+    private void checkUi_largeTitle() {
+        if (largeTitle == null) {
+            return;
+        }
+        final int height = getLargeTitleHeight();
+        final int shift = height - getLargeTitleScroll();
+        final float progress = height <= 0 ? 1f : 1f - shift / (float) height;
+        largeTitle.setProgress(progress);
+        actionBar.setSmallTitleAlpha(MaktubLargeTitle.getSmallTitleAlpha(progress));
+        if (largeTitleShift != shift) {
+            largeTitleShift = shift;
+            checkUi_searchFieldY();
+            checkUi_headerShadowY();
+            checkUi_listClip();
+            actionBarBackgroundView.invalidate();
+        }
+    }
+
     private void checkUi_listViewPadding() {
         final int buttonsH = isCall ? dp(14 + 48 + 14) : 0;
 
         listView.setPadding(
                 0,
-                dp(ADDITIONAL_LIST_HEIGHT_DP + DialogsActivity.SEARCH_FIELD_HEIGHT) + actionBar.getMeasuredHeight() + ((int) animatorSelectorContainerHeight.getFactor()),
+                dp(ADDITIONAL_LIST_HEIGHT_DP + DialogsActivity.SEARCH_FIELD_HEIGHT) + actionBar.getMeasuredHeight() + getLargeTitleHeight() + ((int) animatorSelectorContainerHeight.getFactor()),
                 0,
                 dp(ADDITIONAL_LIST_HEIGHT_DP) + navigationBarHeight + buttonsH);
         emptyView.setPadding(0, 0, 0, navigationBarHeight);
     }
 
     private void checkUi_searchFieldY() {
-        searchField.setTranslationY(animatorSelectorContainerHeight.getFactor());
+        searchField.setTranslationY(animatorSelectorContainerHeight.getFactor() + largeTitleShift);
+        spansContainer.setTranslationY(largeTitleShift);
     }
 
     private void checkUi_headerShadowY() {
-        headerShadowView.setTranslationY(dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + animatorSelectorContainerHeight.getFactor());
+        headerShadowView.setTranslationY(dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + animatorSelectorContainerHeight.getFactor() + largeTitleShift);
     }
 
     private void checkUi_bottomButtons() {
@@ -1842,7 +1961,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
         tmpClipRect.set(
             0,
-            dp(ADDITIONAL_LIST_HEIGHT_DP + DialogsActivity.SEARCH_FIELD_HEIGHT) + actionBar.getMeasuredHeight() + (int) (animatorSelectorContainerHeight.getFactor()),
+            dp(ADDITIONAL_LIST_HEIGHT_DP + DialogsActivity.SEARCH_FIELD_HEIGHT) + actionBar.getMeasuredHeight() + largeTitleShift + (int) (animatorSelectorContainerHeight.getFactor()),
             listView.getMeasuredWidth(),
             listView.getMeasuredHeight() - dp(ADDITIONAL_LIST_HEIGHT_DP) - buttonsH);
         listView.setClipBounds(tmpClipRect);
@@ -1872,7 +1991,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         }
 
         final int additionalList = dp(48);
-        final int additionalSearch = dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + maxSize;
+        final int additionalSearch = dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + maxSize + getLargeTitleHeight();
 
         iBlur3PositionActionBar.set(0, 0, fragmentView.getMeasuredWidth(), actionBar.getMeasuredHeight() + additionalSearch);
         iBlur3PositionActionBar.inset(0, -additionalList);
@@ -1920,6 +2039,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     }
 
     private void cellDelegateThemeColors() {
+        if (largeTitle != null) {
+            largeTitle.setColors(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        }
         if (searchField != null) {
             searchField.updateColors();
         }

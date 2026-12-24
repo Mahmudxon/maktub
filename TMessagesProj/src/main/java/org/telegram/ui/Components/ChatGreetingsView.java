@@ -47,6 +47,7 @@ import org.telegram.ui.Components.Premium.StarParticlesView;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.Locale;
 
@@ -576,7 +577,11 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
                 }
             });
             button2.setOverlayText(LocaleController.getString(R.string.PremiumMessageButton), false, false);
-            layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 4));
+            if (OfficialAppNote.needed()) {
+                layout.addView(new OfficialAppNote(context, R.string.MaktubPurchasePremium, resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 4));
+            } else {
+                layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 4));
+            }
         }
 
         sheet.setCustomView(layout);

@@ -94,6 +94,7 @@ import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.PreviewView;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -174,6 +175,8 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         }
 
         this.premiumTier = premiumTier;
+        // Premium is not sold for money here, only for the Stars one already has
+        this.useStars = OfficialAppNote.needed() && premiumTier != null && premiumTier.isStarsPaymentAvailable();
         this.closeParentSheet = closeParentSheet;
         this.forceUpgrade = forceUpgrade;
         this.forceNotUpgrade = forceNotUpgrade;
@@ -291,6 +294,10 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             if (premiumTier.googlePlayProductDetails != null) {
                 action.amount = (long) (action.amount * Math.pow(10, BillingController.getInstance().getCurrencyExp(action.currency) - 6));
             }
+            if (useStars) {
+                action.currency = "XTR";
+                action.amount = premiumTier.getStarsPrice();
+            }
             action.flags |= 16;
             action.message = new TLRPC.TL_textWithEntities();
             this.action = action;
@@ -301,6 +308,10 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             action.amount = premiumTier.getPrice();
             if (premiumTier.googlePlayProductDetails != null) {
                 action.amount = (long) (action.amount * Math.pow(10, BillingController.getInstance().getCurrencyExp(action.currency) - 6));
+            }
+            if (useStars) {
+                action.currency = "XTR";
+                action.amount = premiumTier.getStarsPrice();
             }
             action.flags |= 2;
             action.message = new TLRPC.TL_textWithEntities();
@@ -755,6 +766,10 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         final Object option;
         if (useStars && premiumTier.isStarsPaymentAvailable()) {
             option = premiumTier.getStarsOption();
+        } else if (OfficialAppNote.needed()) {
+            button.setLoading(false);
+            OfficialAppNote.showAlert(getContext(), R.string.MaktubPurchaseGiftPremium, resourcesProvider);
+            return;
         } else {
             if (premiumTier.giftCodeOption != null) {
                 option = premiumTier.giftCodeOption;
@@ -963,11 +978,17 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
                 items.add(UItem.asShadow(-3, formatString(R.string.Gift2MessagePremiumInfo, name)));
             }
             if (premiumTier != null && premiumTier.isStarsPaymentAvailable()) {
-                items.add(UItem.asCheck(3, StarsIntroActivity.replaceStarsWithPlain(formatString(R.string.Gift2MessageStars, (int) premiumTier.getStarsPrice()), .78f)).setChecked(useStars));
+                if (!OfficialAppNote.needed()) items.add(UItem.asCheck(3, StarsIntroActivity.replaceStarsWithPlain(formatString(R.string.Gift2MessageStars, (int) premiumTier.getStarsPrice()), .78f)).setChecked(useStars));
                 final long balance = StarsController.getInstance(currentAccount).getBalance().amount;
                 SpannableStringBuilder boldBalance = new SpannableStringBuilder(LocaleController.formatNumber(balance, ','));
                 boldBalance.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, boldBalance.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                items.add(UItem.asShadow(-7, TextUtils.concat(
+                if (OfficialAppNote.needed()) {
+                    items.add(UItem.asShadow(-7, TextUtils.concat(
+                        StarsIntroActivity.replaceStarsWithPlain(formatSpannable(R.string.Gift2MessageStarsInfo, boldBalance), .66f),
+                        "\n",
+                        getString(R.string.MaktubPurchaseStars)
+                    )));
+                } else items.add(UItem.asShadow(-7, TextUtils.concat(
                     StarsIntroActivity.replaceStarsWithPlain(formatSpannable(R.string.Gift2MessageStarsInfo, boldBalance), .66f),
                     " ",
                     AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.Gift2MessageStarsInfoLink), () -> {

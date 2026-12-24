@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.search.MaktubSearchSurface;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.PremiumPreviewFragment.applyNewSpan;
 
@@ -615,6 +616,12 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             }
         });
         postsSearchContainer.listView.addEdgeEffectListener(this::invalidateBlur);
+
+        for (RecyclerListView listView : new RecyclerListView[] { searchListView, channelsSearchListView, botsSearchListView, hashtagSearchListView }) {
+            MaktubSearchSurface.sections(listView, fragment.getResourceProvider());
+        }
+        MaktubSearchSurface.single(noMediaFiltersSearchView.recyclerListView, fragment.getResourceProvider());
+        MaktubSearchSurface.single(postsSearchContainer.listView, fragment.getResourceProvider());
 
         setAdapter(viewPagerAdapter = new ViewPagerAdapter());
     }
@@ -1602,6 +1609,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 return hashtagSearchContainer;
             } else if (viewType == 2) {
                 downloadsContainer = new SearchDownloadsContainer(parent, currentAccount);
+                MaktubSearchSurface.single(downloadsContainer.recyclerListView, parent.getResourceProvider());
                 downloadsContainer.setPagesPaddings(pagesPaddingTop, pagesPaddingBottom);
                 downloadsContainer.recyclerListView.setClipToPadding(false);
                 downloadsContainer.recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -1618,6 +1626,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 return postsSearchContainer;
             } else {
                 FilteredSearchView filteredSearchView = new FilteredSearchView(parent);
+                MaktubSearchSurface.single(filteredSearchView.recyclerListView, parent.getResourceProvider());
                 filteredSearchView.setChatPreviewDelegate(chatPreviewDelegate);
                 filteredSearchView.setUiCallback(SearchViewPager.this);
                 filteredSearchView.setPagesPaddings(pagesPaddingTop, pagesPaddingBottom);

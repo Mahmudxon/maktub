@@ -8,6 +8,11 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.find;
@@ -142,6 +147,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private Object[] overlayTitleToSet = new Object[3];
     private Runnable lastRunnable;
     private boolean titleOverlayShown;
+    private float smallTitleAlpha = 1f;
     private Runnable titleActionRunnable;
     private boolean castShadows = true;
     private int shadowAlpha = 0xFF;
@@ -515,6 +521,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return interceptTouchEventListener != null && interceptTouchEventListener.onTouch(this, ev) || super.onInterceptTouchEvent(ev);
     }
 
+    /** The screen shows a large title under this bar: the small one appears as that folds. */
+    public void setSmallTitleAlpha(float alpha) {
+        if (smallTitleAlpha != alpha) {
+            smallTitleAlpha = alpha;
+            invalidate();
+        }
+    }
+
+    /** "Connecting..." is in the place of the title. */
+    public boolean isTitleOverlayShown() {
+        return titleOverlayShown;
+    }
+
     protected boolean shouldClipChild(View child) {
         return clipContent && (child == titleTextView[0] || child == titleTextView[1] || child == subtitleTextView || child == menu || child == backButtonImageView || child == additionalSubtitleTextView || child == titlesContainer);
     }
@@ -529,6 +548,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (child == menu && openMenuItem != null && isMenuPillInOverlay()) {
             return true;
+        }
+
+        if (smallTitleAlpha < 1f && !titleOverlayShown && (child == titleTextView[0] || child == titleTextView[1] || child == subtitleTextView || child == additionalSubtitleTextView || child == titlesContainer)) {
+            if (smallTitleAlpha <= 0f) {
+                return false;
+            }
+            canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * smallTitleAlpha));
+            final boolean more = super.drawChild(canvas, child, drawingTime);
+            canvas.restore();
+            return more;
         }
 
         boolean clip = shouldClipChild(child);
@@ -591,7 +620,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             createBackButtonImage();
         }
         backButtonImageView.setVisibility(resource == 0 ? GONE : VISIBLE);
-        backButtonImageView.setImageResource(resource);
+        if (resource == R.drawable.ic_ab_back) {
+            backButtonImageView.setImageDrawable(MaktubIcons.back());
+        } else {
+            backButtonImageView.setImageResource(resource);
+        }
         backButtonImageView.setColorFilter(new PorterDuffColorFilter(itemsColor, PorterDuff.Mode.SRC_IN));
         checkBackButtonLayerType();
     }
@@ -667,7 +700,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             ThemeBind.textColor(titleTextView[i], Theme.key_actionBarDefaultTitle, resourcesProvider);
         }
         titleTextView[i].setEmojiColor(titleTextView[i].getTextColor());
-        titleTextView[i].setTypeface(AndroidUtilities.bold());
+        titleTextView[i].setTypeface(MaktubFonts.weight(MaktubSkin.isOneUi() ? 700 : MaktubSkin.isHyperOs() ? 500 : 600));
         titleTextView[i].setDrawablePadding(dp(4));
         titleTextView[i].setPadding(0, dp(8), 0, dp(8));
         titleTextView[i].setRightDrawableTopPadding(-dp(1));
@@ -1574,7 +1607,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
-            textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
+            textLeft = isSkinBar() ? skinTextLeft() : dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
         }
@@ -1614,12 +1647,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     int sideInset = Math.max(textLeft, menuWidth + dp(16) + titleRightMargin);
                     availableWidth = width - sideInset * 2;
                 } else {
-                    availableWidth = width - menuWidth - dp(16) - textLeft - titleRightMargin;
+                    availableWidth = width - menuWidth - dp(16) - textLeft - titleRightMargin - (isSkinBar() && MaktubSkin.isOneUi() ? dp(14) : 0);
                 }
                 availableWidth = Math.max(availableWidth, 0);
 
                 if (((fromBottom && i == 0) || (!fromBottom && i == 1)) && overlayTitleAnimation && titleAnimationRunning) {
-                    titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
+                    titleTextView[i].setTextSize(glassMode ? 17 : isSkinBar() ? skinTitleSize() : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
                 } else {
                     if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE && subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                         if (titleTextView[i] != null) {
@@ -1631,7 +1664,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         }
                     } else {
                         if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
-                            titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
+                            titleTextView[i].setTextSize(glassMode ? 17 : isSkinBar() ? skinTitleSize() : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
                         }
                         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                             subtitleTextView.setTextSize(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 14 : 16);
@@ -1643,7 +1676,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
-                    titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
+                    titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(28) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
                     if (centerScale) {
                         CharSequence text = titleTextView[i].getText();
                         titleTextView[i].setPivotX(titleTextView[i].getTextPaint().measureText(text, 0, text.length()) / 2f);
@@ -1698,15 +1731,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
-            backButtonImageView.layout(0, additionalTop, backButtonImageView.getMeasuredWidth(), additionalTop + backButtonImageView.getMeasuredHeight());
-            textLeft = glassMode ? dp(76) : dp(AndroidUtilities.isTablet() ? 80 : 72);
+            final int backLeft = isSkinBar() ? dp(MaktubSkin.isOneUi() ? 11 : MaktubSkin.isHyperOs() ? 5 : 1) : 0;
+            backButtonImageView.layout(backLeft, additionalTop, backLeft + backButtonImageView.getMeasuredWidth(), additionalTop + backButtonImageView.getMeasuredHeight());
+            textLeft = glassMode ? dp(76) : isSkinBar() ? skinTextLeft() : dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = glassMode ? dp(24) : dp(AndroidUtilities.isTablet() ? 26 : 18);
         }
         textLeft += additionalTextLeft;
 
         if (menu != null && menu.getVisibility() != GONE) {
-            int menuLeft = menu.searchFieldVisible() ? dp(menuOccupyBack ? 0 : AndroidUtilities.isTablet() ? 74 : 66) : (getMeasuredWidth()) - menu.getMeasuredWidth();
+            int menuLeft = menu.searchFieldVisible() ? dp(menuOccupyBack ? 0 : AndroidUtilities.isTablet() ? 74 : 66) : (getMeasuredWidth()) - menu.getMeasuredWidth() - (isSkinBar() && MaktubSkin.isOneUi() ? dp(14) : 0);
             menu.layout(menuLeft, additionalTop, menuLeft + menu.getMeasuredWidth(), additionalTop + menu.getMeasuredHeight());
         }
 
@@ -1722,7 +1756,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         textTop = (getCurrentActionBarHeight() - titleTextView[i].getTextHeight()) / 2;
                     }
                 }
-                int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
+                int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : skinTitleLeft(titleTextView[i], textLeft);
                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
         }
@@ -1732,7 +1766,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
-            int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
+            int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : skinTitleLeft(subtitleTextView, textLeft);
             subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
         }
 
@@ -2057,7 +2091,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public boolean getCastShadows() {
-        return castShadows;
+        return castShadows && !isSkinBar(); // the bar and the page are one surface
     }
 
     @Override
@@ -2442,6 +2476,85 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private Path sectionsPath;
 
+    private boolean skinStyle = true;
+    private boolean skinOverContent;
+
+    /** A bar of the skin whose background is a fade over the content under it. */
+    public void setSkinOverContent() {
+        skinOverContent = true;
+        requestLayout();
+        invalidate();
+    }
+
+    /** Off for a screen whose bar has a look of its own. */
+    public void setSkinStyle(boolean value) {
+        skinStyle = value;
+        requestLayout();
+        invalidate();
+    }
+
+    /** A plain bar in a color of the theme; bars over photos, players and glass keep Telegram's measures. */
+    private boolean isSkinBar() {
+        if (skinOverContent) {
+            return skinStyle && !glassMode && chatAvatarContainer == null;
+        }
+        return skinStyle && !glassMode && !centerTitleAndGlass && chatAvatarContainer == null
+            && (actionBarColor == getThemedColor(Theme.key_actionBarDefault) || actionBarColor == getThemedColor(Theme.key_windowBackgroundGray)
+                || actionBarColor == getThemedColor(Theme.key_windowBackgroundWhite) || actionBarColor == getThemedColor(Theme.key_dialogBackground));
+    }
+
+    private int skinTitleSize() {
+        return MaktubSkin.isOneUi() ? 21 : MaktubSkin.isHyperOs() ? 18 : 22;
+    }
+
+    private int skinTextLeft() {
+        return dp(MaktubSkin.isOneUi() ? 72 : MaktubSkin.isHyperOs() ? 60 : 56);
+    }
+
+    /** HyperOS centers the title, as far as the buttons leave room for it. */
+    private int skinTitleLeft(SimpleTextView view, int textLeft) {
+        if (!MaktubSkin.isHyperOs() || !isSkinBar() || backButtonImageView == null || backButtonImageView.getVisibility() == GONE) {
+            return textLeft;
+        }
+        final int menuWidth = menu != null && menu.getVisibility() != GONE && !isSearchFieldVisible ? menu.getMeasuredWidth() : 0;
+        final int width = Math.min(view.getMeasuredWidth(), view.getTextWidth() + view.getPaddingLeft() + view.getPaddingRight());
+        return Math.max(textLeft, Math.min((getMeasuredWidth() - width) / 2, getMeasuredWidth() - menuWidth - width - dp(8)));
+    }
+
+    private Paint skinButtonPaint;
+
+    /** One UI: the back button on a round plate, the buttons of the menu on one capsule. */
+    private void drawSkinButtons(Canvas canvas) {
+        if (!MaktubSkin.isOneUi() || !isSkinBar() || isSearchFieldVisible) {
+            return;
+        }
+        if (skinButtonPaint == null) {
+            skinButtonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skinButtonPaint.setShadowLayer(dp(5), 0, dp(1.5f), 0x18001428);
+        }
+        skinButtonPaint.setColor(MaktubTokens.color(MaktubTokens.NAV, MaktubRows.isDark(resourcesProvider)));
+        final float half = dp(22);
+        final float cy = (occupyStatusBar ? getStatusBarInset() : 0) + getCurrentActionBarHeight() / 2f;
+        if (backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE && backButtonImageView.getAlpha() == 1f) {
+            final float cx = backButtonImageView.getX() + backButtonImageView.getWidth() / 2f;
+            canvas.drawCircle(cx, cy, half, skinButtonPaint);
+        }
+        if (menu != null && menu.getVisibility() == VISIBLE && !isActionModeShowed() && menu.getAlpha() == 1f) {
+            float left = Float.MAX_VALUE, right = 0;
+            for (int i = 0; i < menu.getChildCount(); i++) {
+                final View item = menu.getChildAt(i);
+                if (item.getVisibility() == VISIBLE && item.getAlpha() > 0.5f && item.getWidth() > 0) {
+                    left = Math.min(left, menu.getX() + item.getX());
+                    right = Math.max(right, menu.getX() + item.getX() + item.getWidth());
+                }
+            }
+            if (right > left) {
+                final float inset = right - left <= dp(48) ? (right - left) / 2f - half : 0;
+                canvas.drawRoundRect(left + inset, cy - half, right - inset, cy + half, half, half, skinButtonPaint);
+            }
+        }
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
 
@@ -2548,6 +2661,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             blurredBackgroundDrawer.drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint);
         }
 
+        drawSkinButtons(canvas);
         isAnimationsAllowed = true;
         if (doNotDrawChild) {
             // the back button stays until the header of the next screen comes in over it

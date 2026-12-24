@@ -2,12 +2,11 @@ package org.telegram.ui.Cells;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.util.LongSparseArray;
+import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.TextView;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
@@ -16,6 +15,10 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.group.MaktubPillButton;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -32,63 +35,67 @@ public class MemberRequestCell extends FrameLayout {
 
     private TLRPC.TL_chatInviteImporter importer;
     private boolean isNeedDivider;
+    private static final int BUTTONS_TOP = 64;
+    private final int textStart;
 
     public MemberRequestCell(@NonNull Context context, OnClickListener clickListener, boolean isChannel) {
         super(context);
 
-        avatarImageView.setRoundRadius(AndroidUtilities.dp(23));
-        addView(avatarImageView, LayoutHelper.createFrame(46, 46, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 12, 8, 12, 0));
+        final boolean rtl = LocaleController.isRTL;
+        final boolean pills = MaktubSkin.current() != MaktubSkin.DEFAULT;
+        final int side = MaktubSkin.isOneUi() ? 16 : MaktubSkin.isHyperOs() ? 16 : 12;
+        final int end = MaktubSkin.isOneUi() ? 20 : 16;
+        final int avatar = pills ? 44 : 48;
+        textStart = side + avatar + (MaktubSkin.isOneUi() ? 16 : pills ? 14 : 12);
 
-        nameTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+        avatarImageView.setRoundRadius(AndroidUtilities.dp(avatar / 2f));
+        addView(avatarImageView, LayoutHelper.createFrame(avatar, avatar, rtl ? Gravity.RIGHT : Gravity.LEFT, side, 10, side, 0));
+
+        nameTextView.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
         nameTextView.setMaxLines(1);
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText);
-        nameTextView.setTextSize(17);
-        nameTextView.setTypeface(AndroidUtilities.bold());
-        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, LocaleController.isRTL ? 12 : 74, 12, LocaleController.isRTL ? 74 : 12, 0));
+        nameTextView.setTextSize(MaktubTokens.textRowTitle());
+        nameTextView.setTypeface(MaktubRows.titleTypeface());
+        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 24, Gravity.TOP, rtl ? end : textStart, 11, rtl ? textStart : end, 0));
 
-        statusTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+        statusTextView.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
         statusTextView.setMaxLines(1);
         ThemeBind.textColor(statusTextView, Theme.key_windowBackgroundWhiteGrayText);
-        statusTextView.setTextSize(14);
-        addView(statusTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, LocaleController.isRTL ? 12 : 74, 36, LocaleController.isRTL ? 74 : 12, 0));
+        statusTextView.setTextSize(pills ? 14 : 13);
+        addView(statusTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, Gravity.TOP, rtl ? end : textStart, 35, rtl ? textStart : end, 0));
 
-        int btnPadding = AndroidUtilities.dp(17);
-        TextView addButton = new TextView(getContext());
-        addButton.setBackground(Theme.AdaptiveRipple.filledRectByKey(Theme.key_featuredStickers_addButton, 16));
-        addButton.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addButton.setMaxLines(1);
-        addButton.setPadding(btnPadding, 0, btnPadding, 0);
-        addButton.setText(isChannel ? LocaleController.getString(R.string.AddToChannel) : LocaleController.getString(R.string.AddToGroup));
-        ThemeBind.textColor(addButton, Theme.key_featuredStickers_buttonText);
-        addButton.setTextSize(14);
-        addButton.setTypeface(AndroidUtilities.bold());
+        final MaktubPillButton addButton = new MaktubPillButton(context, MaktubSkin.isOneUi() ? MaktubPillButton.GRAY : pills ? MaktubPillButton.TONAL : MaktubPillButton.FILL, null);
+        addButton.setText(LocaleController.getString(R.string.MaktubRequestAccept));
+        addButton.setContentDescription(LocaleController.getString(isChannel ? R.string.AddToChannel : R.string.AddToGroup));
         addButton.setOnClickListener(v -> {
             if (clickListener != null && importer != null) {
                 clickListener.onAddClicked(importer);
             }
         });
-        addView(addButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, LocaleController.isRTL ? 0 : 73, 62, LocaleController.isRTL ? 73 : 0, 0));
-
-        float addButtonWidth = addButton.getPaint().measureText(addButton.getText().toString()) + btnPadding * 2;
-        TextView dismissButton = new TextView(getContext());
-        dismissButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(16), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector), 0xff000000));
-        dismissButton.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        dismissButton.setMaxLines(1);
-        dismissButton.setPadding(btnPadding, 0, btnPadding, 0);
-        dismissButton.setText(LocaleController.getString(R.string.Dismiss));
-        ThemeBind.textColor(dismissButton, Theme.key_windowBackgroundWhiteBlueText);
-        dismissButton.setTextSize(14);
-        dismissButton.setTypeface(AndroidUtilities.bold());
+        final MaktubPillButton dismissButton = new MaktubPillButton(context, MaktubPillButton.RED, null);
+        dismissButton.setText(LocaleController.getString(R.string.MaktubRequestDecline));
         dismissButton.setOnClickListener(v -> {
             if (clickListener != null && importer != null) {
                 clickListener.onDismissClicked(importer);
             }
         });
-        FrameLayout.LayoutParams dismissLayoutParams = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(32), LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-        dismissLayoutParams.topMargin = AndroidUtilities.dp(62);
-        dismissLayoutParams.leftMargin = LocaleController.isRTL ? 0 : (int)(addButtonWidth + AndroidUtilities.dp(73 + 6));
-        dismissLayoutParams.rightMargin = LocaleController.isRTL ? (int)(addButtonWidth + AndroidUtilities.dp(73 + 6)) : 0;
-        addView(dismissButton, dismissLayoutParams);
+
+        final LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        if (pills) {
+            addButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isOneUi() ? 16 : 15);
+            dismissButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.isOneUi() ? 16 : 15);
+            buttons.addView(dismissButton, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 4, 0));
+            buttons.addView(addButton, LayoutHelper.createLinear(0, 44, 1f, 4, 0, 0, 0));
+        } else {
+            addButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            addButton.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(18), 0);
+            dismissButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            dismissButton.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+            buttons.addView(addButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0, 0, 12, 0));
+            buttons.addView(dismissButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44));
+        }
+        addView(buttons, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP, rtl ? end : textStart, BUTTONS_TOP, rtl ? textStart : end, 0));
     }
 
     public void setData(LongSparseArray<TLRPC.User> users, TLRPC.TL_chatInviteImporter importer, boolean isNeedDivider) {
@@ -129,14 +136,14 @@ public class MemberRequestCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(107), MeasureSpec.EXACTLY));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(BUTTONS_TOP + 44 + (MaktubSkin.current() == MaktubSkin.DEFAULT ? 12 : 14)), MeasureSpec.EXACTLY));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (isNeedDivider) {
-            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(72), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(72) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, textStart, Theme.dividerPaint);
         }
     }
 

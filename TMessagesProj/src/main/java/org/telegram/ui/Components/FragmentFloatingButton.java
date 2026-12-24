@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -144,6 +146,27 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         imageView.setImageResource(drawable);
     }
 
+    private boolean maktubStyle;
+
+    /** The new-chat button of the main screen: larger than Telegram's in the One UI and HyperOS skins, white in One UI. */
+    public void setMaktubStyle() {
+        maktubStyle = true;
+        themedBackground = null;
+        themedIconColorSet = false;
+        setTranslationZ(dp(MaktubSkin.isHyperOs() ? 6 : 3));
+        if (MaktubSkin.isHyperOs() && android.os.Build.VERSION.SDK_INT >= 28) {
+            setOutlineSpotShadowColor(MaktubTokens.color(MaktubTokens.FILL));
+            setOutlineAmbientShadowColor(MaktubTokens.color(MaktubTokens.FILL));
+        }
+        updateColors();
+    }
+
+    public static FrameLayout.LayoutParams createMaktubLayoutParams() {
+        final int size = MaktubSkin.current() == MaktubSkin.DEFAULT ? 48 : 56;
+        final int side = MaktubSkin.isOneUi() ? 16 : 20;
+        return LayoutHelper.createFrame(size, size, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, side, 0, side, 14);
+    }
+
     private GlassSourceColor iBlur3SourceColor;
     private BlurredBackgroundDrawable iBlur3Background;
     private BlurredBackgroundColorProviderThemed iBlur3ColorProviderTabs;
@@ -190,15 +213,17 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
             }
         } else {
-            final int iconColor = Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            final boolean onNav = maktubStyle && MaktubSkin.isOneUi();
+            final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final int iconColor = onNav ? MaktubTokens.color(MaktubTokens.TERTIARY, dark) : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
             progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
-            final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
+            final int color = onNav ? MaktubTokens.color(MaktubTokens.NAV, dark) : Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+            final int pressedColor = onNav ? MaktubTokens.color(MaktubTokens.FIELD, dark) : Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
             if (recolorBackground) {
                 if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                     themedBackgroundColor = color;
@@ -210,7 +235,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(maktubStyle && MaktubSkin.current() != MaktubSkin.DEFAULT ? 56 : 48), color, pressedColor));
             }
         }
     }

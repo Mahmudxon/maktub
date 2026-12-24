@@ -38,6 +38,7 @@ import androidx.annotation.StringRes;
 
 import org.telegram.utils.localization.Localization;
 import org.telegram.localization.LocalizationUtils;
+import org.telegram.ui.maktub.MaktubBranding;
 import org.telegram.messenger.time.FastDateFormat;
 import org.telegram.tgnet.Vector;
 import org.telegram.ui.Components.TypefaceSpan;
@@ -687,6 +688,15 @@ public class LocaleController {
         languages.add(localeInfo);
         languagesDict.put(localeInfo.shortName, localeInfo);
 
+        localeInfo = new LocaleInfo();
+        localeInfo.name = "Oʻzbekcha";
+        localeInfo.nameEnglish = "Uzbek";
+        localeInfo.shortName = localeInfo.pluralLangCode = "uz";
+        localeInfo.pathToFile = null;
+        localeInfo.builtIn = true;
+        languages.add(localeInfo);
+        languagesDict.put(localeInfo.shortName, localeInfo);
+
         loadOtherLanguages();
         if (remoteLanguages.isEmpty()) {
             AndroidUtilities.runOnUIThread(() -> loadRemoteLanguages(UserConfig.selectedAccount));
@@ -1085,6 +1095,7 @@ public class LocaleController {
                     saveOtherLanguages();
                 }
 
+                MaktubBranding.apply(stringMap);
                 localizationExternal = new Localization.Builder()
                     .addLocalization(stringMap)
                     .build();
@@ -1384,6 +1395,7 @@ public class LocaleController {
                 if (hasBase) {
                     localeValues.putAll(getLocaleFileStrings(localeInfo.getPathToFile()));
                 }
+                MaktubBranding.apply(localeValues);
                 localizationExternal = new Localization.Builder()
                     .addLocalization(localeValues)
                     .build();
@@ -3186,6 +3198,7 @@ public class LocaleController {
                         editor.putString("language", localeInfo.getKey());
                         editor.commit();
 
+                        MaktubBranding.apply(valuesToSet);
                         localizationExternal = new Localization.Builder()
                             .addLocalization(valuesToSet)
                             .build();

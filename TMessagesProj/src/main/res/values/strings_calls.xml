@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubCallsAll">All</string>
+    <string name="MaktubCallsMissed">Missed</string>
+    <string name="MaktubCallsMissedCount_one">%1$d missed</string>
+    <string name="MaktubCallsMissedCount_other">%1$d missed</string>
+    <string name="MaktubCallsNoMissed">No missed calls</string>
+    <string name="MaktubCallIncoming">Incoming</string>
+    <string name="MaktubCallOutgoing">Outgoing</string>
+    <string name="MaktubCallMissed">Missed</string>
+    <string name="MaktubCallCancelled">Cancelled</string>
+    <string name="MaktubYesterday">Yesterday</string>
+    <string name="MaktubCallVideo">Video</string>
+    <string name="MaktubCallAdd">Add</string>
+    <string name="MaktubCallMinimize">Minimise</string>
+    <string name="MaktubCallEncrypted">Encrypted</string>
+</resources>

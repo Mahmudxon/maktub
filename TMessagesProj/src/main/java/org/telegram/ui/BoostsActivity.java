@@ -68,6 +68,7 @@ import org.telegram.ui.Components.Premium.boosts.cells.statistics.GiveawayCell;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScrollSlidingTextTabStrip;
 import org.telegram.ui.Stars.StarsIntroActivity;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -405,8 +406,12 @@ public class BoostsActivity extends GradientHeaderActivity implements Notificati
             items.add(new ItemInternal(LINK_VIEW_TYPE, boostsStatus.boost_url));
             if (MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get() && ChatObject.hasAdminRights(currentChat)) {
                 items.add(new ItemInternal(DIVIDER_TEXT_VIEW_TYPE, LocaleController.getString(isChannel() ? R.string.BoostingShareThisLink : R.string.BoostingShareThisLinkGroup)));
-                items.add(new ItemInternal(SHOW_BOOST_BY_GIFTS, true));
-                items.add(new ItemInternal(DIVIDER_TEXT_VIEW_TYPE, LocaleController.getString(isChannel() ? R.string.BoostingGetMoreBoosts2 : R.string.BoostingGetMoreBoostsGroup)));
+                if (OfficialAppNote.needed()) {
+                    items.add(new ItemInternal(DIVIDER_TEXT_VIEW_TYPE, LocaleController.getString(R.string.MaktubPurchaseGiveaway)));
+                } else {
+                    items.add(new ItemInternal(SHOW_BOOST_BY_GIFTS, true));
+                    items.add(new ItemInternal(DIVIDER_TEXT_VIEW_TYPE, LocaleController.getString(isChannel() ? R.string.BoostingGetMoreBoosts2 : R.string.BoostingGetMoreBoostsGroup)));
+                }
             } else {
                 items.add(new ItemInternal(DIVIDER_TEXT_VIEW_TYPE, ""));
             }
@@ -748,7 +753,7 @@ public class BoostsActivity extends GradientHeaderActivity implements Notificati
                 LinearLayout linearLayout = new LinearLayout(getContext());
                 linearLayout.setOrientation(LinearLayout.HORIZONTAL);
                 linearLayout.addView(buttonView1, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, 0));
-                if (MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get() && ChatObject.hasAdminRights(currentChat)) {
+                if (!OfficialAppNote.needed() && MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get() && ChatObject.hasAdminRights(currentChat)) {
                     linearLayout.addView(buttonView2, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, 0));
                 }
                 linearLayout.addView(buttonView3, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, 0));

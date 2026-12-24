@@ -8,6 +8,7 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.maktub.MaktubTokens;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -103,6 +104,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.ui.maktub.MaktubTheme;
 import org.telegram.ui.Cells.BaseCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AudioVisualizerDrawable;
@@ -3688,6 +3690,7 @@ public class Theme {
         currentColors = new SparseIntArray();
 
         SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        MaktubTheme.dropSavedThemes(themeConfig, MessagesController.getGlobalMainSettings());
 
         ThemeInfo themeInfo = new ThemeInfo();
         themeInfo.name = "Blue";
@@ -3760,8 +3763,7 @@ public class Theme {
                 new int[]    {                            50,                            50,                            58,                            47,                            46,                            50,                            49,                            46,                            51,                            50,                            49,                            34,                            54,                            50,                            40 }
                 );
         sortAccents(themeInfo);
-        themes.add(themeInfo);
-        themesDict.put("Arctic Blue", themeInfo);
+        themesDict.put("Arctic Blue", themeInfo); // not in the list: Maktub offers its own two themes only
 
         themeInfo = new ThemeInfo();
         themeInfo.name = "Day";
@@ -3784,8 +3786,7 @@ public class Theme {
                 new int[]    {          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0 }
                 );
         sortAccents(themeInfo);
-        themes.add(themeInfo);
-        themesDict.put("Day", themeInfo);
+        themesDict.put("Day", themeInfo); // not in the list: Maktub offers its own two themes only
 
         themeInfo = new ThemeInfo();
         themeInfo.name = "Night";
@@ -3808,8 +3809,7 @@ public class Theme {
                 new int[]    {                            34,                            47,                            52,                            48,                            54,                            50,                            37,                            56,                            48,                            49,                            40,                            64,                            38,                            48 }
                 );
         sortAccents(themeInfo);
-        themes.add(themeInfo);
-        themesDict.put("Night", themeInfo);
+        themesDict.put("Night", themeInfo); // not in the list: Maktub offers its own two themes only
 
         String themesString = themeConfig.getString("themes2", null);
 
@@ -4050,7 +4050,7 @@ public class Theme {
                 oldEditorNew.commit();
             }
 
-            selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
+            selectedAutoNightType = preferences.getInt("selectedAutoNightType", AUTO_NIGHT_TYPE_SYSTEM);
             autoNightScheduleByLocation = preferences.getBoolean("autoNightScheduleByLocation", false);
             autoNightBrighnessThreshold = preferences.getFloat("autoNightBrighnessThreshold", 0.25f);
             autoNightDayStartTime = preferences.getInt("autoNightDayStartTime", 22 * 60);
@@ -5349,61 +5349,8 @@ public class Theme {
         return null;
     }
 
+    /** Maktub installs no themes: a theme file is an ordinary document. Kept for Telegram's callers. */
     public static ThemeInfo applyThemeFile(File file, String themeName, TLRPC.TL_theme theme, boolean temporary) {
-        try {
-            if (!themeName.toLowerCase().endsWith(".attheme")) {
-                themeName += ".attheme";
-            }
-            if (temporary) {
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.goingToPreviewTheme);
-                ThemeInfo themeInfo = new ThemeInfo();
-                themeInfo.name = themeName;
-                themeInfo.info = theme;
-                themeInfo.pathToFile = file.getAbsolutePath();
-                themeInfo.account = UserConfig.selectedAccount;
-                applyThemeTemporary(themeInfo, false);
-                return themeInfo;
-            } else {
-                String key;
-                File finalFile;
-                if (theme != null) {
-                    key = "remote" + theme.id;
-                    finalFile = new File(ApplicationLoader.getFilesDirFixed(), key + ".attheme");
-                } else {
-                    key = themeName;
-                    finalFile = new File(ApplicationLoader.getFilesDirFixed(), key);
-                }
-                if (!AndroidUtilities.copyFile(file, finalFile)) {
-                    applyPreviousTheme();
-                    return null;
-                }
-
-                previousTheme = null;
-                hasPreviousTheme = false;
-                isApplyingAccent = false;
-
-                ThemeInfo themeInfo = themesDict.get(key);
-                if (themeInfo == null) {
-                    themeInfo = new ThemeInfo();
-                    themeInfo.name = themeName;
-                    themeInfo.account = UserConfig.selectedAccount;
-                    themes.add(themeInfo);
-                    otherThemes.add(themeInfo);
-                    sortThemes();
-                } else {
-                    themesDict.remove(key);
-                }
-                themeInfo.info = theme;
-                themeInfo.pathToFile = finalFile.getAbsolutePath();
-                themesDict.put(themeInfo.getKey(), themeInfo);
-                saveOtherThemes(true);
-
-                applyTheme(themeInfo, true, true, false);
-                return themeInfo;
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
         return null;
     }
 
@@ -5430,10 +5377,65 @@ public class Theme {
     /** bumped by every theme apply: a background apply that finishes after a newer apply must not overwrite it */
     private static int applyThemeGeneration;
 
+    /**
+     * Maktub has a day and a night theme and nothing else: any other theme becomes ours of the same brightness, and any
+     * accent the default one. Every apply goes through here.
+     */
+    private static ThemeInfo ownTheme(ThemeInfo themeInfo) {
+        final ThemeInfo day = themesDict.get("Blue");
+        final ThemeInfo night = themesDict.get("Dark Blue");
+        ThemeInfo own = themeInfo;
+        if (own != day && own != night) {
+            boolean dark = false;
+            try {
+                dark = own.isDark();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            own = dark ? night : day;
+        }
+        final int accentId = own == day ? DEFALT_THEME_ACCENT_ID : 0;
+        if (own.currentAccentId != accentId) {
+            own.setCurrentAccentId(accentId);
+        }
+        return own;
+    }
+
+    public static final int THEME_MODE_SYSTEM = 0;
+    public static final int THEME_MODE_DAY = 1;
+    public static final int THEME_MODE_NIGHT = 2;
+
+    public static int getThemeMode() {
+        if (selectedAutoNightType == AUTO_NIGHT_TYPE_SYSTEM) {
+            return THEME_MODE_SYSTEM;
+        }
+        return getActiveTheme().isDark() ? THEME_MODE_NIGHT : THEME_MODE_DAY;
+    }
+
+    /** The user's only choice of theme; the new colors spread from {@code from}. */
+    public static void setThemeMode(int mode, View from) {
+        final ThemeInfo day = themesDict.get("Blue");
+        final ThemeInfo night = themesDict.get("Dark Blue");
+        final boolean system = mode == THEME_MODE_SYSTEM;
+        selectedAutoNightType = system ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE;
+        currentDayTheme = mode == THEME_MODE_NIGHT ? night : day;
+        currentNightTheme = night;
+        MessagesController.getGlobalMainSettings().edit().putString("theme", currentDayTheme.getKey()).apply();
+        saveAutoNightThemeConfig();
+        cancelAutoNightThemeCallbacks();
+        final boolean dark = system ? needSwitchToTheme() == 2 : mode == THEME_MODE_NIGHT;
+        isInNigthMode = system && dark;
+        final ThemeInfo target = dark ? night : day;
+        if (currentTheme != target) {
+            switchThemeWithReveal(target, system, -1, from);
+        }
+    }
+
     private static void applyTheme(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme) {
         if (themeInfo == null) {
             return;
         }
+        themeInfo = ownTheme(themeInfo);
         applyThemeGeneration++;
         ThemeEditorView editorView = ThemeEditorView.getInstance();
         if (editorView != null) {
@@ -5555,13 +5557,14 @@ public class Theme {
         }
     }
 
-    private static void applyThemeInBackground(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme, Runnable onDone) {
-        if (themeInfo == null) {
+    private static void applyThemeInBackground(ThemeInfo theme, boolean save, boolean removeWallpaperOverride, final boolean nightTheme, Runnable onDone) {
+        if (theme == null) {
             if (onDone != null) {
                 onDone.run();
             }
             return;
         }
+        final ThemeInfo themeInfo = ownTheme(theme);
         ThemeEditorView editorView = ThemeEditorView.getInstance();
         if (editorView != null) {
             editorView.destroy();
@@ -5886,6 +5889,9 @@ public class Theme {
         ThemeAccent accent = currentTheme.getAccent(false);
         if (accent != null) {
             gradientIcons = accent.fillAccentColors(currentColorsNoAccent, colors);
+            if ("Dark Blue".equals(currentTheme.name) && isHome(accent)) {
+                MaktubTheme.applyNight(colors);
+            }
         }
         applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
@@ -6298,6 +6304,7 @@ public class Theme {
     };
 
     public static void setCurrentNightTheme(ThemeInfo theme) {
+        theme = themesDict.get("Dark Blue");
         boolean apply = currentTheme == currentNightTheme;
         currentNightTheme = theme;
         if (apply) {
@@ -6668,209 +6675,11 @@ public class Theme {
     }
 
     public static void checkCurrentRemoteTheme(boolean force) {
-        if (loadingCurrentTheme != 0 || !force && Math.abs(System.currentTimeMillis() / 1000 - lastLoadingCurrentThemeTime) < 60 * 60) {
-            return;
-        }
-        for (int a = 0; a < 2; a++) {
-            ThemeInfo themeInfo = a == 0 ? currentDayTheme : currentNightTheme;
-            if (themeInfo == null || !UserConfig.getInstance(themeInfo.account).isClientActivated()) {
-                continue;
-            }
-            ThemeAccent accent = themeInfo.getAccent(false);
-            TLRPC.TL_theme info;
-            int account;
-            if (themeInfo.info != null) {
-                info = themeInfo.info;
-                account = themeInfo.account;
-            } else if (accent != null && accent.info != null) {
-                info = accent.info;
-                account = UserConfig.selectedAccount;
-            } else {
-                continue;
-            }
-            if (info == null || info.document == null) {
-                continue;
-            }
-
-            loadingCurrentTheme++;
-            TL_account.getTheme req = new TL_account.getTheme();
-            req.document_id = info.document.id;
-            req.format = "android";
-            TLRPC.TL_inputTheme inputTheme = new TLRPC.TL_inputTheme();
-            inputTheme.access_hash = info.access_hash;
-            inputTheme.id = info.id;
-            req.theme = inputTheme;
-            ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                loadingCurrentTheme--;
-                boolean changed = false;
-                if (response instanceof TLRPC.TL_theme) {
-                    TLRPC.TL_theme theme = (TLRPC.TL_theme) response;
-                    TLRPC.ThemeSettings settings = null;
-                    if (theme.settings.size() > 0) {
-                        settings = theme.settings.get(0);
-                    }
-                    if (accent != null && settings != null) {
-                        if (!ThemeInfo.accentEquals(accent, settings)) {
-                            ThemeInfo.fillAccentValues(accent, settings);
-                            if (currentTheme == themeInfo && currentTheme.currentAccentId == accent.id) {
-                                refreshThemeColors();
-                                createChatResources(ApplicationLoader.applicationContext, false);
-                                switchThemeWithReveal(currentTheme, currentNightTheme == currentTheme, -1, null);
-                            }
-                            changed = true;
-                        }
-                        accent.patternMotion = settings.wallpaper != null && settings.wallpaper.settings != null && settings.wallpaper.settings.motion;
-                    } else if (theme.document != null && theme.document.id != info.document.id) {
-                        if (accent != null) {
-                            accent.info = theme;
-                        } else {
-                            themeInfo.info = theme;
-                            themeInfo.loadThemeDocument();
-                        }
-                        changed = true;
-                    }
-                }
-                if (loadingCurrentTheme == 0) {
-                    lastLoadingCurrentThemeTime = (int) (System.currentTimeMillis() / 1000);
-                    saveOtherThemes(changed);
-                }
-            }));
-        }
+        // there are no cloud themes in Maktub
     }
 
     public static void loadRemoteThemes(final int currentAccount, boolean force) {
-        if (loadingRemoteThemes[currentAccount] || !force && Math.abs(System.currentTimeMillis() / 1000 - lastLoadingThemesTime[currentAccount]) < 60 * 60 || !UserConfig.getInstance(currentAccount).isClientActivated()) {
-            return;
-        }
-        loadingRemoteThemes[currentAccount] = true;
-        TL_account.getThemes req = new TL_account.getThemes();
-        req.format = "android";
-        if (!MediaDataController.getInstance(currentAccount).defaultEmojiThemes.isEmpty()) {
-            req.hash = remoteThemesHash[currentAccount];
-        }
-        if (BuildVars.LOGS_ENABLED) {
-            Log.i("theme", "loading remote themes, hash " + req.hash);
-        }
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            loadingRemoteThemes[currentAccount] = false;
-            if (response instanceof TL_account.TL_themes) {
-                TL_account.TL_themes res = (TL_account.TL_themes) response;
-                remoteThemesHash[currentAccount] = res.hash;
-                lastLoadingThemesTime[currentAccount] = (int) (System.currentTimeMillis() / 1000);
-                ArrayList<TLRPC.TL_theme> emojiPreviewThemes = new ArrayList<>();
-                ArrayList<Object> oldServerThemes = new ArrayList<>();
-                for (int a = 0, N = themes.size(); a < N; a++) {
-                    ThemeInfo info = themes.get(a);
-                    if (info.info != null && info.account == currentAccount) {
-                        oldServerThemes.add(info);
-                    } else if (info.themeAccents != null) {
-                        for (int b = 0; b < info.themeAccents.size(); b++) {
-                            ThemeAccent accent = info.themeAccents.get(b);
-                            if (accent.info != null && accent.account == currentAccount) {
-                                oldServerThemes.add(accent);
-                            }
-                        }
-                    }
-                }
-                boolean added = false;
-                for (int a = 0, N = res.themes.size(); a < N; a++) {
-                    TLRPC.TL_theme t = res.themes.get(a);
-                    if (!(t instanceof TLRPC.TL_theme)) {
-                        continue;
-                    }
-                    TLRPC.TL_theme theme = t;
-                    if (theme.isDefault) {
-                        emojiPreviewThemes.add(theme);
-                    }
-                    if (theme.settings != null && theme.settings.size() > 0) {
-                        for (int i = 0; i < theme.settings.size(); i++) {
-                            TLRPC.ThemeSettings settings = theme.settings.get(i);
-                            if (settings != null) {
-                                String key = getBaseThemeKey(settings);
-                                if (key == null) {
-                                    continue;
-                                }
-                                ThemeInfo info = themesDict.get(key);
-                                if (info == null || info.themeAccents == null) {
-                                    continue;
-                                }
-                                ThemeAccent accent = info.accentsByThemeId.get(theme.id);
-                                if (accent != null) {
-                                    if (!ThemeInfo.accentEquals(accent, settings)) {
-                                        ThemeInfo.fillAccentValues(accent, settings);
-                                        added = true;
-                                        if (currentTheme == info && currentTheme.currentAccentId == accent.id) {
-                                            refreshThemeColors();
-                                            switchThemeWithReveal(currentTheme, currentNightTheme == currentTheme, -1, null);
-                                        }
-                                    }
-                                    accent.patternMotion = settings.wallpaper != null && settings.wallpaper.settings != null && settings.wallpaper.settings.motion;
-                                    oldServerThemes.remove(accent);
-                                } else {
-                                    accent = info.createNewAccent(theme, currentAccount, false, i);
-                                    if (!TextUtils.isEmpty(accent.patternSlug)) {
-                                    }
-                                }
-                                accent.isDefault = theme.isDefault;
-                            }
-                        }
-                    } else {
-                        String key = "remote" + theme.id;
-                        ThemeInfo info = themesDict.get(key);
-                        if (info == null) {
-                            info = new ThemeInfo();
-                            info.account = currentAccount;
-                            info.pathToFile = new File(ApplicationLoader.getFilesDirFixed(), key + ".attheme").getAbsolutePath();
-                            themes.add(info);
-                            otherThemes.add(info);
-                            added = true;
-                        } else {
-                            oldServerThemes.remove(info);
-                        }
-                        info.name = theme.title;
-                        info.info = theme;
-                        themesDict.put(info.getKey(), info);
-                    }
-                }
-                for (int a = 0, N = oldServerThemes.size(); a < N; a++) {
-                    Object object = oldServerThemes.get(a);
-                    if (object instanceof ThemeInfo) {
-                        ThemeInfo info = (ThemeInfo) object;
-                        info.removeObservers();
-                        otherThemes.remove(info);
-                        themesDict.remove(info.name);
-                        if (info.overrideWallpaper != null) {
-                            info.overrideWallpaper.delete();
-                        }
-                        themes.remove(info);
-                        File file = new File(info.pathToFile);
-                        file.delete();
-                        boolean isNightTheme = false;
-                        if (currentDayTheme == info) {
-                            currentDayTheme = defaultTheme;
-                        } else if (currentNightTheme == info) {
-                            currentNightTheme = themesDict.get("Dark Blue");
-                            isNightTheme = true;
-                        }
-                        if (currentTheme == info) {
-                            applyTheme(isNightTheme ? currentNightTheme : currentDayTheme, true, false, isNightTheme);
-                        }
-                    } else if (object instanceof ThemeAccent) {
-                        ThemeAccent accent = (ThemeAccent) object;
-                        if (deleteThemeAccent(accent.parentTheme, accent, false) && currentTheme == accent.parentTheme) {
-                            Theme.refreshThemeColors();
-                            switchThemeWithReveal(currentTheme, currentNightTheme == currentTheme, -1, null);
-                        }
-                    }
-                }
-                saveOtherThemes(true);
-                sortThemes();
-                if (added) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.themeListUpdated);
-                }
-                MediaDataController.getInstance(currentAccount).generateEmojiPreviewThemes(emojiPreviewThemes, currentAccount);
-            }
-        }));
+        // there are no cloud themes in Maktub
     }
 
     public static String getBaseThemeKey(TLRPC.ThemeSettings settings) {
@@ -7379,7 +7188,7 @@ public class Theme {
     public static void createCommonResources(Context context) {
         if (dividerPaint == null) {
             dividerPaint = new Paint();
-            dividerPaint.setStrokeWidth(1);
+            dividerPaint.setStrokeWidth(org.telegram.ui.maktub.MaktubTokens.rowDividers() ? AndroidUtilities.dp(1) : 1);
 
             dividerExtraPaint = new Paint();
             dividerExtraPaint.setStrokeWidth(1);
@@ -7537,7 +7346,7 @@ public class Theme {
         }
 
         dialogs_countTextPaint.setTextSize(dp(12));
-        dialogs_countTextPaint2.setTextSize(dp(13));
+        dialogs_countTextPaint2.setTextSize(dp(12));
     }
 
     public static void createDialogsResources(Context context) {
@@ -7638,10 +7447,10 @@ public class Theme {
         }
 
         dialogs_messageNamePaint.setTextSize(dp(14));
-        dialogs_timePaint.setTextSize(dp(12));
-        dialogs_timePaintBold.setTextSize(dp(12));
+        dialogs_timePaint.setTextSize(dp(MaktubTokens.textTime()));
+        dialogs_timePaintBold.setTextSize(dp(MaktubTokens.textTime()));
         dialogs_timePaintBold.setTypeface(AndroidUtilities.bold());
-        dialogs_timePaintBoldAccent.setTextSize(dp(12));
+        dialogs_timePaintBoldAccent.setTextSize(dp(MaktubTokens.textTime()));
         dialogs_timePaintBoldAccent.setTypeface(AndroidUtilities.bold());
         dialogs_archiveTextPaint.setTextSize(dp(13));
         dialogs_archiveTextPaintSmall.setTextSize(dp(11));
@@ -8812,7 +8621,7 @@ public class Theme {
                 } else if (key == key_chat_serviceBackgroundSelected) {
                     return serviceSelectedMessageColor;
                 }
-                return getDefaultColor(key);
+                return getMaktubDayColor(key);
             }
         }
         int index = currentColors.indexOfKey(key);
@@ -8842,6 +8651,21 @@ public class Theme {
             color |= 0xff000000;
         }
         return color;
+    }
+
+    /** The default day theme: Maktub's palette first, Telegram's default where it has no color of its own. */
+    private static int getMaktubDayColor(int key) {
+        final SparseIntArray colors = MaktubTheme.day();
+        for (int k = key; k >= 0; k = fallbackKeys.get(k, -1)) {
+            final int index = colors.indexOfKey(k);
+            if (index >= 0) {
+                return colors.valueAt(index);
+            }
+            if (defaultColors[k] != 0) {
+                break;
+            }
+        }
+        return MaktubTheme.dayFallback(getDefaultColor(key));
     }
 
     private static boolean isMyMessagesBubbles(int key) {

@@ -8,6 +8,7 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.Cells.HeaderCell;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
@@ -552,7 +553,9 @@ public class ThemeDescription {
                 }
             }
         } else if ((changeFlags & FLAG_CELLBACKGROUNDCOLOR) != 0) {
-            child.setBackgroundColor(color);
+            if (!(child instanceof HeaderCell) || child.getBackground() != null) { // a header between the cards lies on the page
+                child.setBackgroundColor(color);
+            }
         } else if ((changeFlags & FLAG_TEXTCOLOR) != 0) {
             if (child instanceof TextView) {
                 ((TextView) child).setTextColor(color);

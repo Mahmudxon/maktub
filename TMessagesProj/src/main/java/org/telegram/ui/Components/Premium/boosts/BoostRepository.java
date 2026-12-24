@@ -34,6 +34,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PaymentFormActivity;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -107,6 +108,11 @@ public class BoostRepository {
     }
 
     public static void payGiftCode(List<TLObject> users, TLRPC.TL_premiumGiftCodeOption option, TLRPC.Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
+        if (OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(baseFragment == null ? null : baseFragment.getParentActivity(), R.string.MaktubPurchaseGiftPremium, baseFragment == null ? null : baseFragment.getResourceProvider());
+            onError.run(null);
+            return;
+        }
         invalidateGiftOptionsToCache(UserConfig.selectedAccount);
         if (!isGoogleBillingAvailable()) {
             payGiftCodeByInvoice(users, option, chat, message, baseFragment, onSuccess, onError);
@@ -335,6 +341,11 @@ public class BoostRepository {
                                    TLRPC.Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
                                    boolean winnersVisible, boolean withAdditionPrize, String prizeDesc,
                                    Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
+        if (OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(baseFragment == null ? null : baseFragment.getParentActivity(), R.string.MaktubPurchaseGiveaway, baseFragment == null ? null : baseFragment.getResourceProvider());
+            onError.run(null);
+            return;
+        }
         if (!isGoogleBillingAvailable()) {
             payGiveAwayByInvoice(chats, selectedCountries, option, chat, date, onlyNewSubscribers, baseFragment, winnersVisible, withAdditionPrize, prizeDesc, onSuccess, onError);
         } else {
@@ -504,7 +515,8 @@ public class BoostRepository {
     }
 
     public static List<TLRPC.TL_premiumGiftCodeOption> filterGiftOptionsByBilling(List<TLRPC.TL_premiumGiftCodeOption> list) {
-        if (BoostRepository.isGoogleBillingAvailable()) {
+        // nothing is bought in the store here: the options paid with owned Stars must stay in the list
+        if (!OfficialAppNote.needed() && BoostRepository.isGoogleBillingAvailable()) {
             List<TLRPC.TL_premiumGiftCodeOption> result = new ArrayList<>();
             for (TLRPC.TL_premiumGiftCodeOption item : list) {
                 boolean isAvailableInGoogleStore = item.store_product != null;

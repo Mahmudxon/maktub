@@ -35,11 +35,12 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.HeaderCell;
-import org.telegram.ui.Cells.ManageChatTextCell;
 import org.telegram.ui.Cells.ManageChatUserCell;
 import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.maktub.settings.SettingsIcons;
+import org.telegram.ui.maktub.settings.SettingsRows;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.EmptyTextProgressView;
 import org.telegram.ui.Components.ItemOptions;
@@ -433,18 +434,16 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                     view = new TextInfoPrivacyCell(mContext);
                     break;
                 case 2:
-                    view = new ManageChatTextCell(mContext);
+                    view = new TextCell(mContext);
                     break;
                 case 3:
                 default:
-                    HeaderCell headerCell = new HeaderCell(mContext, Theme.key_windowBackgroundWhiteBlueHeader, 21, 11, false);
-                    headerCell.setHeight(43);
-                    view = headerCell;
+                    view = new HeaderCell(mContext);
                     break;
                 case 4:
                     TextCell textCell = new TextCell(parent.getContext());
-                    textCell.setText(LocaleController.getString(R.string.NotificationsDeleteAllException), false);
-                    textCell.setColors(-1, Theme.key_text_RedRegular);
+                    textCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                    SettingsRows.text(textCell, LocaleController.getString(R.string.NotificationsDeleteAllException), SettingsIcons.DELETE, false);
                     view = textCell;
                     break;
             }
@@ -509,12 +508,12 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                     }
                     break;
                 case 2:
-                    ManageChatTextCell actionCell = (ManageChatTextCell) holder.itemView;
+                    TextCell actionCell = (TextCell) holder.itemView;
                     actionCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
                     if (currentType == TYPE_BLOCKED) {
-                        actionCell.setText(LocaleController.getString(R.string.BlockUser), null, R.drawable.msg_contact_add, false);
+                        SettingsRows.text(actionCell, LocaleController.getString(R.string.BlockUser), SettingsIcons.BLOCK_USER, false);
                     } else {
-                        actionCell.setText(LocaleController.getString(R.string.PrivacyAddAnException), null, R.drawable.msg_contact_add, uidArray.size() > 0);
+                        SettingsRows.text(actionCell, LocaleController.getString(R.string.PrivacyAddAnException), SettingsIcons.INVITES, uidArray.size() > 0);
                     }
                     break;
                 case 3:
@@ -554,7 +553,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
 
 
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{ManageChatUserCell.class, ManageChatTextCell.class, HeaderCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{ManageChatUserCell.class, TextCell.class, HeaderCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
 
 //        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
 

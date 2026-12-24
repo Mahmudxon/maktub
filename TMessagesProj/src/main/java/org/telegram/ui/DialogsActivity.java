@@ -8,6 +8,15 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.maktub.tablet.MaktubTablet;
+import org.telegram.ui.maktub.MaktubLargeTitle;
+import org.telegram.ui.maktub.search.MaktubSearchBar;
+import org.telegram.ui.maktub.MaktubPreview;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubListCard;
+import org.telegram.ui.maktub.MaktubHeaderView;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -217,6 +226,7 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.StealthModeAlert;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Wallet.WalletActivity;
+import org.telegram.ui.maktub.MaktubTabsView;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
@@ -272,6 +282,7 @@ import org.telegram.ui.community.CommunityPendingRequestsActivity;
 import org.telegram.ui.community.CommunityUtils;
 import org.telegram.ui.community.cells.CommunityRequestsCell;
 import org.telegram.utils.glass.GlassEngine;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -291,11 +302,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private static final boolean TMP_DISABLE_TOPICS_TWO_COLUMNS = false;
 
-    public static final int MAIN_TABS_HEIGHT = 56;
+    public static final int MAIN_TABS_HEIGHT = MaktubTabsView.HEIGHT;
     public static final int MAIN_TABS_MARGIN = 8;
     public static final int MAIN_TABS_HEIGHT_WITH_MARGINS = MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN * 2;
     public static final int FILTER_TABS_HEIGHT = 36;
-    public static final int SEARCH_TABS_HEIGHT = 36 + 7 + 7;
+    public static final int SEARCH_TABS_HEIGHT = (MaktubSkin.current() == MaktubSkin.DEFAULT ? 52 : 48) + 7 + 7;
     public static final int SEARCH_FIELD_HEIGHT = 48;
 
     private static final int ANIMATOR_ID_SEARCH_VISIBLE = 1;
@@ -867,7 +878,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 h += storiesHeight * (1f - searchAnimationProgress) * (1f - rightSlidingProgress) * (1f - progressToActionMode);
             }
             h += storiesOverscroll;
-            h += dp(SEARCH_FIELD_HEIGHT) * (1f - progressToActionMode) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
+            h += searchRowHeight() * (1f - progressToActionMode) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
 
             return (int) h;
         }
@@ -946,6 +957,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            canvas.drawColor(getPageColor());
             glassEngine.invalidate();
             if (invalidateScrollY && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment()) && progressToActionMode == 0) {
                 invalidateScrollY = false;
@@ -1006,7 +1018,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             float storiesAlpha = 1f;
             if (whiteActionBar) {
                 if (searchAnimationProgress == 1f) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    actionBarSearchPaint.setColor(getPageColor());
                 } else if (searchAnimationProgress == 0) {
                     if (fragmentSearchField != null) {
                         fragmentSearchField.setTranslationY(scrollYOffset + getSearchFieldAdditionOffset());
@@ -1017,7 +1029,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint);
                 }
                 if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    actionBarSearchPaint.setColor(getPageColor());
                     if (searchIsShowed || !searchWasFullyShowed) {
                     } else {
                         blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
@@ -1029,7 +1041,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             } else if (!inPreviewMode) {
                 if (progressToActionMode > 0) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    actionBarSearchPaint.setColor(getPageColor());
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint);
                 } else {
@@ -1040,8 +1052,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             tabsYOffset = 0;
             storiesYOffset = 0;
             tabsYOffset -= Math.min(
-                dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(SEARCH_FIELD_HEIGHT) + scrollYOffset,
-                progressToActionMode * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(SEARCH_FIELD_HEIGHT))
+                dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight() + scrollYOffset,
+                progressToActionMode * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight())
             );
             storiesYOffset = tabsYOffset;
             if ((rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
@@ -1056,7 +1068,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     tabsYOffset -= (1f - animatorFilterTabsVisible.getFloatValue()) * filterTabsView.getMeasuredHeight();
                 }
                 if (fragmentSearchField != null) {
-                    fragmentSearchField.setTranslationY(lerp(scrollYOffset + tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0), rightSlidingProgress) + getSearchFieldAdditionOffset());
+                    fragmentSearchField.setTranslationY(lerp(scrollYOffset + tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) - archiveTitleHeight(), rightSlidingProgress) + getSearchFieldAdditionOffset());
                 }
                 float rightFragmentOffset = 0;
                 if (rightFragmentTransitionInProgress) {
@@ -1067,7 +1079,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (hasStories) {
                     addH += dp(DialogStoriesCell.HEIGHT_IN_DP);
                 }
-                addH += dp(SEARCH_FIELD_HEIGHT);
+                addH += searchRowHeight();
                 addH *= rightSlidingDialogContainer.openedProgress;
 
                 viewPages[0].setTranslationY(rightFragmentOffset - addH);
@@ -1075,7 +1087,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (fragmentSearchField != null) {
                     fragmentSearchField.setTranslationY(lerp(
                         scrollYOffset + tabsYOffset + storiesOverscroll - dp(4),
-                        -dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),
+                        -dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)) - archiveTitleHeight(),
                         searchAnimationProgress
                     ));
                 }
@@ -1115,12 +1127,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             if (!hasMainTabs && communityId == 0) {
-                AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
+                AndroidUtilities.drawNavigationBarProtection(canvas, this, getPageColor(), navigationBarHeight);
             }
             wasDrawn = true;
         }
 
         private boolean wasPortrait;
+        private int measuredStatusBarHeight = -1;
 
         @Override
         protected void onMeasure(final int widthMeasureSpec, final int heightMeasureSpec) {
@@ -1130,6 +1143,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             setMeasuredDimension(widthSize, heightSize);
 
+            if (measuredStatusBarHeight != AndroidUtilities.statusBarHeight) {
+                // the insets of a turned or unfolded device come after the first measure: the same specs, another height
+                measuredStatusBarHeight = AndroidUtilities.statusBarHeight;
+                actionBar.forceLayout();
+                if (viewPages != null) {
+                    for (ViewPage page : viewPages) {
+                        if (page != null) {
+                            page.forceLayout();
+                            page.listView.forceLayout();
+                        }
+                    }
+                }
+            }
+            if (archiveTitle != null) {
+                archiveTitle.place((actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + ActionBar.getCurrentActionBarHeight());
+            }
+            if (maktubHeader != null) {
+                maktubHeader.setTopInset(actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+            }
             if (doneItem != null) {
                 LayoutParams layoutParams = (LayoutParams) doneItem.getLayoutParams();
                 layoutParams.topMargin = actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
@@ -1161,7 +1193,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (hasStories) {
                             h += dp(DialogStoriesCell.HEIGHT_IN_DP);
                         }
-                        h += dp(SEARCH_FIELD_HEIGHT);
+                        h += searchRowHeight();
                     }
                     h += actionModeAdditionalHeight;
                     if (actionBarColorAnimator == null) {
@@ -1275,10 +1307,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (child == fragmentSearchField || child == searchTabsAndFiltersLayout || child == dialogStoriesCell) {
                     childTop = actionBar.getMeasuredHeight();
                     if (child != fragmentSearchField && child != dialogStoriesCell && child != searchTabsAndFiltersLayout) {
-                        childTop += dp(SEARCH_FIELD_HEIGHT);
+                        childTop += searchRowHeight();
                     }
                     //if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment() && (child == searchTabsView || child == filtersView)) {
-                    //    childTop -= dp(SEARCH_FIELD_HEIGHT);
+                    //    childTop -= searchRowHeight();
                     //}
                     if (hasStories && child == fragmentSearchField) {
                         childTop += dp(DialogStoriesCell.HEIGHT_IN_DP);
@@ -1290,8 +1322,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         // childTop -= dp(4);
                     }
                     if (child == fragmentSearchField) {
-                        childTop += dp(2);
+                        childTop += dp(2) + archiveTitleHeight();
                     }
+                } else if (child == maktubSearchBar) {
+                    childTop = actionBar.getMeasuredHeight() - child.getMeasuredHeight();
                 } else if (child == searchViewPager) {
                     childTop = -dp(ADDITIONAL_LIST_HEIGHT_DP);
                 } else if (child instanceof DatabaseMigrationHint) {
@@ -1300,7 +1334,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     childTop = 0;
                 } else if (child == topPanelLayout || child == topBubblesFadeView || child == filterTabsView) {
                     childTop += actionBar.getMeasuredHeight();
-                    childTop += dp(SEARCH_FIELD_HEIGHT);
+                    childTop += searchRowHeight();
                 } else if (dialogStoriesCell != null && dialogStoriesCell.getPremiumHint() == child) {
                     continue;
                 }
@@ -1604,8 +1638,129 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private boolean railMode;
+    private boolean splitMode;
+
+    /** On a tablet the main tabs, and but for HyperOS the new chat button, are on the rail beside the list. */
+    public void setRailMode(boolean rail, boolean split) {
+        railMode = rail;
+        splitMode = split;
+        additionNavigationBarHeight = rail || !hasMainTabs ? 0 : dp(MAIN_TABS_HEIGHT_WITH_MARGINS);
+        additionFloatingButtonOffset = rail || !hasMainTabs ? 0 : dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN);
+        if (fragmentView == null) {
+            return;
+        }
+        if (maktubHeader != null) {
+            maktubHeader.setRailMode(rail);
+            maktubHeader.setCompact(split);
+            setScrollY(0);
+        }
+        if (filterTabsView != null) {
+            filterTabsView.setOnSheet(rail);
+        }
+        updateFloatingButtonOffset();
+        updateFloatingButtonVisibility(false);
+        checkUi_chatListViewPaddingsBottom();
+        actionBarDefaultPaint.setColor(getPageColor());
+        if (topBubblesFadeView != null) {
+            topBubblesFadeView.setColor(getPageColor());
+        }
+        fragmentView.invalidate();
+    }
+
+    public void openNewChat() {
+        if (floatingButton3 != null) {
+            floatingButton3.callOnClick();
+        }
+    }
+
+    private MaktubHeaderView maktubHeader;
+    private MaktubSearchBar maktubSearchBar;
+
+    /** The main search has its field in the place of the action bar, One UI at the bottom of the screen over the keyboard. */
+    private float getMainSearchFieldTop() {
+        final int height = fragmentSearchField.getMeasuredHeight();
+        if (MaktubSkin.isOneUi() && fragmentView != null) {
+            return fragmentView.getMeasuredHeight() - Math.max(navigationBarHeight, windowInsetsStateHolder.getAnimatedMaxBottomInset()) - dp(10) - height;
+        }
+        return actionBar.getMeasuredHeight() - (ActionBar.getCurrentActionBarHeight() + height) / 2f;
+    }
+
+    private void openSearchFromHeader() {
+        showSearch(true, false, true);
+        fragmentSearchFieldWatcher.toggleSearch(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            fragmentSearchField.editText.requestFocus();
+            AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+        }, 100);
+    }
+
+    /** The part between the action bar and the folder tabs that scrolls away: the search field, or the large title of the main screen. */
+    private int searchRowHeight() {
+        if (!hasMainTabs) {
+            return dp(SEARCH_FIELD_HEIGHT) + archiveTitleHeight();
+        }
+        // the stories already take the place of the large title
+        return hasStories ? 0 : maktubHeader != null ? maktubHeader.getLargeTitleHeight() : splitMode ? 0 : dp(MaktubHeaderView.EXPANDED_EXTRA);
+    }
+
+    /** The screen shows its chats as a card or a sheet on the page color. */
+    private int getPageColor() {
+        return MaktubTokens.color(railMode && !MaktubSkin.isOneUi() ? MaktubTokens.SHEET : MaktubTokens.PAGE, resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark());
+    }
+
+    private int filterTabsHeight() {
+        return dp(FilterTabsView.getSegmentHeightDp());
+    }
+
+    public void updateMaktubHeader() {
+        if (maktubHeader != null) {
+            maktubHeader.update();
+        }
+    }
+
+    /** HyperOS: the archive has a large title between the header and the search field, except under stories and beside a chat. */
+    private MaktubLargeTitle archiveTitle;
+
+    private int archiveTitleHeight() {
+        return archiveTitle == null || hasStories || MaktubTablet.isSplit() ? 0 : archiveTitle.getExtra();
+    }
+
+    /** 0: the large title of the archive is open, 1: only the header is left. */
+    private float archiveTitleProgress() {
+        final int height = archiveTitleHeight();
+        return height == 0 ? 1f : MathUtils.clamp(-scrollYOffset / height, 0f, 1f);
+    }
+
+    private void checkUi_archiveTitle() {
+        if (archiveTitle == null) {
+            return;
+        }
+        archiveTitle.setProgress(archiveTitleProgress());
+        archiveTitle.setAlpha(archiveTitle.getAlpha() * (1f - animatorSearchVisible.getFloatValue()) * (1f - progressToActionMode) * (1f - getRightSlidingProgress()));
+    }
+
+    private void checkUi_maktubHeader() {
+        checkUi_archiveTitle();
+        if (maktubHeader == null) {
+            return;
+        }
+        final int row = searchRowHeight();
+        maktubHeader.setProgress(row == 0 ? 1f : -scrollYOffset / row);
+        maktubHeader.setHeaderAlpha((1f - animatorSearchVisible.getFloatValue()) * (1f - progressToActionMode)
+            * (1f - getRightSlidingProgress()) * (1f - animatorDoneButtonVisible.getFloatValue()));
+    }
+
     private float getSearchFieldAdditionOffset() {
         return -lerp(dp(4), dp(SEARCH_FIELD_HEIGHT), animatorSearchVisible.getFloatValue());
+    }
+
+    private float getSmallTitleAlpha() {
+        if (archiveTitle != null && !actionBar.isTitleOverlayShown()) {
+            // the header of the opened topics has its own title in this place
+            return Math.max(MaktubLargeTitle.getSmallTitleAlpha(archiveTitleProgress()), getRightSlidingProgress());
+        }
+        return maktubHeader != null ? maktubHeader.getSmallTitleAlpha() : 1f;
     }
 
     private void updateStoriesViewAlpha(float alpha) {
@@ -1657,7 +1812,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(s);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(s);
 
-            final float titleAlpha = containersAlpha * (1f - progressToActionMode);
+            final float titleAlpha = containersAlpha * (1f - progressToActionMode) * getSmallTitleAlpha();
             actionBar.getTitlesContainer().setAlpha(titleAlpha);
             actionBar.getTitlesContainer().setVisibility(titleAlpha > 0 ? View.VISIBLE : View.INVISIBLE);
             actionBar.getAdditionalSubTitleOverlayContainer().setAlpha(titleAlpha);
@@ -1670,7 +1825,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(1f);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(1f);
 
-            final float titleAlpha = 1f - progressToActionMode;
+            final float titleAlpha = (1f - progressToActionMode) * getSmallTitleAlpha();
             actionBar.getTitlesContainer().setAlpha(titleAlpha);
             actionBar.getTitlesContainer().setVisibility(titleAlpha > 0 ? View.VISIBLE : View.INVISIBLE);
             actionBar.getAdditionalSubTitleOverlayContainer().setAlpha(titleAlpha);
@@ -1702,6 +1857,36 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean animateSwitchingSelector;
         UserListPoller poller;
         public int additionalPadding;
+
+        private MaktubListCard maktubCard;
+
+        void setMaktubCard(MaktubListCard card) {
+            maktubCard = card;
+            addItemDecoration(card);
+        }
+
+        private void drawMaktubCard(Canvas canvas) {
+            final boolean archiveHidden = parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN;
+            float top = getChildCount() == 0 ? getPaddingTop() : -dp(100);
+            float bottom = 0;
+            boolean endless = MaktubSkin.current() == MaktubSkin.DEFAULT;
+            for (int i = 0; i < getChildCount(); i++) {
+                final View child = getChildAt(i);
+                final int position = getChildLayoutPosition(child);
+                if (position == 0) {
+                    top = archiveHidden ? Math.min(getPaddingTop(), child.getY() + child.getMeasuredHeight()) : child.getY();
+                } else if (position == 1 && archiveHidden) {
+                    top = Math.min(getPaddingTop(), child.getY());
+                }
+                if (!(child instanceof DialogsAdapter.LastEmptyView)) {
+                    bottom = Math.max(bottom, child.getY() + child.getMeasuredHeight());
+                }
+            }
+            if (endless || getChildCount() == 0) {
+                bottom = getMeasuredHeight();
+            }
+            maktubCard.drawAndClip(canvas, top, bottom, getMeasuredWidth());
+        }
 
         public DialogsRecyclerView(Context context, ViewPage page) {
             super(context);
@@ -1780,6 +1965,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            final int cardSave = canvas.save();
+            if (maktubCard != null) {
+                drawMaktubCard(canvas);
+            }
+            dispatchDrawInternal(canvas);
+            canvas.restoreToCount(cardSave);
+        }
+
+        private void dispatchDrawInternal(Canvas canvas) {
             canvas.save();
             if (rightFragmentOpenedProgress > 0) {
                 canvas.clipRect(0, 0, AndroidUtilities.lerp(getMeasuredWidth(), dp(RightSlidingDialogContainer.getRightPaddingSize()), rightFragmentOpenedProgress), getMeasuredHeight());
@@ -2055,14 +2249,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 t += dp(DialogStoriesCell.HEIGHT_IN_DP);
             }
             if (!actionModeFullyShowed) {
-                t += dp(SEARCH_FIELD_HEIGHT);
+                t += searchRowHeight();
             }
             additionalPadding = 0;
 
             final float filterTabsVisibility = getFilterTabsVisibilityFactor(false);
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
 
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+            final float filterTabsHeight = filterTabsHeight() + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
             t += (int) (filterTabsHeight * filterTabsVisibility);
             additionalPadding += (int) (filterTabsHeight * filterTabsVisibility);
 
@@ -2072,8 +2266,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 additionalPadding += h;
             }
 
-            t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
-            additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            if (!hasMainTabs) {
+                t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+                additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            }
 
             final int b = calculateListViewPaddingBottom();
             if (t != topPadding || b != getPaddingBottom()) {
@@ -3109,6 +3305,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        if (MaktubPreview.active) {
+            title = null;
+        }
         super.setTitleOverlayText(title, titleId, action);
         if (actionBar != null && selectAnimatedEmojiDialog != null && selectAnimatedEmojiDialog.getContentView() instanceof SelectAnimatedEmojiDialog) {
             SimpleTextView textView = actionBar.getTitleTextView();
@@ -3116,6 +3315,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (dialogStoriesCell != null) {
             dialogStoriesCell.setTitleOverlayText(title, titleId);
+        }
+        if (maktubHeader != null) {
+            maktubHeader.setStatus(title != null ? getString(titleId) : null);
         }
     }
 
@@ -3142,12 +3344,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         menu.setTranslationX(-dp(5));
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
-            showSearch(true, false, true);
-            fragmentSearchFieldWatcher.toggleSearch(true);
-            AndroidUtilities.runOnUIThread(() -> {
-                fragmentSearchField.editText.requestFocus();
-                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
-            }, 100);
+            openSearchFromHeader();
 
             /*
             AnimatorSet animatorSet = new AnimatorSet();
@@ -3211,8 +3408,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 return super.dispatchTouchEvent(ev);
             }
+
+            @Override
+            public void setTranslationY(float translationY) {
+                super.setTranslationY(hasMainTabs ? getMainSearchFieldTop() - getTop() : translationY);
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                if (hasMainTabs) {
+                    setTranslationY(0);
+                }
+            }
         };
         fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));
+        if (hasMainTabs) {
+            fragmentSearchField.setSkinStyle();
+        }
         fragmentSearchField.setPivotX(0);
         fragmentSearchField.setPivotY(0);
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
@@ -3224,7 +3437,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             fragmentSearchField.updateColors();
         }
 
-        fragmentSearchField.setCloseButtonOnClickListener(() -> {
+        final Runnable closeSearch = () -> {
             if (searchViewPager != null && searchViewPager.actionModeShowing()) {
                 searchViewPager.hideActionMode();
                 return;
@@ -3234,7 +3447,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             AndroidUtilities.hideKeyboard(fragmentSearchField.editText);
             fragmentSearchField.editText.clearFocus();
             fragmentSearchFieldWatcher.toggleSearch(false);
-        });
+        };
+        fragmentSearchField.setCloseButtonOnClickListener(closeSearch);
+        maktubSearchBar = hasMainTabs && MaktubSkin.current() != MaktubSkin.DEFAULT ? new MaktubSearchBar(context, resourceProvider, closeSearch) : null;
         fragmentSearchField.editText.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
                 fragmentSearchFieldWatcher.toggleSearch(true);
@@ -3363,7 +3578,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
-        if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+        if (hasMainTabs) {
+            menu.addView(new View(context), LayoutHelper.createLinear(MaktubHeaderView.ACTIONS_WIDTH, LayoutHelper.MATCH_PARENT)); // under the buttons of MaktubHeaderView
+        } else if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             optionsItem.setOnClickListener(v -> {
@@ -3420,13 +3637,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 actionBar.setTitle(getString(R.string.SelectChat));
             }
-            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+            ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, getResourceProvider());
         } else {
             if (searchString != null || folderId != 0 || communityId != 0) {
                 actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
             }
             if (folderId != 0) {
                 actionBar.setTitle(getString(R.string.ArchivedChats));
+                ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, getResourceProvider());
             } else if (communityId != 0) {
                 actionBar.setTitle(DialogObject.getName(community));
                 actionBar.setAdditionalTextLeft(dp(28));
@@ -3438,8 +3656,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
-                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
+                logoDrawable = MaktubHeaderView.createWordmark();
+                logoDrawable.setBounds(0, 0, logoDrawable.getIntrinsicWidth(), logoDrawable.getIntrinsicHeight());
                 // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
@@ -4026,6 +4244,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             };
+            viewPage.listView.setMaktubCard(new MaktubListCard(resourceProvider));
             viewPage.listView.setVerticalScrollBarEnabled(true);
             viewPage.listView.setInstantClick(true);
             viewPage.layoutManager = new LinearLayoutManager(context) {
@@ -4144,13 +4363,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 }
                                 int canScrollDy = -(view.getTop() - pTop) + viewsH;
                                 if (!rightSlidingDialogContainer.hasFragment() && !(actionBar != null && actionBar.isActionModeShowed())) {
-                                    canScrollDy -= dp(SEARCH_FIELD_HEIGHT);
+                                    canScrollDy -= searchRowHeight();
                                 }
                                 if (hasStories && (viewPage.scroller.isRunning() || dialogStoriesCell.isExpanded()) && !rightSlidingDialogContainer.hasFragment() && !fixScrollYAfterArchiveOpened) {
                                     canScrollDy += dp(DialogStoriesCell.HEIGHT_IN_DP);
                                 }
                                 if ((viewPage.scroller.isRunning() || dialogStoriesCell.isExpanded()) && !rightSlidingDialogContainer.hasFragment() && !fixScrollYAfterArchiveOpened && !(actionBar != null && actionBar.isActionModeShowed())) {
-                                    canScrollDy += dp(SEARCH_FIELD_HEIGHT);
+                                    canScrollDy += searchRowHeight();
                                 }
                                 int positiveDy = Math.abs(dy);
                                 if (canScrollDy < positiveDy) {
@@ -4511,7 +4730,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (applyScrollY) {
                             int maxScrollYOffset = getMaxScrollYOffset();
                             if (!(filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && animatorFilterTabsVisible.getValue())) {
-                                maxScrollYOffset = dp(SEARCH_FIELD_HEIGHT);
+                                maxScrollYOffset = searchRowHeight();
                             }
                             if (newTranslation < -maxScrollYOffset) {
                                 newTranslation = -maxScrollYOffset;
@@ -4638,19 +4857,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
-        topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        topBubblesFadeView.setColor(getPageColor());
         contentView.addView(topBubblesFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP));
 
         searchViewPagerIndex = contentView.getChildCount();
 
-        searchTabsAndFiltersLayout = new SearchTabsAndFiltersLayout(getContext());
-        contentView.addView(searchTabsAndFiltersLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SEARCH_TABS_HEIGHT, Gravity.TOP, 4, 0, 4, 0));
+        searchTabsAndFiltersLayout = new SearchTabsAndFiltersLayout(getContext(), resourceProvider);
+        contentView.addView(searchTabsAndFiltersLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SEARCH_TABS_HEIGHT, Gravity.TOP, MaktubTokens.pageMargin(), 0, MaktubTokens.pageMargin(), 0));
 
-        BlurredBackgroundDrawable searchTabsViewBackground = iBlur3FactoryLiquidGlass.create(searchTabsAndFiltersLayout, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
-        searchTabsViewBackground.setRadius(dp(18));
-        searchTabsViewBackground.setPadding(dp(6.666f));
         searchTabsAndFiltersLayout.setPadding(0, dp(7), 0, dp(7));
-        searchTabsAndFiltersLayout.setBlurredBackground(searchTabsViewBackground);
 
         filtersView = new FiltersView(getParentActivity(), null);
         filtersView.setPadding(0, dp(3), 0, dp(3));
@@ -4668,7 +4883,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
-        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        contentView.addView(floatingButton3, hasMainTabs ? FragmentFloatingButton.createMaktubLayoutParams() : FragmentFloatingButton.createDefaultLayoutParams());
+        if (hasMainTabs) {
+            floatingButton3.setMaktubStyle();
+        }
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -5077,11 +5295,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
-            filterTabsViewBackground.setRadius(dp(18));
-            filterTabsViewBackground.setPadding(dp(6.666f));
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            filterTabsView.setBlurredBackground(filterTabsViewBackground);
+            filterTabsView.setSegmentStyle();
+            filterTabsView.setOnSheet(railMode);
+            final int filterTabsMargin = MaktubTokens.pageMargin();
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5095,7 +5311,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     fragmentView.invalidate();
                 }
             });
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, filterTabsMargin, 0, filterTabsMargin, 0));
         }
 
         if (fragmentSearchField != null) {
@@ -5271,13 +5487,58 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         //if (!onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) {
             final FrameLayout.LayoutParams layoutParams = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
             contentView.addView(actionBar, layoutParams);
+            maktubHeader = null;
+            archiveTitle = !isArchive() || hasMainTabs || inPreviewMode ? null
+                : MaktubLargeTitle.createSeparate(context, getString(R.string.ArchivedChats), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+            if (archiveTitle != null) {
+                contentView.addView(archiveTitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+            }
+            if (hasMainTabs) {
+                maktubHeader = new MaktubHeaderView(context, currentAccount, resourceProvider, new MaktubHeaderView.Delegate() {
+                    @Override
+                    public void onSearchClick() {
+                        openSearchFromHeader();
+                    }
+
+                    @Override
+                    public void onAvatarClick() {
+                        if (mainTabsActivityController != null) {
+                            mainTabsActivityController.openSettingsTab();
+                        }
+                    }
+
+                    @Override
+                    public boolean onAvatarLongClick(View avatar) {
+                        getContactsController().loadGlobalPrivacySetting();
+                        showItemOptions();
+                        return true;
+                    }
+                });
+                maktubHeader.setRailMode(railMode);
+                maktubHeader.setCompact(splitMode);
+                contentView.addView(maktubHeader, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+            }
         //}
         if (!onlySelect) {
             animatedStatusView = new AnimatedStatusView(context, 20, 60);
             contentView.addView(animatedStatusView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP));
         }
         if (fragmentSearchField != null) {
-            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
+            if (hasMainTabs) {
+                final FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MaktubSkin.isHyperOs() ? 54 : 64, Gravity.TOP, MaktubTokens.pageMargin() - 4, 0, MaktubTokens.pageMargin() - 4, 0);
+                if (maktubSearchBar != null) {
+                    contentView.addView(maktubSearchBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+                    if (maktubSearchBar.getEndWidth() > 0) {
+                        final int end = maktubSearchBar.getEndWidth();
+                        lp.leftMargin = LocaleController.isRTL ? end : lp.leftMargin;
+                        lp.rightMargin = LocaleController.isRTL ? lp.rightMargin : end;
+                    }
+                    maktubSearchBar.setVisibleProgress(0);
+                }
+                contentView.addView(fragmentSearchField, lp);
+            } else {
+                contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
+            }
         }
 
 
@@ -5320,7 +5581,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(blurredView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
 
-        actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        actionBarDefaultPaint.setColor(getPageColor());
         /*
         if (inPreviewMode) {
             final TLRPC.User currentUser = getUserConfig().getCurrentUser();
@@ -5333,7 +5594,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 40, 0));
             floatingButton3.imageView.setVisibility(View.INVISIBLE);
             actionBar.setOccupyStatusBar(false);
-            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+            ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, getResourceProvider());
             if (fragmentContextViewWrapper != null) {
                 AndroidUtilities.removeFromParent(fragmentContextViewWrapper);
             }
@@ -5509,13 +5770,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 if (folderId != 0 || communityId != 0) {
-                    actionBarDefaultPaint.setColor(
-                            ColorUtils.blendARGB(
-                                    getThemedColor(Theme.key_windowBackgroundWhite),
-                                    getThemedColor(Theme.key_windowBackgroundWhite),
-                                    progress
-                            )
-                    );
+                    actionBarDefaultPaint.setColor(getPageColor());
                 }
 
                 if (transitionPage != null) {
@@ -5663,7 +5918,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 if (actionBarHeightNoSearch < scrollY && scrollY < actionBarHeight) {
-                    int h = dp(SEARCH_FIELD_HEIGHT);
+                    int h = searchRowHeight();
                     int s = scrollY - actionBarHeightNoSearch;
                     if (s < h / 2) {
                         viewPage.scroller.smoothScrollBy(-s);
@@ -5701,9 +5956,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private int getMaxScrollYOffset() {
         if (hasStories) {
-            return dp(DialogStoriesCell.HEIGHT_IN_DP) + dp(SEARCH_FIELD_HEIGHT);
+            return dp(DialogStoriesCell.HEIGHT_IN_DP) + searchRowHeight();
         } else {
-            return dp(SEARCH_FIELD_HEIGHT);
+            return searchRowHeight();
         }
     }
 
@@ -5751,6 +6006,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumRestoreHintVisible() {
+        if (OfficialAppNote.needed()) return false;
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             return MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_RESTORE") && !getUserConfig().isPremium() && MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(false) != null;
         }
@@ -5758,6 +6014,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumChristmasHintVisible() {
+        if (OfficialAppNote.needed()) return false;
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             return MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_CHRISTMAS");
         }
@@ -5765,6 +6022,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumHintVisible() {
+        if (OfficialAppNote.needed()) return false;
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             if (MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_UPGRADE") && getUserConfig().isPremium() || MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_ANNUAL") && !getUserConfig().isPremium()) {
                 if (UserConfig.getInstance(currentAccount).isPremium() ? !BuildVars.useInvoiceBilling() && MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(true) != null : MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(false) != null) {
@@ -6509,6 +6767,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateContextViewPosition() {
+        checkUi_maktubHeader();
         float searchTabsHeight = 0;
         if (searchTabsAndFiltersLayout != null && searchTabsAndFiltersLayout.getVisibility() != View.GONE) {
             searchTabsHeight = searchTabsAndFiltersLayout.getMeasuredHeight();
@@ -6545,14 +6804,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             filterTabsView.setTranslationY(totalOffset - searchOffset);
             filtersTabVisibility = filterTabsView.getAlpha();
-            filtersTabHeight = (dp(36 + 7) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
+            filtersTabHeight = ((hasMainTabs ? filterTabsHeight() : dp(36 + 7)) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
             totalOffset += filtersTabHeight;
         }
 
         if (topPanelLayout != null) {
             topPanelLayout.setTranslationY(lerp(
                 totalOffset - searchOffset,
-                -dp(3) - (searchTabsView == null ? dp(44) : 0),
+                (searchTabsView == null ? dp(1) : dp(SEARCH_TABS_HEIGHT - 5)) - searchRowHeight(),
                 animatorSearchVisible.getFloatValue()));
             topPanelsVisibility = topPanelLayout.getMetadata().getTotalVisibility();
             topPanelsHeight = topPanelLayout.getAnimatedHeightWithPadding(0);
@@ -7187,7 +7446,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE ? filterTabsView.getMeasuredHeight() : 0) +
                     (topPanelLayout != null ? topPanelLayout.getHeight() : 0) +
                     (dialogStoriesCell != null && dialogStoriesCellVisible ? (int) ((1f - dialogStoriesCell.getCollapsedProgress()) * dp(DialogStoriesCell.HEIGHT_IN_DP)) : 0) +
-                    (dp(SEARCH_FIELD_HEIGHT))
+                    (searchRowHeight())
                 );
             }
 
@@ -7506,6 +7765,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (searchTabsView == null && searchViewPager != null && !onlyDialogsAdapter && communityId == 0) {
                 searchTabsView = searchViewPager.createTabsView(false, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE);
+                searchTabsView.setSegmentStyle();
                 searchTabsAndFiltersLayout.addView(searchTabsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
             } else if (searchTabsAndFiltersLayout != null && onlyDialogsAdapter && communityId == 0) {
                 AndroidUtilities.removeFromParent(searchTabsView);
@@ -7573,7 +7833,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchViewPager != null) {
                 animators.add(ObjectAnimator.ofFloat(searchViewPager, View.ALPHA, show ? 1.0f : 0.0f));
                 if (hasStories) {
-                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + dp(SEARCH_FIELD_HEIGHT);
+                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + searchRowHeight();
                     animators.add(ObjectAnimator.ofFloat(searchViewPager, SEARCH_TRANSLATION_Y, show ? translationY : 0, show ? 0 : translationY));
                 }
                 if (!budget) {
@@ -8861,7 +9121,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateFloatingButtonVisibility(boolean animated) {
-        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden || railMode && !MaktubSkin.isHyperOs());
 
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
@@ -8906,7 +9166,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setImageResource(R.drawable.floating_check);
             floatingButton3.setContentDescription(LocaleController.getString(R.string.Done));
         } else {
-            floatingButton3.setImageResource(R.drawable.filled_fab_compose_32);
+            if (hasMainTabs) {
+                floatingButton3.imageView.setImageDrawable(MaktubIcons.newChat());
+            } else {
+                floatingButton3.setImageResource(R.drawable.filled_fab_compose_32);
+            }
             floatingButton3.setContentDescription(LocaleController.getString(R.string.NewMessageTitle));
         }
     }
@@ -9054,7 +9318,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 viewPages[i].listView.cancelClickRunnables(true);
             }
         }
-        translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + SEARCH_FIELD_HEIGHT) + scrollYOffset);
+        translateListHeight = Math.max(0, (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight()) + scrollYOffset);
         float finalTranslateListHeight = translateListHeight;
         actionBarColorAnimator = ValueAnimator.ofFloat(progressToActionMode, 0);
         actionBarColorAnimator.addUpdateListener(valueAnimator -> {
@@ -9080,7 +9344,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 invalidateScrollY = true;
                 fixScrollYAfterArchiveOpened = true;
                 fragmentView.invalidate();
-                scrollAdditionalOffset = -(dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + SEARCH_FIELD_HEIGHT) - finalTranslateListHeight);
+                scrollAdditionalOffset = -((dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight()) - finalTranslateListHeight);
                 viewPages[0].setTranslationY(0);
                 for (int i = 0; i < viewPages.length; i++) {
                     if (viewPages[i] != null) {
@@ -10185,7 +10449,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 createActionMode(null);
             }
             AndroidUtilities.hideKeyboard(fragmentView.findFocus());
-            actionBar.setActionModeOverrideColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            actionBar.setActionModeOverrideColor(getPageColor());
             actionBar.showActionMode();
             if (getPinnedCount() > 1) {
                 if (viewPages != null) {
@@ -10220,7 +10484,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[i].listView.cancelClickRunnables(true);
                 }
             }
-            translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + SEARCH_FIELD_HEIGHT) + scrollYOffset);
+            translateListHeight = Math.max(0, (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight()) + scrollYOffset);
             if (translateListHeight != 0) {
                 actionModeAdditionalHeight = (int) translateListHeight;
                 fragmentView.requestLayout();
@@ -10247,7 +10511,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarColorAnimator = null;
                     actionModeAdditionalHeight = 0;
                     actionModeFullyShowed = true;
-                    scrollAdditionalOffset = dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + SEARCH_FIELD_HEIGHT) - finalTranslateListHeight;
+                    scrollAdditionalOffset = (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + searchRowHeight()) - finalTranslateListHeight;
                     viewPages[0].setTranslationY(0);
                     for (int i = 0; i < viewPages.length; i++) {
                         if (viewPages[i] != null) {
@@ -10727,6 +10991,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         } else if (id == NotificationCenter.dialogsUnreadCounterChanged) {
+            updateMaktubHeader();
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
                 filterTabsView.notifyTabCounterChanged(filterTabsView.getDefaultTabId());
             }
@@ -10778,6 +11043,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             updateStatus(UserConfig.getInstance(account).getCurrentUser(), true);
+            updateMaktubHeader();
         } else if (id == NotificationCenter.appDidLogout) {
             dialogsLoaded[currentAccount] = false;
         } else if (id == NotificationCenter.encryptedChatUpdated) {
@@ -12907,21 +13173,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 super.dispatchDraw(canvas);
                 if (searchTabsView != null || communityId != 0) {
-                    final int h = dp(36 + 7 + 7 + 4);
+                    final int h = dp(SEARCH_TABS_HEIGHT + 4);
                     final int t = actionBar.getMeasuredHeight()
                         + dp(ADDITIONAL_LIST_HEIGHT_DP)
                         - dp(2)
                         - (communityId != 0 ? h : 0)
                         + (topPanelLayout != null ? (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)) : 0);
 
-                    gradientDrawable.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.7f));
+                    gradientDrawable.setColor(Theme.multAlpha(getPageColor(), 0.7f));
                     gradientDrawable.setInsets(0, t, 0, 0);
                     gradientDrawable.setBounds(0, 0, getMeasuredWidth(), t + h);
                     gradientDrawable.draw(canvas);
                 }
 
                 if (navigationBarHeight > dp(32)) {
-                    gradientDrawable2.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.9f));
+                    gradientDrawable2.setColor(Theme.multAlpha(getPageColor(), 0.9f));
                     gradientDrawable2.setBounds(0, getMeasuredHeight() - navigationBarHeight, getMeasuredWidth(), getMeasuredHeight());
                     gradientDrawable2.draw(canvas);
                 }
@@ -13542,7 +13808,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showItemOptions() {
-        ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
+        ItemOptions io = ItemOptions.makeOptions(this, maktubHeader != null ? maktubHeader.getAvatarView() : optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
 
@@ -13712,7 +13978,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         io.show();
-        io.setTranslationY(-dp(64));
+        io.setTranslationY(maktubHeader != null ? 0 : -dp(64));
     }
 
     @Override
@@ -13922,10 +14188,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void checkUi_searchPagesPaddings(boolean doNotRequestLayout) {
         if (searchViewPager != null && actionBar != null) {
-            final int bottom = AndroidUtilities.navigationBarHeight;
+            final int bottom = AndroidUtilities.navigationBarHeight + (hasMainTabs && MaktubSkin.isOneUi() ? dp(56 + 28) : 0);
             final int top = dp(ADDITIONAL_LIST_HEIGHT_DP)
                 + (searchPagesHeaderHeight >= 0 ? searchPagesHeaderHeight : actionBar.getMeasuredHeight())
-                + (searchTabsView != null ? dp(50) : 0)
+                + (searchTabsView != null ? dp(SEARCH_TABS_HEIGHT) : 0)
                 + (topPanelLayout != null ? (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)) : 0);
 
             searchViewPager.setPagesPadding(top, bottom, doNotRequestLayout);
@@ -13970,7 +14236,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         final int maxScrollWithoutSearch = getMaxScrollYOffsetWithoutSearch();
-        final float alphaByScrollOffset = 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / dp(SEARCH_FIELD_HEIGHT), 0, 1);
+        final float alphaByScrollOffset = hasMainTabs ? 0f : 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch - archiveTitleHeight()) / dp(SEARCH_FIELD_HEIGHT), 0, 1);
 
         final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
@@ -13981,6 +14247,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         final float alpha = factor0 * factor1 * factor2;
 
+        if (maktubSearchBar != null) {
+            maktubSearchBar.setVisibleProgress(factor0 * factor1 * searchFieldVisible);
+        }
         fragmentSearchField.setAlpha(alpha);
         fragmentSearchField.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);
         animatorSearchButtonVisible.setValue(alpha <= 0.01f, true);
@@ -14055,7 +14324,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemSearchVisibility() {
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final float factor0 = isSupportSearch() && maktubHeader == null ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
@@ -14107,7 +14376,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final int mainTabTop = mainTabBottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
 
             final int actionBarHeight = actionBar.getMeasuredHeight()
-                + dp(DialogsActivity.SEARCH_FIELD_HEIGHT)
+                + searchRowHeight()
                 + dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)
                 + (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE ? filterTabsView.getMeasuredHeight() : 0)
                 + (topPanelLayout != null && topPanelLayout.getVisibility() == View.VISIBLE ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0)
@@ -14165,11 +14434,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void switchTheme(Theme.ThemeInfo themeInfo, boolean toDark) {
-        if (optionsItem == null) return;
+        final View anchor = maktubHeader != null ? maktubHeader.getAvatarView() : optionsItem;
+        if (anchor == null) return;
         int[] pos = new int[2];
-        optionsItem.getLocationInWindow(pos);
-        pos[0] += optionsItem.getIconView().getMeasuredWidth() / 2;
-        pos[1] += optionsItem.getIconView().getMeasuredHeight() / 2;
+        anchor.getLocationInWindow(pos);
+        pos[0] += anchor.getMeasuredWidth() / 2;
+        pos[1] += anchor.getMeasuredHeight() / 2;
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themeInfo, false, pos, -1, toDark, null, null, null, true);
     }
 
@@ -14191,6 +14461,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         checkUi_chatListViewPaddingsBottom();
         checkUi_fadeView();
+
+        if (hasMainTabs && fragmentSearchField != null) {
+            fragmentSearchField.setTranslationY(0);
+        }
 
         if (writeButton != null) {
             writeButton.setTranslationY(-windowInsetsStateHolder.getAnimatedMaxBottomInset());
@@ -14365,7 +14639,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onThemeColorsChanged() {
         try {
             super.onThemeColorsChanged();
-            actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            actionBarDefaultPaint.setColor(getPageColor());
             cellDelegateThemeColors();
             updateExtraThemeColors();
         } catch (Exception e) {
@@ -14392,7 +14666,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBar.setSearchTextColor(getThemedColor(Theme.key_actionBarDefaultArchivedSearchPlaceholder), true);
                 }
                 if (actionBar.isActionModeShowed()) {
-                    actionBar.setActionModeOverrideColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    actionBar.setActionModeOverrideColor(getPageColor());
                 }
                 // items colors are lerped by the search progress: re-apply them over the plain key bindings
                 updateSearchActionBarItemsColors();
@@ -14528,8 +14802,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (topPanelLayout != null) {
                         topPanelLayout.updateColors();
                     }
+                    if (archiveTitle != null) {
+                        archiveTitle.setColors(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                    }
+                    if (maktubHeader != null) {
+                        maktubHeader.updateColors();
+                    }
                     if (topBubblesFadeView != null) {
-                        topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                        topBubblesFadeView.setColor(getPageColor());
                     }
                     if (fragmentContextView != null) {
                         fragmentContextView.updateColors();
@@ -14555,6 +14835,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     // actionModeCloseView: colors are kept by its ThemeBind bindings
                     if (fragmentSearchField != null) {
                         fragmentSearchField.updateColors();
+                    }
+                    if (maktubSearchBar != null) {
+                        maktubSearchBar.updateColors();
                     }
     }
 

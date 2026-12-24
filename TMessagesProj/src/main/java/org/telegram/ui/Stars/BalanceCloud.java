@@ -23,6 +23,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 public class BalanceCloud extends LinearLayout implements NotificationCenter.NotificationCenterDelegate {
 
@@ -114,6 +115,8 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
                 LocaleController.formatString(R.string.GiftOnchainOfferBalance, "⭐️ " + amount), .85f, coloredImageSpansTon), true, dp(2), dp(.5f)));
             return;
         }
+        // "Get More Stars" is a purchase
+        textView2.setVisibility(OfficialAppNote.needed() && currency == AmountUtils.Currency.STARS ? GONE : VISIBLE);
         if (currency == AmountUtils.Currency.STARS) {
             textView1.setText(StarsIntroActivity.replaceStarsWithPlain(LocaleController.formatString(R.string.Gift2MessageStarsInfo, LocaleController.formatNumber(balance.asDecimal(), ',')), .60f));
 

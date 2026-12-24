@@ -1,46 +1,100 @@
-## Telegram messenger for Android
+# Maktub Messenger
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+**Maktub** is an unofficial Telegram client for Android. It is a fork of the [official Telegram source code](https://github.com/DrKLO/Telegram) and works with your existing Telegram account.
 
-## Creating your Telegram Application
+> Maktub is not made, endorsed or supported by Telegram.
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+[O‘zbekcha](#ozbekcha)
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+## What is different
 
-### API, Protocol documentation
+- **A design for each phone.** One UI style on Samsung, HyperOS style on Xiaomi and Huawei, and Maktub's own style on every other Android device, each with a day and a night theme.
+- **Feed.** One full-screen stream with stories of your contacts, posts of the channels you follow and posts of similar channels.
+  - Text posts are typeset to be read, and replies show the original post.
+  - Videos and audio play on their own; audio plays on a spinning disc.
+  - The order is new each time you open the Feed, and posts you have seen go to the end.
+  - A tap opens the post in its channel.
+- **Two themes only.** Telegram's custom themes and theme installation are removed.
+- **No purchases in the app.** Telegram Premium and Stars can be bought only in the official Telegram app. What you already own keeps working.
+- **Ads in the Feed.** Native ads from AdMob and Yandex can appear between Feed posts. Without ad ids in the build they are off.
 
-Telegram API manuals: https://core.telegram.org/api
+## Status
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+Maktub is in development, and there is no public release yet. It is based on Telegram for Android 13.4.6 (7421).
 
-### Compilation Guide
+## Build
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+You need Android Studio with Android SDK 36. The NDK versions used are 27.2.12479018 (app) and 28.2.13676358 (media module).
 
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
+1. Clone the repository with its submodules:
 
-1. Clone the Telegram source code with its submodules:
    ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
+   git clone --recursive --shallow-submodules https://github.com/Mahmudxon/maktub.git
    ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
+
+   If you forgot `--recursive`, run this inside the folder:
+
    ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
+   git submodule update --init --recursive --depth=1
    ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
 
-### Localization
+2. Get your own `api_id` and `api_hash` at [my.telegram.org](https://core.telegram.org/api/obtaining_api_id) and put them in `local.properties` in the project root. This file is not in git, so keep it that way:
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+   ```properties
+   TELEGRAM_API_ID=12345
+   TELEGRAM_API_HASH=your_api_hash
+   ```
+
+   Environment variables with the same names work too. The build stops with a message if they are missing.
+
+3. Build the debug app:
+
+   ```bash
+   sh ./gradlew :TMessagesProj_App:assembleAfatDebug
+   ```
+
+   The APK is written to `TMessagesProj_App/build/outputs/apk/afat/debug/app.apk`.
+
+### Optional settings in `local.properties`
+
+| Key | What it does |
+|---|---|
+| `maktub.abi` | Limits debug builds to one architecture, for example `arm64-v8a`, which makes them faster |
+| `ADS_ADMOB_APP_ID`, `ADS_ADMOB_NATIVE_ID` | AdMob ids for Feed ads. Ads stay off in release builds without the app id |
+| `ADS_YANDEX_NATIVE_ID` | Yandex native ad unit id |
+
+Debug builds use the public test ids of the ad networks.
+
+### Before you publish your own build
+
+The files below come from the official repository and are placeholders. Replace them with your own, and do not commit your keys or passwords:
+
+- `TMessagesProj/config/release.keystore`: a public dummy key. Anyone can sign an "update" with it.
+- `google-services.json`: needed for push notifications. Create a Firebase project for the package `uz.maktub.messenger` (and `uz.maktub.messenger.beta` for debug).
+- The Google Maps key in the manifests, and the Huawei files if you build that variant.
+
+## For developers
+
+Maktub's own code is mostly in:
+
+- `TMessagesProj/src/main/java/org/telegram/ui/maktub`: design system, Feed and redesigned screens
+- `TMessagesProj/src/main/java/org/telegram/messenger/ads`: Feed ads
+
+Telegram's documentation: [API](https://core.telegram.org/api), [MTProto](https://core.telegram.org/mtproto), [security guidelines](https://core.telegram.org/mtproto/security_guidelines).
+
+## License
+
+GNU General Public License v2, the same as the original. See [LICENSE](LICENSE). The original code belongs to Telegram and its contributors.
+
+---
+
+## O‘zbekcha
+
+**Maktub** — Android uchun norasmiy Telegram ilovasi. U [Telegram'ning rasmiy kodi](https://github.com/DrKLO/Telegram) asosida qilingan va mavjud Telegram akkauntingiz bilan ishlaydi. Telegram kompaniyasiga aloqasi yo‘q.
+
+- **Har bir telefonga o‘z dizayni:** Samsung'da One UI, Xiaomi va Huawei'da HyperOS, qolganlarida Maktub dizayni. Kunduzgi va tungi mavzu bor.
+- **Feed:** kontaktlaringizning hikoyalari, obuna bo‘lgan va ularga o‘xshash kanallarning postlari bitta lentada. Har kirganingizda tartib yangilanadi.
+- **Xaridlar:** Premium va Yulduzlarni faqat rasmiy Telegram ilovasida sotib olish mumkin.
+- **Reklama:** Feed postlari orasida reklama chiqishi mumkin.
+
+Ilova hali ishlab chiqilmoqda, ommaviy versiyasi chiqmagan. Yig‘ish tartibi yuqorida, [Build](#build) bo‘limida.

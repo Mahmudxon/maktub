@@ -155,6 +155,7 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.TwoStepVerificationSetupActivity;
 import org.telegram.ui.bots.BotWebViewSheet;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
@@ -2281,6 +2282,16 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         }
         button.setText(buttonText);
         layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+        if (own && OfficialAppNote.needed()) {
+            button.setVisibility(View.GONE);
+            final OfficialAppNote note = new OfficialAppNote(context, R.string.MaktubPurchaseGram, null) {
+                @Override
+                public void setTextColor(int color) {
+                    super.setTextColor(Color.WHITE); // the sheet is blue in every theme
+                }
+            };
+            layout.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+        }
         if (!own) {
             description.setVisibility(View.GONE);
             button.setVisibility(onSendMoney != null ? View.VISIBLE : View.GONE);

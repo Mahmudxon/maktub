@@ -17,6 +17,31 @@ repositories {
     google()
 }
 
+def maktubLocalProperties = new Properties()
+def maktubLocalFile = rootProject.file('local.properties')
+if (maktubLocalFile.exists()) {
+    maktubLocalFile.withInputStream { maktubLocalProperties.load(it) }
+}
+
+// "maktub.abi=arm64-v8a" in local.properties builds one ABI for faster local builds. Release builds always get all of them.
+def maktubReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') || it.toLowerCase().contains('bundle') || it.toLowerCase().contains('standalone') }
+def maktubLocalAbi = maktubReleaseBuild ? null : maktubLocalProperties.getProperty('maktub.abi')
+ext.maktubAbis = (maktubLocalAbi ? maktubLocalAbi.split(',').collect { it.trim() } : ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']) as String[]
+
+ext.telegramApi = { String name ->
+    def value = maktubLocalProperties.getProperty(name) ?: System.getenv(name)
+    if (!value) {
+        throw new GradleException("$name is missing. Add TELEGRAM_API_ID and TELEGRAM_API_HASH (from https://my.telegram.org) to ${maktubLocalFile}, or set them as environment variables.")
+    }
+    return value.trim()
+}
+
+// The google-services.json files in git belong to the official app, so they only count once they name our package.
+ext.hasGoogleServices = { Project p ->
+    def file = p.file('google-services.json')
+    return file.exists() && file.text.contains('"' + p.property('APP_PACKAGE') + '"')
+}
+
 // Strip JLatexMath fonts we don't ship (transitive AAR assets from
 // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
 // assets/org/scilab/forge/jlatexmath/fonts/). Has to live in the APK modules — a
@@ -27,6 +52,16 @@ repositories {
 //          licences/                          (~20 KB; pure license text files)
 subprojects {
     plugins.withId('com.android.application') {
+        // Yandex Mobile Ads (Feed ads); Maven Central has only older versions.
+        repositories {
+            maven {
+                url 'https://ads.maven.yandex.net/'
+                content {
+                    includeGroup 'com.yandex.android'
+                    includeGroupAndSubgroups 'com.yandex.ads'
+                }
+            }
+        }
         android {
             androidResources {
                 ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!optional:!licences:!*stmary*:!*eufb*'

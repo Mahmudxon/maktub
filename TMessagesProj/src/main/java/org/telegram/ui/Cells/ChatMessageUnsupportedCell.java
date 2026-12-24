@@ -11,6 +11,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -30,7 +31,7 @@ public class ChatMessageUnsupportedCell extends View implements Theme.Colorable 
         unsupportedBlockDrawable.setCallback(this);
         unsupportedBlockDrawable.setTitle(LocaleController.getString(R.string.UnsupportedMessageTitle));
         unsupportedBlockDrawable.setSubtitle(LocaleController.getString(R.string.UnsupportedMessageMessage));
-        unsupportedBlockDrawable.setButtonText(LocaleController.getString(R.string.UnsupportedUpdate));
+        unsupportedBlockDrawable.setButtonText(BuildVars.canOpenUpdate() ? LocaleController.getString(R.string.UnsupportedUpdate) : null);
         unsupportedBlockDrawable.setOnClickListener(() -> {
             if (delegate != null) {
                 delegate.didPressAppUpdateButton();

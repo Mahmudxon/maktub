@@ -69,6 +69,7 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.PremiumFeatureCell;
 import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 
@@ -241,9 +242,13 @@ public class PremiumPreviewBottomSheet extends BottomSheetWithRecyclerListView i
         AndroidUtilities.updateViewVisibilityAnimated(buttonDivider, true, 1f, false);
 
         if (!UserConfig.getInstance(currentAccount).isPremium() && needDefaultPremiumBtn()) {
-            buttonContainer.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, 16, 0, 16, 0));
+            if (OfficialAppNote.needed()) {
+                buttonContainer.addView(new OfficialAppNote(getContext(), R.string.MaktubPurchasePremium, resourcesProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 8, 10, 8, 10));
+            } else {
+                buttonContainer.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, 16, 0, 16, 0));
+            }
             ThemeBind.backgroundColor(buttonContainer, Theme.key_dialogBackground, resourcesProvider);
-            containerView.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 68, Gravity.BOTTOM));
+            containerView.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, OfficialAppNote.needed() ? LayoutHelper.WRAP_CONTENT : 68, Gravity.BOTTOM));
         }
     }
 
@@ -619,7 +624,12 @@ public class PremiumPreviewBottomSheet extends BottomSheetWithRecyclerListView i
                     view = new View(context) {
                         @Override
                         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(68), MeasureSpec.EXACTLY));
+                            int height = AndroidUtilities.dp(68);
+                            if (OfficialAppNote.needed() && buttonContainer != null && buttonContainer.getParent() != null) {
+                                buttonContainer.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                                height = Math.max(height, buttonContainer.getMeasuredHeight());
+                            }
+                            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                         }
                     };
                     break;

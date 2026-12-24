@@ -20,8 +20,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Paint;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -30,6 +28,7 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -74,7 +73,6 @@ import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -82,7 +80,6 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Adapters.ContactsAdapter;
 import org.telegram.ui.Adapters.SearchAdapter;
 import org.telegram.ui.Cells.GraySectionCell;
-import org.telegram.ui.Cells.LetterSectionCell;
 import org.telegram.ui.Cells.ProfileSearchCell;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.UserCell;
@@ -100,6 +97,14 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.StickerEmptyView;
 import org.telegram.ui.Components.inset.WindowAnimatedInsetsProvider;
+import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.EntryCards;
+import org.telegram.ui.maktub.entry.EntryListHeader;
+import org.telegram.ui.maktub.entry.EntrySearchField;
+import org.telegram.ui.maktub.entry.EntryStyle;
+import org.telegram.ui.maktub.entry.EntryTiles;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -123,7 +128,15 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private LinearLayoutManager layoutManager;
     private SearchAdapter searchListViewAdapter;
 
-    private SimpleActionBarMenuItem sortItem;
+    /** Inside another screen (block user picker), which has the header and drives the search through the hidden {@link #simpleActionBar}. */
+    private boolean embedded;
+    private EntryListHeader header;
+    private FrameLayout listLayout;
+    private View tilesView;
+    private EntrySearchField searchField;
+    private View bottomShade;
+    private boolean canSort;
+    private View sortItem;
     private boolean sortByName;
 
     private FragmentFloatingButton floatingButton;
@@ -167,9 +180,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private long permissionRequestTime;
 
     private final static int search_button = 0;
-    private final static int sort_button = 1;
 
-    private final static int delete = 100;
 
 
 
@@ -210,6 +221,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             needPhonebook = true;
         }
 
+        embedded = disableSections;
         if (!createSecretChat && !returnAsResult) {
             sortByName = SharedConfig.sortContactsByName;
         }
@@ -261,28 +273,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             simpleActionBar.setTitle(getString(R.string.Contacts));
         }
 
-        if (!hasMainTabs) {
-            simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-        }
-
-        final SimpleActionBarMenu actionMode = simpleActionBar.createActionMode();
-        actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(54), getString(R.string.Delete));
-        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    if (simpleActionBar.isActionModeShowed()) {
-                        hideActionMode();
-                    } else {
-                        finishFragment();
-                    }
-                } else if (id == delete) {
-                    performSelectedContactsDelete();
-                } else if (id == sort_button) {
-                    toggleSort();
-                }
-            }
-        });
+        simpleActionBar.setVisibility(View.GONE);
 
         final SimpleActionBarMenu menu = simpleActionBar.createMenu();
         searchItem = menu.addItem(search_button, R.drawable.outline_header_search);
@@ -290,58 +281,21 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         searchItem.setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
             public void onSearchExpand() {
-                searching = true;
-                checkUi_floatingButtonVisible();
+                onSearchOpened();
             }
 
             @Override
             public void onSearchCollapse() {
-                searchListViewAdapter.searchDialogs(null);
-                searchQuery = null;
-                searching = false;
-                searchWas = false;
-                listView.setAdapter(listViewAdapter);
-                listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
-                listViewAdapter.notifyDataSetChanged();
-                listView.setFastScrollVisible(true);
-                listView.setVerticalScrollBarEnabled(false);
-                checkUi_floatingButtonVisible();
+                onSearchClosed();
             }
 
             @Override
             public void onTextChanged(EditText editText) {
-                if (searchListViewAdapter == null) {
-                    return;
-                }
-                String text = editText.getText().toString();
-                searchQuery = text;
-                if (!text.isEmpty()) {
-                    searchWas = true;
-                    if (listView != null) {
-                        listView.setAdapter(searchListViewAdapter);
-                        listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_SIMPLE);
-                        searchListViewAdapter.notifyDataSetChanged();
-                        listView.setFastScrollVisible(false);
-                        listView.setVerticalScrollBarEnabled(true);
-                    }
-                    emptyView.showProgress(true, true);
-                    searchListViewAdapter.searchDialogs(text);
-                } else {
-                    searchWas = false;
-                    searchListViewAdapter.searchDialogs(null);
-                    if (listView != null) {
-                        listView.setAdapter(listViewAdapter);
-                        listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
-                        listView.setFastScrollVisible(true);
-                        listView.setVerticalScrollBarEnabled(false);
-                    }
-                }
+                onSearchText(editText.getText().toString());
             }
         });
-        if (!createSecretChat && !returnAsResult) {
-            sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
-            sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));
-        }
+        canSort = !createSecretChat && !returnAsResult;
+        createHeader(context);
 
         listView = new RecyclerListView(context);
         searchListViewAdapter = new SearchAdapter(listView, context, ignoreUsers, selectedContacts, allowUsernameSearch, false, false, allowBots, allowSelf, true, 0, resourceProvider) {
@@ -388,15 +342,14 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 return result;
             }
         };
-        listViewAdapter.setSortType(sortItem != null ? (sortByName ? 1 : 2) : 0, false);
-        listViewAdapter.setSectionLetterTextSize(17);
+        listViewAdapter.setSortType(canSort ? (sortByName ? 1 : 2) : 0, false);
+        listViewAdapter.setShowSorting(destroyAfterSelect);
         listViewAdapter.setDisableSections(disableSections);
         listViewAdapter.includeSearch = false;
 
         fragmentView = contentView = new SizeNotifierFrameLayout(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                measureChildWithMargins(simpleActionBar, widthMeasureSpec, 0, heightMeasureSpec, 0);
                 // where the list content starts: under the header, or under the embedding screen's one (block user picker)
                 ((MarginLayoutParams) emptyView.getLayoutParams()).topMargin = ((MarginLayoutParams) listView.getLayoutParams()).topMargin + listView.getPaddingTop();
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -411,8 +364,13 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 checkUi_floatingButtonPosition();
             }
         };
-        listView.setSections();
-        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
+        contentView.setBackground(new EntryStyle.Fill(embedded && !EntryCards.cards() ? MaktubTokens.SHEET : MaktubTokens.PAGE, 0));
+        listView.addItemDecoration(new EntryCards(this::groupOf, 76));
+        listLayout = new FrameLayout(context);
+        if (!embedded) {
+            EntryCards.sheet(listLayout);
+        }
+        contentView.addView(listLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         FlickerLoadingView flickerLoadingView = new FlickerLoadingView(context);
         flickerLoadingView.setViewType(FlickerLoadingView.PROFILE_SEARCH_CELL);
@@ -424,21 +382,21 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         emptyView.showProgress(true, false);
         emptyView.title.setText(getString(R.string.NoResult));
         emptyView.subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
-        contentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 12, 12, 0));
+        listLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 12, 12, 0));
 
         DefaultItemAnimator defaultItemAnimator = new DefaultItemAnimator();
         defaultItemAnimator.setDelayAnimations(false);
         defaultItemAnimator.setDurations(150);
         defaultItemAnimator.setSupportsChangeAnimations(false);
         listView.setItemAnimator(defaultItemAnimator);
-        listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
+        listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_FAST_SCROLL_ONLY);
         listView.setVerticalScrollBarEnabled(false);
         listView.setFastScrollEnabled(RecyclerListView.FastScroll.LETTER_TYPE);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(listViewAdapter);
         listView.setClipToPadding(false);
         scrollHelper = new RecyclerAnimationScrollHelper(listView, layoutManager);
-        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        listLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         listView.setEmptyView(emptyView);
         listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
@@ -546,47 +504,12 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 //                    section--;
 //                }
                 if ((!onlyUsers || inviteViaLink != 0) && section == 0) {
-                    if (needPhonebook) {
-                        if (row == 0) {
-                            if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                                AccountFrozenAlert.show(currentAccount);
-                                return;
-                            }
-                            presentFragment(new InviteContactsActivity());
-                        } else if (row == 1) {
-                            presentFragment(new CallLogActivity());
+                    if (inviteViaLink != 0 && row == 0) {
+                        if (MessagesController.getInstance(currentAccount).isFrozen()) {
+                            AccountFrozenAlert.show(currentAccount);
+                            return;
                         }
-                    } else if (inviteViaLink != 0) {
-                        if (row == 0) {
-                            if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                                AccountFrozenAlert.show(currentAccount);
-                                return;
-                            }
-                            presentFragment(new GroupInviteActivity(chatId != 0 ? chatId : channelId));
-                        }
-                    } else {
-                        if (row == 0) {
-                            if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                                AccountFrozenAlert.show(currentAccount);
-                                return;
-                            }
-                            Bundle args = new Bundle();
-                            presentFragment(new GroupCreateActivity(args), false);
-                        } else if (row == 1) {
-                            if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                                AccountFrozenAlert.show(currentAccount);
-                                return;
-                            }
-                            SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-                            if (!BuildVars.DEBUG_VERSION && preferences.getBoolean("channel_intro", false)) {
-                                Bundle args = new Bundle();
-                                args.putInt("step", 0);
-                                presentFragment(new ChannelCreateActivity(args));
-                            } else {
-                                presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANNEL_CREATE));
-                                preferences.edit().putBoolean("channel_intro", true).commit();
-                            }
-                        }
+                        presentFragment(new GroupInviteActivity(chatId != 0 ? chatId : channelId));
                     }
                 } else {
                     section = listViewAdapter.getSectionForPosition(position);
@@ -762,7 +685,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
         if (!createSecretChat && !returnAsResult) {
             floatingButton = new FragmentFloatingButton(context, resourceProvider);
-            contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+            floatingButton.setMaktubStyle();
+            contentView.addView(floatingButton, FragmentFloatingButton.createMaktubLayoutParams());
             floatingButton.setOnClickListener(v -> {
                 if (MessagesController.getInstance(currentAccount).isFrozen()) {
                     AccountFrozenAlert.show(currentAccount);
@@ -771,13 +695,33 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 new NewContactBottomSheet(ContactsActivity.this, getContext()).show();
             });
 
-            floatingButton.setAnimation(R.raw.write_contacts_fab_icon, 44);
-            floatingButton.imageView.getAnimatedDrawable().setCurrentFrame(floatingButton.imageView.getAnimatedDrawable().getFramesCount() - 1);
+            floatingButton.imageView.setImageDrawable(MaktubIcons.create(EntryTiles.ADD_PERSON, 24, EntryStyle.pick(1.75f, 1.8f, 1.8f), 0xFFFFFFFF));
             floatingButton.setContentDescription(getString(R.string.CreateNewContact));
         }
 
+        if (header != null) {
+            header.attach(listView);
+            header.setOnHeightChanged(this::checkUi_listViewPadding);
+            if (searchField != null && searchField.getParent() == null) {
+                bottomShade = EntryListHeader.bottomShade(context);
+                contentView.addView(bottomShade, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
+                final boolean fab = floatingButton != null;
+                contentView.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, EntrySearchField.heightDp(), Gravity.BOTTOM, fab && LocaleController.isRTL ? 84 : 12, 0, fab && !LocaleController.isRTL ? 84 : 12, 16));
+                if (fab) {
+                    floatingButton.bringToFront();
+                }
+            }
+            contentView.addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        }
         if (initialSearchString != null) {
-            simpleActionBar.openSearchField(initialSearchString, false);
+            if (searchField != null) {
+                searchField.editText.setText(initialSearchString);
+            } else if (header != null) {
+                openSearch();
+                header.setSearchText(initialSearchString);
+            } else {
+                simpleActionBar.openSearchField(initialSearchString, false);
+            }
             initialSearchString = null;
         }
 
@@ -802,6 +746,148 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         return fragmentView;
     }
 
+
+    private void createHeader(Context context) {
+        header = null;
+        searchField = null;
+        tilesView = null;
+        bottomShade = null;
+        sortItem = null;
+        if (embedded) {
+            return;
+        }
+        final boolean picker = destroyAfterSelect;
+        header = new EntryListHeader(context, picker && !returnAsResult && !createSecretChat ? getString(R.string.MaktubNewChat) : simpleActionBar.getTitle(),
+            hasMainTabs ? null : this::finishFragment, !picker || !MaktubSkin.isOneUi());
+        if (!picker) {
+            header.getBar().addAction(MaktubIcons.SEARCH, getString(R.string.SearchContacts), v -> openSearch());
+        }
+        if (canSort) {
+            sortItem = header.getBar().addAction(picker && MaktubSkin.current() != MaktubSkin.DEFAULT ? EntryTiles.SORT_DOWN : EntryTiles.SORT, getString(R.string.AccDescrContactSorting), v -> toggleSort());
+        }
+        final int side = MaktubTokens.pageMargin();
+        if (picker) {
+            searchField = new EntrySearchField(context, text -> {
+                searching = !TextUtils.isEmpty(text);
+                if (tilesView != null) {
+                    header.setContentShown(tilesView, !searching);
+                }
+                onSearchText(text);
+                checkUi_floatingButtonVisible();
+            });
+            if (!MaktubSkin.isOneUi()) {
+                header.addContent(searchField, EntrySearchField.heightDp(), 4, EntryStyle.pick(12, 0, 8), side);
+            }
+        }
+        if (!onlyUsers && channelId == 0 && chatId == 0) {
+            final EntryTiles tiles = new EntryTiles(context);
+            if (needPhonebook) {
+                tiles.add(EntryTiles.PHONE, getString(R.string.RecentCalls), () -> presentFragment(new CallLogActivity()));
+                tiles.add(EntryTiles.LINK, getString(R.string.InviteFriends), () -> ifNotFrozen(() -> presentFragment(new InviteContactsActivity())));
+            } else {
+                tiles.add(EntryTiles.GROUP, getString(R.string.NewGroup), () -> ifNotFrozen(() -> presentFragment(new GroupCreateActivity(new Bundle()), false)));
+                tiles.add(EntryTiles.LOCK, getString(R.string.MaktubSecretChat), () -> ifNotFrozen(this::openNewSecretChat));
+                tiles.add(EntryTiles.CHANNEL, getString(R.string.NewChannel), () -> ifNotFrozen(this::openNewChannel));
+            }
+            tilesView = tiles;
+            header.addContent(tiles, EntryTiles.HEIGHT, picker && !MaktubSkin.isOneUi() ? EntryStyle.pick(0, 0, 4) : EntryStyle.pick(4, 12, 12), EntryStyle.pick(picker ? 12 : 14, 0, 0), side);
+        }
+        if (!returnAsResult && !createSecretChat) {
+            header.createSelection(this::hideActionMode).addAction(EntryTiles.TRASH, getString(R.string.Delete), v -> performSelectedContactsDelete());
+        }
+    }
+
+    private void ifNotFrozen(Runnable action) {
+        if (MessagesController.getInstance(currentAccount).isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+        } else {
+            action.run();
+        }
+    }
+
+    private void openNewSecretChat() {
+        final Bundle args = new Bundle();
+        args.putBoolean("onlyUsers", true);
+        args.putBoolean("destroyAfterSelect", true);
+        args.putBoolean("createSecretChat", true);
+        args.putBoolean("allowBots", false);
+        args.putBoolean("allowSelf", false);
+        presentFragment(new ContactsActivity(args), false);
+    }
+
+    private void openNewChannel() {
+        final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        if (!BuildVars.DEBUG_VERSION && preferences.getBoolean("channel_intro", false)) {
+            final Bundle args = new Bundle();
+            args.putInt("step", 0);
+            presentFragment(new ChannelCreateActivity(args));
+        } else {
+            presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANNEL_CREATE));
+            preferences.edit().putBoolean("channel_intro", true).commit();
+        }
+    }
+
+    private int groupOf(int position) {
+        return listView.getAdapter() == listViewAdapter ? listViewAdapter.groupOf(position) : listView.findViewHolderForAdapterPosition(position) != null && listView.findViewHolderForAdapterPosition(position).itemView instanceof GraySectionCell ? -1 : 0;
+    }
+
+    private void openSearch() {
+        onSearchOpened();
+        header.openSearch(getString(listViewAdapter.isEmpty() ? R.string.SearchPeopleByUsername : R.string.SearchContacts), this::onSearchText, this::closeSearch);
+    }
+
+    private void closeSearch() {
+        if (header != null && header.isSearching()) {
+            header.closeSearch();
+            onSearchClosed();
+        }
+    }
+
+    private void onSearchOpened() {
+        searching = true;
+        checkUi_floatingButtonVisible();
+    }
+
+    private void onSearchClosed() {
+        searchListViewAdapter.searchDialogs(null);
+        searchQuery = null;
+        searching = false;
+        searchWas = false;
+        listView.setAdapter(listViewAdapter);
+        listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_FAST_SCROLL_ONLY);
+        listViewAdapter.notifyDataSetChanged();
+        listView.setFastScrollVisible(true);
+        listView.setVerticalScrollBarEnabled(false);
+        checkUi_floatingButtonVisible();
+    }
+
+    private void onSearchText(String text) {
+        if (searchListViewAdapter == null) {
+            return;
+        }
+        searchQuery = text;
+        if (!text.isEmpty()) {
+            searchWas = true;
+            if (listView != null) {
+                listView.setAdapter(searchListViewAdapter);
+                listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_SIMPLE);
+                searchListViewAdapter.notifyDataSetChanged();
+                listView.setFastScrollVisible(false);
+                listView.setVerticalScrollBarEnabled(true);
+            }
+            emptyView.showProgress(true, true);
+            searchListViewAdapter.searchDialogs(text);
+        } else {
+            searchWas = false;
+            searchListViewAdapter.searchDialogs(null);
+            if (listView != null) {
+                listView.setAdapter(listViewAdapter);
+                listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_FAST_SCROLL_ONLY);
+                listView.setFastScrollVisible(true);
+                listView.setVerticalScrollBarEnabled(false);
+            }
+        }
+    }
 
     public boolean addOrRemoveSelectedContact(UserCell cell) {
         long dialogId = cell.getDialogId();
@@ -841,25 +927,25 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         } else {
             return;
         }
-        boolean updateAnimated = false;
-
-        if (simpleActionBar.isActionModeShowed()) {
+        if (header == null) {
+            return;
+        }
+        if (header.isSelecting()) {
             if (selectedContacts.isEmpty()) {
                 hideActionMode();
                 return;
             }
-            updateAnimated = true;
         } else if (checked) {
             AndroidUtilities.hideKeyboard(fragmentView.findFocus());
-            simpleActionBar.setActionModeCount(selectedContacts.size(), false);
-            simpleActionBar.showActionMode();
+            header.setSelecting(true);
         }
-
-        simpleActionBar.setActionModeCount(selectedContacts.size(), updateAnimated);
+        header.setSelectedCount(selectedContacts.size());
     }
 
     private void hideActionMode() {
-        simpleActionBar.hideActionMode();
+        if (header != null) {
+            header.setSelecting(false);
+        }
         int count = listView.getChildCount();
         for (int i = 0; i < count; i++) {
             View view = listView.getChildAt(i);
@@ -884,9 +970,6 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private void toggleSort() {
         SharedConfig.toggleSortContactsByName();
         sortByName = SharedConfig.sortContactsByName;
-        if (sortItem != null) {
-            AndroidUtilities.updateImageViewImageAnimated(sortItem.getIconView(), sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
-        }
         if (sortAnimator != null) {
             sortAnimator.cancel();
         }
@@ -1053,12 +1136,12 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     @Override
     public boolean onBackPressed(boolean invoked) {
-        if (simpleActionBar.isActionModeShowed()) {
+        if (header != null && header.isSelecting()) {
             if (invoked) hideActionMode();
             return false;
-        } else if (simpleActionBar.isSearchFieldVisible()) {
+        } else if (header != null && header.isSearching()) {
             // the tab host does not let ActionBarLayout close the search of a tab
-            if (invoked) simpleActionBar.closeSearchField();
+            if (invoked) closeSearch();
             return false;
         }
         return super.onBackPressed(invoked);
@@ -1178,9 +1261,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     @Override
     public void onPause() {
         super.onPause();
-        if (simpleActionBar != null) {
+        if (embedded && simpleActionBar != null) {
             simpleActionBar.closeSearchField();
         }
+        closeSearch();
     }
 
     @Override
@@ -1334,6 +1418,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     public void onAnimatedInsetsChanged(View view, WindowInsetsCompat insets) {
         imeInsetAnimatedHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         checkUi_emptyView();
+        checkUi_floatingButtonPosition();
     }
 
     @NonNull
@@ -1367,7 +1452,22 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private int statusBarInset;
 
     private void checkUi_listViewPadding() {
-        BaseFragmentSimpleGlass.setListViewParams(listView, statusBarInset, navigationBarHeight, ActionBar.getCurrentActionBarHeight(), additionNavigationBarHeight);
+        if (header == null) {
+            BaseFragmentSimpleGlass.setListViewParams(listView, statusBarInset, navigationBarHeight, ActionBar.getCurrentActionBarHeight(), additionNavigationBarHeight);
+            return;
+        }
+        if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
+            header.setTopInset(0);
+        } else {
+            header.setTopInset(statusBarInset);
+        }
+        AndroidUtilities.setViewLayoutMargins(listLayout, 0, header.getListMargin(), 0, 0);
+        listView.setPadding(0, header.getListPadding() + dp(EntryStyle.pick(8, 0, 0)), 0, navigationBarHeight + additionNavigationBarHeight + dp(bottomShade != null || floatingButton != null ? 88 : 16));
+        if (bottomShade != null) {
+            final ViewGroup.LayoutParams lp = bottomShade.getLayoutParams();
+            lp.height = navigationBarHeight + dp(92);
+            bottomShade.setLayoutParams(lp);
+        }
     }
 
     private boolean lastIsEmpty;
@@ -1376,7 +1476,11 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         final boolean isEmpty = listViewAdapter != null && listViewAdapter.isEmpty();
 
         if (lastIsEmpty != isEmpty || !hintSet) {
-            searchItem.setSearchFieldHint(getString(isEmpty ? R.string.SearchPeopleByUsername : R.string.SearchContacts));
+            final String hint = getString(isEmpty ? R.string.SearchPeopleByUsername : R.string.SearchContacts);
+            searchItem.setSearchFieldHint(hint);
+            if (searchField != null) {
+                searchField.editText.setHint(hint);
+            }
             lastIsEmpty = isEmpty;
             hintSet = true;
         }
@@ -1387,7 +1491,12 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private void checkUi_sortItem() {
         if (sortItem != null) {
-            sortItem.setShown(listViewAdapter != null && !listViewAdapter.isEmpty(), true);
+            sortItem.setEnabled(listViewAdapter != null && !listViewAdapter.isEmpty());
+            sortItem.setAlpha(sortItem.isEnabled() ? 1f : .4f);
+        }
+        if (header != null && hasMainTabs || header != null && !destroyAfterSelect) {
+            final int count = getContactsController().contacts.size();
+            header.setSubtitle(count == 0 ? null : LocaleController.formatPluralString("MaktubContactsCount", count));
         }
     }
 
@@ -1395,6 +1504,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private void checkUi_floatingButtonPosition() {
         if (floatingButton != null) {
             floatingButton.setTranslationY(-navigationBarHeight - additionFloatingButtonOffset - additionalFloatingTranslation);
+        }
+        if (bottomShade != null) {
+            searchField.setTranslationY(-Math.max(navigationBarHeight, imeInsetAnimatedHeight));
+            bottomShade.setTranslationY(-Math.max(0, imeInsetAnimatedHeight - navigationBarHeight));
         }
     }
 
@@ -1410,17 +1523,22 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     @Override
     protected RecyclerListView getListViewForSimpleGlass() {
-        return listView;
+        return embedded ? listView : null; // the header has no glass
     }
 
     @Override
     public GlassSourceRenderNode getGlassSource() {
-        return getBaseSimpleGlass().getGlassSource();
+        return embedded ? getBaseSimpleGlass().getGlassSource() : null;
     }
 
     @Override
     public GlassSourceRenderNode getFrostedGlassSource() {
-        return getBaseSimpleGlass().getFrostedGlassSource();
+        return embedded ? getBaseSimpleGlass().getFrostedGlassSource() : null;
+    }
+
+    @Override
+    public int getNavigationBarColor() {
+        return EntryStyle.navigationBarColor();
     }
 
     @Override

@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import org.telegram.ui.maktub.tablet.MaktubTablet;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -1987,9 +1988,6 @@ public class AndroidUtilities {
                 //igonre
             }
         }
-        if (pathString.endsWith(".attheme")) {
-            return false;
-        }
         return pathString != null && pathString.toLowerCase().contains("/data/data/" + ApplicationLoader.applicationContext.getPackageName());
     }
 
@@ -3147,7 +3145,7 @@ public class AndroidUtilities {
     }
 
     public static int getTabletLeftFragmentSize(final int fullWidth, final int insetLeft, final int insetRight) {
-        return insetLeft + Math.max(dp(320), (fullWidth - insetLeft - insetRight) * 35 / 100);
+        return insetLeft + MaktubTablet.leftWidthWithGaps(fullWidth - insetLeft - insetRight);
     }
 
     public static int getPhotoSize() {
@@ -4307,22 +4305,7 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
         }
         if (f != null && f.exists()) {
-            if (parentFragment != null && f.getName().toLowerCase().endsWith("attheme")) {
-                Theme.ThemeInfo themeInfo = Theme.applyThemeFile(f, message.getDocumentName(), null, true);
-                if (themeInfo != null) {
-                    parentFragment.presentFragment(new ThemePreviewActivity(themeInfo));
-                } else {
-                    AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-                    Map<String, Integer> colorsReplacement = new HashMap<>();
-                    colorsReplacement.put("info1", parentFragment.getThemedColor(Theme.key_dialogTopBackground));
-                    colorsReplacement.put("info2", parentFragment.getThemedColor(Theme.key_dialogTopBackground));
-                    builder.setTopAnimation(R.raw.not_available, AlertsCreator.NEW_DENY_DIALOG_TOP_ICON_SIZE, false, parentFragment.getThemedColor(Theme.key_dialogTopBackground), colorsReplacement);
-                    builder.setTopAnimationIsNew(true);
-                    builder.setMessage(getString(R.string.IncorrectTheme));
-                    builder.setPositiveButton(getString(R.string.OK), null);
-                    parentFragment.showDialog(builder.create());
-                }
-            } else {
+            {
                 String realMimeType = null;
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW);

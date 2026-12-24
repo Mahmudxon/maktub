@@ -27,6 +27,7 @@ import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.List;
 
@@ -42,6 +43,10 @@ public class BoostPagerBottomSheet extends BottomSheet {
 
     public static void show(BaseFragment fragment, Theme.ResourcesProvider resourcesProvider, long dialogId, TL_stories.PrepaidGiveaway prepaidGiveaway) {
         if (instance != null) {
+            return;
+        }
+        if (prepaidGiveaway == null && OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(fragment.getContext(), R.string.MaktubPurchaseGiveaway, resourcesProvider);
             return;
         }
         boolean forceDark = resourcesProvider instanceof DarkThemeResourceProvider;

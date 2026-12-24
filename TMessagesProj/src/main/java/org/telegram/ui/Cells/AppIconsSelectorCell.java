@@ -44,6 +44,9 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.LauncherIconController;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubSkin;
+import org.telegram.ui.maktub.MaktubTokens;
 import org.telegram.ui.PremiumPreviewFragment;
 
 import java.util.ArrayList;
@@ -52,6 +55,8 @@ import java.util.List;
 
 public class AppIconsSelectorCell extends RecyclerListView implements NotificationCenter.NotificationCenterDelegate {
     public final static float ICONS_ROUND_RADIUS = 18;
+    /** The ring of the chosen icon goes around it: 60 dp icon, 4 dp of air, 2 dp of ring. */
+    private final static int HOLDER_SIZE = 72;
 
     private List<LauncherIconController.LauncherIcon> availableIcons = new ArrayList<>();
     private LinearLayoutManager linearLayoutManager;
@@ -60,7 +65,8 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
     public AppIconsSelectorCell(Context context, BaseFragment fragment, int currentAccount) {
         super(context);
         this.currentAccount = currentAccount;
-        setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12));
+        final int vertical = AndroidUtilities.dp(MaktubSkin.current() == MaktubSkin.DEFAULT ? 14 : 16);
+        setPadding(0, vertical, 0, vertical);
 
         setFocusable(false);
         setItemAnimator(null);
@@ -94,16 +100,16 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull State state) {
                 int pos = parent.getChildViewHolder(view).getAdapterPosition();
                 if (pos == 0) {
-                    outRect.left = AndroidUtilities.dp(18);
+                    outRect.left = AndroidUtilities.dp(12);
                 }
                 if (pos == getAdapter().getItemCount() - 1) {
-                    outRect.right = AndroidUtilities.dp(18);
+                    outRect.right = AndroidUtilities.dp(12);
                 } else {
                     int itemCount = getAdapter().getItemCount();
                     if (itemCount == 4) {
-                        outRect.right = (getWidth() - AndroidUtilities.dp(36) - AndroidUtilities.dp(58) * itemCount) / (itemCount - 1);
+                        outRect.right = (getWidth() - AndroidUtilities.dp(24) - AndroidUtilities.dp(HOLDER_SIZE) * itemCount) / (itemCount - 1);
                     } else {
-                        outRect.right = AndroidUtilities.dp(24);
+                        outRect.right = AndroidUtilities.dp(10);
                     }
                 }
             }
@@ -223,13 +229,14 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             setWillNotDraw(false);
             iconView = new AdaptiveIconImageView(context);
             iconView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
-            addView(iconView, LayoutHelper.createLinear(58, 58, Gravity.CENTER_HORIZONTAL));
+            addView(iconView, LayoutHelper.createLinear(60, 60, Gravity.CENTER_HORIZONTAL, 6, 6, 6, 6));
 
             titleView = new TextView(context);
             titleView.setSingleLine();
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, MaktubSkin.current() == MaktubSkin.DEFAULT ? 13 : 14);
+            titleView.setTypeface(MaktubFonts.weight(MaktubSkin.isHyperOs() ? 500 : 600));
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 4, 0, 0));
+            addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
             outlinePaint.setStyle(Paint.Style.STROKE);
             outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.dp(0.5f)));
@@ -239,13 +246,15 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
 
         @Override
         public void draw(Canvas canvas) {
-            float stroke = outlinePaint.getStrokeWidth();
-            AndroidUtilities.rectTmp.set(iconView.getLeft() + stroke, iconView.getTop() + stroke, iconView.getRight() - stroke, iconView.getBottom() - stroke);
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(ICONS_ROUND_RADIUS), AndroidUtilities.dp(ICONS_ROUND_RADIUS), fillPaint);
+            AndroidUtilities.rectTmp.set(iconView.getLeft(), iconView.getTop(), iconView.getRight(), iconView.getBottom());
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(15), AndroidUtilities.dp(15), fillPaint);
 
             super.draw(canvas);
 
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(ICONS_ROUND_RADIUS), AndroidUtilities.dp(ICONS_ROUND_RADIUS), outlinePaint);
+            if (progress > 0) {
+                AndroidUtilities.rectTmp.inset(-AndroidUtilities.dp(5), -AndroidUtilities.dp(5));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(20), AndroidUtilities.dp(20), outlinePaint);
+            }
         }
 
         private boolean progressApplied;
@@ -265,9 +274,9 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             this.progress = progress;
             progressApplied = true;
 
-            titleView.setTextColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), Theme.getColor(Theme.key_windowBackgroundWhiteValueText), progress));
-            outlinePaint.setColor(ColorUtils.blendARGB(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_switchTrack), 0x3F), Theme.getColor(Theme.key_windowBackgroundWhiteValueText), progress));
-            outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.dp(AndroidUtilities.lerp(0.5f, 2f, progress))));
+            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            outlinePaint.setColor(ColorUtils.setAlphaComponent(MaktubTokens.color(MaktubTokens.PRIMARY), (int) (0xFF * progress)));
+            outlinePaint.setStrokeWidth(AndroidUtilities.dp(2));
             invalidate();
         }
 

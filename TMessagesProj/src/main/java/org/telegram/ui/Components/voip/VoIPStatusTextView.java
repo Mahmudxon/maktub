@@ -27,6 +27,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.calls.CallStyle;
 
 @SuppressLint("ViewConstructor")
 public class VoIPStatusTextView extends FrameLayout {
@@ -100,6 +102,22 @@ public class VoIPStatusTextView extends FrameLayout {
 
         timerView = new VoIPTimerView(context);
         addView(timerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    /** {@code timerSize}: the duration may be larger than the words. */
+    public void setLook(boolean video, float size, float timerSize, int weight) {
+        final int color = CallStyle.isGrid() ? CallStyle.on(video) : CallStyle.dim(video);
+        for (TextView view : new TextView[] {textView[0], textView[1], reconnectTextView}) {
+            view.setTextColor(color);
+            view.setTypeface(MaktubFonts.weight(weight));
+        }
+        textView[0].setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+        textView[1].setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+        badConnectionTextView.setTextColor(CallStyle.on(video));
+        timerView.setLook(color, timerSize, weight);
+        final int top = AndroidUtilities.dp(timerSize + 12);
+        ((LayoutParams) reconnectTextView.getLayoutParams()).topMargin = top;
+        ((LayoutParams) badConnectionLayer.getLayoutParams()).topMargin = top;
     }
 
     public void setText(String text, boolean ellipsis, boolean animated) {

@@ -1,15 +1,12 @@
 package org.telegram.ui.Components.voip;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 
 import org.telegram.ui.Components.BitmapShaderTools;
+import org.telegram.ui.maktub.calls.CallStyle;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,42 +59,7 @@ public class VoIPBackgroundProvider {
     }
 
     public void setHasVideo(boolean hasVideo) {
-        if (this.hasVideo && !hasVideo) {
-            ValueAnimator valueAnimator = ValueAnimator.ofFloat(1f, 0f);
-            valueAnimator.addUpdateListener(animation -> {
-                float val = (float) animation.getAnimatedValue();
-                darkPaint.setAlpha((int) (DARK_LIGHT_DEFAULT_ALPHA * val));
-                darkVideoPaint.setAlpha((int) ((int) (255 * 0.4f) * val));
-                whiteVideoPaint.setAlpha((int) (DARK_LIGHT_DEFAULT_ALPHA * val));
-                invalidateViews();
-            });
-            valueAnimator.setInterpolator(new LinearInterpolator());
-            valueAnimator.setDuration(80);
-            valueAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    VoIPBackgroundProvider.this.hasVideo = false;
-                    darkPaint.setAlpha(DARK_LIGHT_DEFAULT_ALPHA);
-                    darkVideoPaint.setAlpha((int) (255 * 0.4f));
-                    whiteVideoPaint.setAlpha(DARK_LIGHT_DEFAULT_ALPHA);
-                    invalidateViews();
-                }
-            });
-            valueAnimator.start();
-            ValueAnimator valueAnimator2 = ValueAnimator.ofFloat(0f, 1f);
-            valueAnimator2.addUpdateListener(animation -> {
-                float val = (float) animation.getAnimatedValue();
-                darkShaderTools.paint.setAlpha((int) (180 * val));
-                lightShaderTools.paint.setAlpha((int) (255 * val));
-                invalidateViews();
-            });
-            valueAnimator2.setInterpolator(new LinearInterpolator());
-            valueAnimator2.setStartDelay(80);
-            valueAnimator2.setDuration(80);
-            valueAnimator2.start();
-        } else {
-            this.hasVideo = hasVideo;
-        }
+        this.hasVideo = hasVideo;
         invalidateViews();
     }
 
@@ -147,6 +109,9 @@ public class VoIPBackgroundProvider {
     }
 
     public void setLightTranslation(float x, float y) {
+        if (revealShaderTools == null) {
+            return;
+        }
         float finalSize = (float) totalHeight * scale;
         float s = finalSize / (float) lightShaderTools.getBitmap().getHeight();
         float dx = (totalHeight * scale - totalWidth) / 2f;
@@ -156,6 +121,9 @@ public class VoIPBackgroundProvider {
     }
 
     public void setDarkTranslation(float x, float y) {
+        if (revealDarkShaderTools == null) {
+            return;
+        }
         float finalSize = (float) totalHeight * scale;
         float s = finalSize / (float) darkShaderTools.getBitmap().getHeight();
         float dx = (finalSize - totalWidth) / 2f;
@@ -187,17 +155,17 @@ public class VoIPBackgroundProvider {
         return lightShaderTools.paint;
     }
 
+    /** Background of pills and cards on the call screen. */
     public Paint getDarkPaint() {
-        if (hasVideo) {
-            return darkVideoPaint;
-        }
-        return darkShaderTools.paint;
+        darkPaint.setColor(CallStyle.tile(hasVideo));
+        return darkPaint;
+    }
+
+    public boolean hasVideo() {
+        return hasVideo;
     }
 
     public Paint getDarkPaint(boolean ignoreShader) {
-        if (ignoreShader) {
-            return darkPaint;
-        }
         return getDarkPaint();
     }
 }

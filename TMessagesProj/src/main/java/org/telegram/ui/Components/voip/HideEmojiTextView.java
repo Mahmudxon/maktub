@@ -13,6 +13,7 @@ import org.telegram.messenger.R;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.ui.maktub.calls.CallStyle;
 
 @SuppressLint("ViewConstructor")
 public class HideEmojiTextView extends TextView {
@@ -26,7 +27,7 @@ public class HideEmojiTextView extends TextView {
         backgroundProvider.attach(this);
         setText(LocaleController.getString(R.string.VoipHideEmoji));
         setContentDescription(LocaleController.getString(R.string.VoipHideEmoji));
-        setTextColor(Color.WHITE);
+        setTextColor(CallStyle.on(false));
         setTypeface(AndroidUtilities.bold());
         setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4));
     }

@@ -75,6 +75,7 @@ import org.telegram.ui.PaymentFormActivity;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.TON.TONIntroActivity;
 import org.telegram.ui.bots.BotWebViewSheet;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -762,6 +763,10 @@ public class StarsController {
         if (getBalance().amount >= amount || amount <= 0) {
             BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
             if (lastFragment == null) return;
+            if (OfficialAppNote.needed()) {
+                BulletinFactory.of(lastFragment).createSimpleBulletin(R.raw.stars_topup, getString(R.string.StarsTopupLinkEnough)).show(true);
+                return;
+            }
             BulletinFactory.of(lastFragment).createSimpleBulletin(R.raw.stars_topup, getString(R.string.StarsTopupLinkEnough), getString(R.string.StarsTopupLinkTopupAnyway), () -> {
                 BaseFragment lastFragment2 = LaunchActivity.getSafeLastFragment();
                 if (lastFragment2 == null) return;
@@ -793,6 +798,14 @@ public class StarsController {
         TLRPC.InputPeer purposePeer
     ) {
         if (activity == null) {
+            return;
+        }
+
+        if (OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(activity, R.string.MaktubPurchaseStars, getResourceProvider());
+            if (whenDone != null) {
+                whenDone.run(false, null);
+            }
             return;
         }
 
@@ -930,6 +943,14 @@ public class StarsController {
 
     public void buyGift(Activity activity, TL_stars.TL_starsGiftOption option, long user_id, Utilities.Callback2<Boolean, String> whenDone) {
         if (activity == null) {
+            return;
+        }
+
+        if (OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(activity, R.string.MaktubPurchaseGiftStars, getResourceProvider());
+            if (whenDone != null) {
+                whenDone.run(false, null);
+            }
             return;
         }
 
@@ -1079,6 +1100,14 @@ public class StarsController {
             Utilities.Callback2<Boolean, String> whenDone
     ) {
         if (activity == null) {
+            return;
+        }
+
+        if (OfficialAppNote.needed()) {
+            OfficialAppNote.showAlert(activity, R.string.MaktubPurchaseGiveaway, getResourceProvider());
+            if (whenDone != null) {
+                whenDone.run(false, null);
+            }
             return;
         }
 

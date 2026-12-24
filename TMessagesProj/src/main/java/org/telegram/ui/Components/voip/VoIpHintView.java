@@ -7,6 +7,7 @@ import android.graphics.CornerPathEffect;
 import android.graphics.Paint;
 
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.maktub.calls.CallStyle;
 
 @SuppressLint("ViewConstructor")
 public class VoIpHintView extends HintView2 {
@@ -19,6 +20,7 @@ public class VoIpHintView extends HintView2 {
         this.backgroundProvider = backgroundProvider;
         backgroundProvider.attach(this);
         mainPaint.setPathEffect(new CornerPathEffect(rounding));
+        setTextColor(CallStyle.onActive());
         if (withCloseBtn) {
             setCloseButton(true);
         }
@@ -31,14 +33,10 @@ public class VoIpHintView extends HintView2 {
     }
 
     protected void drawBgPath(Canvas canvas, float alpha) {
-        mainPaint.setShader(backgroundProvider.getDarkPaint().getShader());
-        int thisAlpha = (int) (Math.min(backgroundPaint.getAlpha(), backgroundProvider.getDarkPaint().getAlpha()) * alpha);
+        mainPaint.setColor(CallStyle.active());
+        int thisAlpha = (int) (backgroundPaint.getAlpha() * alpha);
         canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(), thisAlpha, Canvas.ALL_SAVE_FLAG);
         canvas.drawPath(path, mainPaint);
-        if (backgroundProvider.isReveal()) {
-            mainPaint.setShader(backgroundProvider.getRevealDarkPaint().getShader());
-            canvas.drawPath(path, mainPaint);
-        }
         canvas.restore();
     }
 }

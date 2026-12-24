@@ -162,6 +162,7 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.bots.AffiliateProgramFragment;
 import org.telegram.ui.bots.ChannelAffiliateProgramsFragment;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -422,7 +423,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         ThemeBind.textColor(starBalanceTitleView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         balanceLayout.addView(starBalanceTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 0, 24, 0));
 
-        FrameLayout buttonsLayout = new FrameLayout(getContext());
+        buttonsLayout = new FrameLayout(getContext());
 
         oneButtonsLayout = new FrameLayout(getContext()) {
             @Override
@@ -463,7 +464,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         topupButton.setOnClickListener(v -> {
             new StarsOptionsSheet(context, resourceProvider).show();
         });
-        twoButtonsLayout.addView(topupButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
+        if (!OfficialAppNote.needed()) twoButtonsLayout.addView(topupButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
 
         withdrawButton = new ButtonWithCounterView(getContext(), resourceProvider);
         withdrawButton.setRound();
@@ -476,6 +477,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         });
         twoButtonsLayout.addView(withdrawButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 0, 0));
 
+        if (OfficialAppNote.needed()) {
+            balanceLayout.addView(new OfficialAppNote(getContext(), R.string.MaktubPurchaseStars, resourceProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 12, 6, 12, 0));
+        }
         balanceLayout.addView(buttonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 20, 17, 20, 0));
 
         giftButton = new ButtonWithCounterView(getContext(), false, resourceProvider);
@@ -518,9 +522,17 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         updateButtonsLayouts(stats != null && stats.status != null && stats.status.overall_revenue.positive(), true);
     }
 
+    private FrameLayout buttonsLayout;
     private boolean twoButtons;
     private void updateButtonsLayouts(boolean two, boolean animated) {
         twoButtons = two;
+        if (OfficialAppNote.needed()) {
+            // nothing to buy: only the statistics button, and no empty row without it
+            buttonsLayout.setVisibility(two ? View.VISIBLE : View.GONE);
+            oneButtonsLayout.setVisibility(View.GONE);
+            twoButtonsLayout.setVisibility(View.VISIBLE);
+            return;
+        }
         if (animated) {
             oneButtonsLayout.setVisibility(View.VISIBLE);
             twoButtonsLayout.setVisibility(View.VISIBLE);
@@ -844,7 +856,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         items.add(UItem.asCustom(balanceLayout));
 
         if (giftButton != null) {
-            giftButton.setVisibility(getMessagesController().config.starsGiftsEnabled.get() ? View.VISIBLE : View.GONE);
+            giftButton.setVisibility(!OfficialAppNote.needed() && getMessagesController().config.starsGiftsEnabled.get() ? View.VISIBLE : View.GONE);
         }
 
         items.add(UItem.asShadow(null));
@@ -2758,6 +2770,10 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         @Override
         public void show() {
+            if (OfficialAppNote.needed()) {
+                OfficialAppNote.showAlert(getContext(), R.string.MaktubPurchaseStars, resourcesProvider);
+                return;
+            }
             long balance = StarsController.getInstance(currentAccount).getBalance().amount;
             BaseFragment lastFragment = LaunchActivity.getLastFragment();
             if (lastFragment instanceof ChatActivity) {
@@ -2933,6 +2949,17 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         }
 
         @Override
+        protected int getTopPaddingHeight(int contentHeight) {
+            final int height = super.getTopPaddingHeight(contentHeight);
+            if (!OfficialAppNote.needed() || headerView == null || footerView == null) {
+                return height;
+            }
+            // only the header and the note: the sheet is as high as they are
+            final int width = recyclerListView.getMeasuredWidth() - 2 * backgroundPaddingLeft;
+            return Math.max(height, contentHeight - OfficialAppNote.heightOf(headerView, width) - OfficialAppNote.heightOf(footerView, width) - dp(24) - recyclerListView.getPaddingBottom());
+        }
+
+        @Override
         public void show() {
             if (!canBuy) {
                 BulletinFactory.of(Bulletin.BulletinWindow.make(getContext()), resourcesProvider)
@@ -3003,7 +3030,8 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
             this.whenPurchased = whenPurchased;
             this.purposePeer = purposePeerDialogId == 0 ? null : MessagesController.getInstance(currentAccount).getInputPeer(purposePeerDialogId);
-            this.canBuy = StarsController.getInstance(currentAccount).canBuy(purposePeer);
+            // the sheet still says how many Stars are missing, with the note in place of the packages
+            this.canBuy = OfficialAppNote.needed() || StarsController.getInstance(currentAccount).canBuy(purposePeer);
 
             fixNavigationBar();
             recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
@@ -3095,7 +3123,12 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             }
             footerTextView.setGravity(Gravity.CENTER);
             footerTextView.setMaxWidth(HintView2.cutInFancyHalf(footerTextView.getText(), footerTextView.getPaint()));
-            footerView.addView(footerTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            if (OfficialAppNote.needed()) {
+                footerView.setPadding(0, 0, 0, 0);
+                footerView.addView(new OfficialAppNote(context, R.string.MaktubPurchaseStars, resourcesProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 8, 8, 8, 12));
+            } else {
+                footerView.addView(footerTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            }
             ThemeBind.backgroundColor(footerView, Theme.key_dialogBackground, resourcesProvider);
 
             fireworksOverlay = new FireworksOverlay(getContext());
@@ -3123,6 +3156,10 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             items.add(UItem.asCustomShadow(headerView));
+            if (OfficialAppNote.needed()) {
+                items.add(UItem.asCustom(footerView));
+                return;
+            }
             if (canBuy) {
                 items.add(UItem.asHeader(getString(R.string.TelegramStarsChoose)));
             }
@@ -3319,6 +3356,17 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starBalanceUpdated);
         }
 
+        @Override
+        protected int getTopPaddingHeight(int contentHeight) {
+            final int height = super.getTopPaddingHeight(contentHeight);
+            if (!OfficialAppNote.needed() || headerView == null || footerView == null) {
+                return height;
+            }
+            // only the header and the note: the sheet is as high as they are
+            final int width = recyclerListView.getMeasuredWidth() - 2 * backgroundPaddingLeft;
+            return Math.max(height, contentHeight - OfficialAppNote.heightOf(headerView, width) - OfficialAppNote.heightOf(footerView, width) - dp(24) - recyclerListView.getPaddingBottom());
+        }
+
         public GiftStarsSheet(
             Context context,
             Theme.ResourcesProvider resourcesProvider,
@@ -3385,7 +3433,12 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             }));
             footerTextView.setGravity(Gravity.CENTER);
             footerTextView.setMaxWidth(HintView2.cutInFancyHalf(footerTextView.getText(), footerTextView.getPaint()));
-            footerView.addView(footerTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            if (OfficialAppNote.needed()) {
+                footerView.setPadding(0, 0, 0, 0);
+                footerView.addView(new OfficialAppNote(context, R.string.MaktubPurchaseGiftStars, resourcesProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 8, 8, 8, 12));
+            } else {
+                footerView.addView(footerTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            }
             ThemeBind.backgroundColor(footerView, Theme.key_dialogBackground, resourcesProvider);
 
             fireworksOverlay = new FireworksOverlay(getContext());
@@ -3413,6 +3466,10 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             items.add(UItem.asCustom(headerView));
+            if (OfficialAppNote.needed()) {
+                items.add(UItem.asCustom(footerView));
+                return;
+            }
             items.add(UItem.asHeader(getString(R.string.TelegramStarsChoose)));
             int stars = 1;
             ArrayList<TL_stars.TL_starsGiftOption> options = StarsController.getInstance(currentAccount).getGiftOptions();

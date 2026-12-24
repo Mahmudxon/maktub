@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Test screen for Feed ads, debug builds only: see .maktub/ADS.md. -->
+        <activity
+            android:name="org.telegram.messenger.ads.FeedAdsDebugActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:label="Feed ads test"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- The Feed with sample data, debug builds only: see FeedSampleActivity. -->
+        <activity
+            android:name="org.telegram.ui.maktub.feed.FeedSampleActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:label="Feed sample"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- A chat with made-up messages, debug builds only: see ChatSampleActivity. -->
+        <activity
+            android:name="org.telegram.ui.maktub.chat.ChatSampleActivity"
+            android:exported="true"
+            android:label="Chat sample"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- Profile and group screens with made-up data, debug builds only: see .maktub/PROFILE.md. -->
+        <activity
+            android:name="org.telegram.ui.maktub.profile.ProfileSampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Profile samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Settings screens with made-up data, debug builds only: see .maktub/SETTINGS.md. -->
+        <activity
+            android:name="org.telegram.ui.maktub.settings.SettingsSampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Settings samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- The shared rows, dialogs, sheets and menus, debug builds only: see "Shared components" in .maktub/FOUNDATION.md. -->
+        <activity
+            android:name="org.telegram.ui.maktub.basics.BasicsSampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Basics samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Sign-in pages with made-up state, debug builds only: see .maktub/ENTRY.md. -->
+        <activity
+            android:name="org.telegram.ui.maktub.entry.EntrySampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Entry samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="org.telegram.ui.maktub.calls.CallSampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Call samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- The archive, a chat picker and the saved chats with made-up data, debug builds only: see ListsSampleActivity. -->
+        <activity
+            android:name="org.telegram.ui.maktub.basics.ListsSampleActivity"
+            android:exported="true"
+            android:label="Lists samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

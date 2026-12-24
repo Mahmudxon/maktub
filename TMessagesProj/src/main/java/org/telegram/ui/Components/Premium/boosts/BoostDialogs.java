@@ -55,6 +55,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.NumberPicker;
 import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.maktub.purchase.OfficialAppNote;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -845,10 +846,14 @@ public class BoostDialogs {
         AlertDialog.Builder builder = new AlertDialog.Builder(baseFragment.getContext(), baseFragment.getResourceProvider());
         builder.setTitle(LocaleController.getString(R.string.BoostingMoreBoostsNeeded));
         builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatPluralString("BoostingGetMoreBoostByGiftingCount", BoostRepository.boostsPerSentGift(), chat.title)));
-        builder.setNegativeButton(getString("GiftPremium", R.string.GiftPremium), (dialogInterface, i) -> {
-            bottomSheet.dismiss();
-            GiftRecipientSheet.open();
-        });
+        if (OfficialAppNote.needed()) {
+            builder.setMessage(TextUtils.concat(AndroidUtilities.replaceTags(LocaleController.formatPluralString("BoostingGetMoreBoostByGiftingCount", BoostRepository.boostsPerSentGift(), chat.title)), "\n\n", getString(R.string.MaktubPurchaseGiftPremium)));
+        } else {
+            builder.setNegativeButton(getString("GiftPremium", R.string.GiftPremium), (dialogInterface, i) -> {
+                bottomSheet.dismiss();
+                GiftRecipientSheet.open();
+            });
+        }
         builder.setPositiveButton(getString("Close", R.string.Close), (dialogInterface, i) -> {
 
         });

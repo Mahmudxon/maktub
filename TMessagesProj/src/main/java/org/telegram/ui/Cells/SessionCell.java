@@ -23,7 +23,9 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -54,12 +56,16 @@ import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.DotDividerSpan;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.TypefaceSpan;
+import org.telegram.ui.maktub.MaktubFonts;
+import org.telegram.ui.maktub.MaktubRows;
+import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.settings.SettingsIcons;
 
 public class SessionCell extends FrameLayout {
 
     private int currentType;
     private TextView nameTextView;
-    private TextView onlineTextView;
     private TextView detailTextView;
     private TextView detailExTextView;
     private BackupImageView placeholderImageView;
@@ -76,87 +82,64 @@ public class SessionCell extends FrameLayout {
     public SessionCell(Context context, int type) {
         super(context);
 
-        linearLayout = new LinearLayout(context);
-        linearLayout.setOrientation(LinearLayout.HORIZONTAL);
-        linearLayout.setWeightSum(1);
-
         currentType = type;
+        final boolean chip = MaktubRows.hasIconTile();
+        final int slot = MaktubRows.iconSlot();
+        final int side = chip ? 14 : MaktubTokens.cardPadding();
+        final boolean rtl = LocaleController.isRTL;
+        final int gravity = rtl ? Gravity.RIGHT : Gravity.LEFT;
+        final int textLeft = MaktubRows.textLeftWithIcon();
 
-        if (type == 1) {
-            addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 30, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 15 : 49), 11, (LocaleController.isRTL ? 49 : 15), 0));
-
-            avatarDrawable = new AvatarDrawable();
-            avatarDrawable.setTextSize(dp(10));
-
-            imageView = new BackupImageView(context);
-            imageView.setRoundRadius(dp(10));
-            addView(imageView, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 21), 13, (LocaleController.isRTL ? 21 : 0), 0));
-        } else {
+        avatarDrawable = new AvatarDrawable();
+        if (type == 0) {
             placeholderImageView = new BackupImageView(context);
-            placeholderImageView.setRoundRadius(dp(10));
-            addView(placeholderImageView, LayoutHelper.createFrame(42, 42, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 16), 9, (LocaleController.isRTL ? 16 : 0), 0));
-
-            avatarDrawable = new AvatarDrawable();
-
-            imageView = new BackupImageView(context);
-            imageView.setRoundRadius(dp(10));
-            addView(imageView, LayoutHelper.createFrame(42, 42, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 16), 9, (LocaleController.isRTL ? 16 : 0), 0));
-
-            addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 30, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 15 : 72), 6.333f, (LocaleController.isRTL ? 72 : 15), 0));
+            addView(placeholderImageView, LayoutHelper.createFrame(slot, slot, gravity | Gravity.CENTER_VERTICAL, rtl ? 0 : MaktubRows.iconLeft(), 0, rtl ? MaktubRows.iconLeft() : 0, 0));
         }
+        imageView = new BackupImageView(context);
+        addView(imageView, LayoutHelper.createFrame(slot, slot, gravity | Gravity.CENTER_VERTICAL, rtl ? 0 : MaktubRows.iconLeft(), 0, rtl ? MaktubRows.iconLeft() : 0, 0));
 
+        linearLayout = new LinearLayout(context);
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
+        addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, rtl ? side : textLeft, 10, rtl ? textLeft : side, 10));
 
-        nameTextView = new TextView(context);
+        nameTextView = line(context, gravity);
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText);
-        nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 15 : 16);
-        nameTextView.setLines(1);
-        nameTextView.setTypeface(AndroidUtilities.bold());
-        nameTextView.setMaxLines(1);
-        nameTextView.setSingleLine(true);
-        nameTextView.setEllipsize(TextUtils.TruncateAt.END);
-        nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+        MaktubRows.title(nameTextView);
+        detailTextView = line(context, gravity);
+        ThemeBind.textColor(detailTextView, Theme.key_windowBackgroundWhiteGrayText);
+        MaktubRows.subtitle(detailTextView);
+        detailExTextView = line(context, gravity);
+        ThemeBind.textColor(detailExTextView, Theme.key_windowBackgroundWhiteGrayText);
+        MaktubRows.subtitle(detailExTextView);
+    }
 
-        onlineTextView = new TextView(context);
-        onlineTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 12 : 13);
-        onlineTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP);
+    private TextView line(Context context, int gravity) {
+        final TextView view = new TextView(context);
+        view.setSingleLine(true);
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setGravity(gravity);
+        linearLayout.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return view;
+    }
 
-        if (LocaleController.isRTL) {
-            linearLayout.addView(onlineTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 0, 2, 0, 0));
-            linearLayout.addView(nameTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, Gravity.RIGHT | Gravity.TOP, 10, 0, 0, 0));
+    /** The device as a line icon, on the circle of the default skin; red for a login that is not finished. */
+    private void setIcon(String path, boolean danger) {
+        final int ink = MaktubTokens.color(danger ? MaktubTokens.ERROR : MaktubRows.hasIconTile() ? MaktubTokens.ON_PRIMARY_CONTAINER : MaktubTokens.ON_SURFACE);
+        final int size = MaktubRows.hasIconTile() ? 22 : 24;
+        final Drawable icon = SettingsIcons.create(path, size, ink);
+        if (MaktubRows.hasIconTile()) {
+            final CombinedDrawable drawable = new CombinedDrawable(Theme.createCircleDrawable(dp(40), MaktubTokens.color(danger ? MaktubTokens.FIELD : MaktubTokens.PRIMARY_CONTAINER)), icon);
+            drawable.setIconSize(dp(size), dp(size));
+            drawable.setCustomSize(dp(40), dp(40));
+            imageView.setImageDrawable(drawable);
         } else {
-            linearLayout.addView(nameTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, Gravity.LEFT | Gravity.TOP, 0, 0, 10, 0));
-            linearLayout.addView(onlineTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.TOP, 0, 2, 0, 0));
+            imageView.setImageDrawable(icon);
         }
+    }
 
-        int leftMargin;
-        int rightMargin;
-        if (LocaleController.isRTL) {
-            rightMargin = type == 0 ? 72 : 21;
-            leftMargin = 21;
-        } else {
-            leftMargin = type == 0 ? 72 : 21;
-            rightMargin = 21;
-        }
-
-        detailTextView = new TextView(context);
-        ThemeBind.textColor(detailTextView, Theme.key_windowBackgroundWhiteBlackText);
-        detailTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 13 : 14);
-        detailTextView.setLines(1);
-        detailTextView.setMaxLines(1);
-        detailTextView.setSingleLine(true);
-        detailTextView.setEllipsize(TextUtils.TruncateAt.END);
-        detailTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-        addView(detailTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, leftMargin, type == 0 ? 28 : 36, rightMargin, 0));
-
-        detailExTextView = new TextView(context);
-        ThemeBind.textColor(detailExTextView, Theme.key_windowBackgroundWhiteGrayText3);
-        detailExTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 13 : 14);
-        detailExTextView.setLines(1);
-        detailExTextView.setMaxLines(1);
-        detailExTextView.setSingleLine(true);
-        detailExTextView.setEllipsize(TextUtils.TruncateAt.END);
-        detailExTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-        addView(detailExTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, leftMargin, type == 0 ? 46 : 59, rightMargin, 0));
+    private static String iconPath(TLRPC.TL_authorization session) {
+        final String platform = (session.platform + " " + session.system_version + " " + session.device_model).toLowerCase();
+        return platform.contains("android") || platform.contains("ios") || platform.contains("iphone") || platform.contains("ipad") ? SettingsIcons.PHONE_DEVICE : SettingsIcons.DESKTOP_DEVICE;
     }
 
     private void setContentAlpha(float alpha) {
@@ -168,9 +151,6 @@ public class SessionCell extends FrameLayout {
         }
         if (nameTextView != null) {
             nameTextView.setAlpha(alpha);
-        }
-        if (onlineTextView != null) {
-            onlineTextView.setAlpha(alpha);
         }
         if (imageView != null) {
             imageView.setAlpha(alpha);
@@ -185,13 +165,14 @@ public class SessionCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(currentType == 0 ? 70 : 90) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
     }
 
     public void setSession(TLObject object, boolean divider) {
         needDivider = divider;
+        setWillNotDraw(false); // a cell without a background skips onDraw(), and with it the line
 
-        imageView.setRoundRadius(dp(10));
+        imageView.setRoundRadius(0);
 
         if (object instanceof TL_account.TL_connectedBot) {
             final TL_account.TL_connectedBot bot = (TL_account.TL_connectedBot) object;
@@ -208,7 +189,7 @@ public class SessionCell extends FrameLayout {
             }
         } else if (object instanceof TLRPC.TL_authorization) {
             final TLRPC.TL_authorization session = (TLRPC.TL_authorization) object;
-            imageView.setImageDrawable(createDrawable(42, session));
+            setIcon(iconPath(session), session.password_pending || session.unconfirmed);
 
             StringBuilder stringBuilder = new StringBuilder();
             if (session.device_model.length() != 0) {
@@ -247,7 +228,14 @@ public class SessionCell extends FrameLayout {
                 dotDividerSpan.setDotSize(2);
                 spannableStringBuilder.append(" . ").setSpan(dotDividerSpan, spannableStringBuilder.length() - 2, spannableStringBuilder.length() - 1, 0);
             }
+            final int timeStart = spannableStringBuilder.length();
             spannableStringBuilder.append(timeText);
+            if ((session.flags & 1) != 0) {
+                spannableStringBuilder.setSpan(new ForegroundColorSpan(MaktubTokens.color(MaktubTokens.TERTIARY)), timeStart, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                spannableStringBuilder.setSpan(new TypefaceSpan(MaktubFonts.weight(600)), timeStart, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (session.password_pending || session.unconfirmed) {
+                spannableStringBuilder.setSpan(new ForegroundColorSpan(MaktubTokens.color(MaktubTokens.ERROR)), 0, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             detailExTextView.setText(spannableStringBuilder);
 
             stringBuilder = new StringBuilder();
@@ -261,16 +249,12 @@ public class SessionCell extends FrameLayout {
             nameTextView.setText(session.domain);
             String name;
             if (user != null) {
-                avatarDrawable.setInfo(currentAccount, user);
                 name = UserObject.getFirstName(user);
-                imageView.setForUserOrChat(user, avatarDrawable);
             } else {
                 name = "";
             }
 
-            setTag(Theme.key_windowBackgroundWhiteGrayText3);
-            onlineTextView.setText(LocaleController.stringForMessageListDate(session.date_active));
-            ThemeBind.textColor(onlineTextView, Theme.key_windowBackgroundWhiteGrayText3);
+            setIcon(SettingsIcons.LANGUAGE, false);
 
             StringBuilder stringBuilder = new StringBuilder();
             if (session.ip.length() != 0) {
@@ -278,11 +262,11 @@ public class SessionCell extends FrameLayout {
             }
             if (session.region.length() != 0) {
                 if (stringBuilder.length() != 0) {
-                    stringBuilder.append(" ");
+                    stringBuilder.append(" · ");
                 }
-                stringBuilder.append("— ");
                 stringBuilder.append(session.region);
             }
+            stringBuilder.append(" · ").append(LocaleController.stringForMessageListDate(session.date_active));
             detailExTextView.setText(stringBuilder);
 
             stringBuilder = new StringBuilder();
@@ -291,13 +275,13 @@ public class SessionCell extends FrameLayout {
             }
             if (session.browser.length() != 0 ) {
                 if (stringBuilder.length() != 0) {
-                    stringBuilder.append(", ");
+                    stringBuilder.append(" · ");
                 }
                 stringBuilder.append(session.browser);
             }
             if (session.platform.length() != 0) {
                 if (stringBuilder.length() != 0) {
-                    stringBuilder.append(", ");
+                    stringBuilder.append(" · ");
                 }
                 stringBuilder.append(session.platform);
             }
@@ -470,19 +454,19 @@ public class SessionCell extends FrameLayout {
                 View parent = (View) getParent();
                 globalGradient.setParentSize(parent.getMeasuredWidth(), parent.getMeasuredHeight(), -getX());
             }
-            float y = linearLayout.getTop() + nameTextView.getTop() + dp(12);
+            float y = linearLayout.getTop() + nameTextView.getTop() + dp(11);
             float x = linearLayout.getX();
 
             AndroidUtilities.rectTmp.set(x, y - dp(4), x + getMeasuredWidth() * 0.2f, y + dp(4));
             canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(4), dp(4), globalGradient.getPaint());
 
-            y = linearLayout.getTop() + detailTextView.getTop() - dp(1);
+            y = linearLayout.getTop() + detailTextView.getTop() + dp(9);
             x = linearLayout.getX();
 
             AndroidUtilities.rectTmp.set(x, y - dp(4), x + getMeasuredWidth() * 0.4f, y + dp(4));
             canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(4), dp(4), globalGradient.getPaint());
 
-            y = linearLayout.getTop() + detailExTextView.getTop() - dp(1);
+            y = linearLayout.getTop() + detailExTextView.getTop() + dp(9);
             x = linearLayout.getX();
 
             AndroidUtilities.rectTmp.set(x, y - dp(4), x + getMeasuredWidth() * 0.3f, y + dp(4));
@@ -494,8 +478,7 @@ public class SessionCell extends FrameLayout {
             }
         }
         if (needDivider) {
-            int margin = currentType == 1 ? 49 : 72;
-            canvas.drawLine(LocaleController.isRTL ? 0 : dp(margin), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? dp(margin) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+            MaktubRows.drawDivider(canvas, this, MaktubRows.textLeftWithIcon(), Theme.dividerPaint);
         }
     }
 
@@ -503,16 +486,7 @@ public class SessionCell extends FrameLayout {
         this.globalGradient = globalGradient;
         showStub = true;
 
-        final TLRPC.TL_authorization auth = new TLRPC.TL_authorization();
-        auth.platform = "android";
-        auth.device_model = (android.os.Build.MANUFACTURER + android.os.Build.MODEL);
-        auth.app_name = "";
-        CombinedDrawable combinedDrawable = createDrawable(42, auth);
-        if (placeholderImageView != null) {
-            placeholderImageView.setImageDrawable(combinedDrawable);
-        } else {
-            imageView.setImageDrawable(combinedDrawable);
-        }
+        setIcon(SettingsIcons.PHONE_DEVICE, false);
         invalidate();
     }
 
