@@ -106,14 +106,15 @@ final class FeedAdsConsent {
 
     /**
      * Whether a network outside Google's own consent handling may personalize ads. False unless we know that
-     * no consent is needed here, or the user agreed to storage (1), a personalized profile (3) and its use (4).
+     * neither consent nor an opt-out applies here, or the user agreed to storage (1), a personalized profile (3) and its use (4).
      */
     boolean canPersonalize() {
         if (!FeedAdsConfig.hasAdMobAppId() || !regionKnown) {
             return false;
         }
         if (info.getConsentStatus() == ConsentInformation.ConsentStatus.NOT_REQUIRED) {
-            return true;
+            // US states ask for no consent, but the user can opt out there, which only Google's SDK is told about.
+            return !isPrivacyOptionsRequired();
         }
         final SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(ApplicationLoader.applicationContext);
         final String purposes = preferences.getString("IABTCF_PurposeConsents", "");
