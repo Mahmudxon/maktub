@@ -2906,15 +2906,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 allowReadCallLog = true;
                                 allowReadPhoneNumbers = true;
                             }
+                            // The Google Play build has no call log permission, so the code cannot be read from a missed call there.
+                            boolean flashCallPossible = AndroidUtilities.isPermissionDeclared(Manifest.permission.READ_CALL_LOG);
                             if (checkPermissions) {
                                 permissionsItems.clear();
                                 if (!allowCall) {
                                     permissionsItems.add(Manifest.permission.READ_PHONE_STATE);
                                 }
-                                if (!allowCancelCall) {
+                                if (!allowCancelCall && flashCallPossible) {
                                     permissionsItems.add(Manifest.permission.CALL_PHONE);
                                 }
-                                if (!allowReadCallLog) {
+                                if (!allowReadCallLog && flashCallPossible) {
                                     permissionsItems.add(Manifest.permission.READ_CALL_LOG);
                                 }
                                 if (!allowReadPhoneNumbers && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -2928,10 +2930,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                                         builder.setPositiveButton(getString("Continue", R.string.Continue), null);
                                         int resId;
-                                        if (!allowCall && (!allowCancelCall || !allowReadCallLog)) {
+                                        if (!allowCall && flashCallPossible && (!allowCancelCall || !allowReadCallLog)) {
                                             builder.setMessage(getString("AllowReadCallAndLog", R.string.AllowReadCallAndLog));
                                             resId = R.raw.calls_log;
-                                        } else if (!allowCancelCall || !allowReadCallLog) {
+                                        } else if (flashCallPossible && (!allowCancelCall || !allowReadCallLog)) {
                                             builder.setMessage(getString("AllowReadCallLog", R.string.AllowReadCallLog));
                                             resId = R.raw.calls_log;
                                         } else {
@@ -2980,15 +2982,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     allowReadPhoneNumbers = getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
                 }
+                // The Google Play build has no call log permission, so the code cannot be read from a missed call there.
+                boolean flashCallPossible = AndroidUtilities.isPermissionDeclared(Manifest.permission.READ_CALL_LOG);
                 if (checkPermissions) {
                     permissionsItems.clear();
                     if (!allowCall) {
                         permissionsItems.add(Manifest.permission.READ_PHONE_STATE);
                     }
-                    if (!allowCancelCall) {
+                    if (!allowCancelCall && flashCallPossible) {
                         permissionsItems.add(Manifest.permission.CALL_PHONE);
                     }
-                    if (!allowReadCallLog) {
+                    if (!allowReadCallLog && flashCallPossible) {
                         permissionsItems.add(Manifest.permission.READ_CALL_LOG);
                     }
                     if (!allowReadPhoneNumbers && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -3002,10 +3006,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                             builder.setPositiveButton(getString("Continue", R.string.Continue), null);
                             int resId;
-                            if (!allowCall && (!allowCancelCall || !allowReadCallLog)) {
+                            if (!allowCall && flashCallPossible && (!allowCancelCall || !allowReadCallLog)) {
                                 builder.setMessage(getString("AllowReadCallAndLog", R.string.AllowReadCallAndLog));
                                 resId = R.raw.calls_log;
-                            } else if (!allowCancelCall || !allowReadCallLog) {
+                            } else if (flashCallPossible && (!allowCancelCall || !allowReadCallLog)) {
                                 builder.setMessage(getString("AllowReadCallLog", R.string.AllowReadCallLog));
                                 resId = R.raw.calls_log;
                             } else {

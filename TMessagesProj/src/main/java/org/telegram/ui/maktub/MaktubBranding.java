@@ -12,6 +12,9 @@ public final class MaktubBranding {
     public static final String APP_NAME = "Maktub Messenger";
     public static final String APP_NAME_SHORT = "Maktub";
 
+    /** Maktub's own policy; it links to Telegram's. Not a string resource, because Telegram's cloud language packs would replace it. */
+    public static final String PRIVACY_POLICY_URL = "https://mahmudxon.github.io/maktub/privacy.html";
+
     /** The logo's blue, top to bottom; the same as in icon_background_sa.xml. */
     public static final int LOGO_TOP = 0xFF37BBFE, LOGO_BOTTOM = 0xFF229ED9;
 

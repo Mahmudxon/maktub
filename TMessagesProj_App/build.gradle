@@ -112,6 +112,13 @@ android {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest.xml'
     }
 
+    // The Google Play bundle: the same app without the permissions Play restricts.
+    sourceSets {
+        bundleAfatRelease {
+            manifest.srcFile '../TMessagesProj/config/play/AndroidManifest.xml'
+        }
+    }
+
     flavorDimensions = ["minApi"]
 
     productFlavors {

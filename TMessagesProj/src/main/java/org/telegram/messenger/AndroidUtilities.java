@@ -4363,6 +4363,23 @@ public class AndroidUtilities {
         }
     }
 
+    private static java.util.Set<String> declaredPermissions;
+
+    /** Whether this build's manifest asks for the permission: the Google Play build has fewer of them. */
+    public static boolean isPermissionDeclared(String permission) {
+        if (declaredPermissions == null) {
+            try {
+                Context context = ApplicationLoader.applicationContext;
+                String[] all = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+                declaredPermissions = all == null ? new HashSet<>() : new HashSet<>(java.util.Arrays.asList(all));
+            } catch (Exception e) {
+                FileLog.e(e);
+                return true;
+            }
+        }
+        return declaredPermissions.contains(permission);
+    }
+
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
             String realMimeType = null;
@@ -4385,7 +4402,7 @@ public class AndroidUtilities {
             }
             if (realMimeType != null && realMimeType.equals("application/vnd.android.package-archive")) {
                 if (restrict) return true;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isPermissionDeclared(android.Manifest.permission.REQUEST_INSTALL_PACKAGES) && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
                     AlertsCreator.createApkRestrictedDialog(activity, resourcesProvider).show();
                     return true;
                 }

@@ -1264,7 +1264,7 @@ public class LinkManager {
             return true;
         }
         if ("privacy-policy".equalsIgnoreCase(first)) {
-            Browser.openUrl(activity, LocaleController.getString(R.string.PrivacyPolicyUrl));
+            Browser.openUrl(activity, org.telegram.ui.maktub.MaktubBranding.PRIVACY_POLICY_URL);
             return true;
         }
 
