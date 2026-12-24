@@ -792,23 +792,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            loadTexture(v -> {
-                // the app has no logo yet: its first letter stands where Telegram's plane was
-                final Bitmap plane = BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), R.drawable.intro_tg_plane);
-                final int width = plane != null ? plane.getWidth() : dp(82), height = plane != null ? plane.getHeight() : dp(74);
-                final Bitmap bm = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(0xFFFFFFFF);
-                paint.setTypeface(MaktubFonts.weight(700));
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(height * 1.15f);
-                new Canvas(bm).drawText("M", width / 2f, height / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
-                return bm;
-            }, 21);
+            loadTexture(R.drawable.intro_tg_plane, 21);
             loadTexture(v -> {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(MaktubTokens.color(MaktubTokens.FILL));
                 int size = dp(ICON_HEIGHT_DP);
+                paint.setShader(new android.graphics.LinearGradient(0, 0, 0, size, MaktubBranding.LOGO_TOP, MaktubBranding.LOGO_BOTTOM, android.graphics.Shader.TileMode.CLAMP));
                 Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(bm);
                 c.drawCircle(size / 2f, size / 2f, size / 2f, paint);

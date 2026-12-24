@@ -158,7 +158,8 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
     @SuppressLint("NotifyDataSetChanged")
     private void updateIconsVisibility() {
         availableIcons.clear();
-        availableIcons.addAll(Arrays.asList(LauncherIconController.LauncherIcon.values()));
+        // The others still show Telegram's plane.
+        availableIcons.addAll(Arrays.asList(LauncherIconController.LauncherIcon.DEFAULT, LauncherIconController.LauncherIcon.AQUA, LauncherIconController.LauncherIcon.NOX));
         if (MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
             for (int i = 0; i < availableIcons.size(); i++) {
                 if (availableIcons.get(i).premium) {

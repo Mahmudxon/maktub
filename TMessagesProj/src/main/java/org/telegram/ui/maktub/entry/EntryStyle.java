@@ -22,7 +22,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.maktub.MaktubBranding;
 import org.telegram.ui.maktub.MaktubFonts;
 import org.telegram.ui.maktub.MaktubIcons;
 import org.telegram.ui.maktub.MaktubSkin;
@@ -200,7 +203,7 @@ public final class EntryStyle {
         return new Badge(icon);
     }
 
-    /** The app has no logo yet, its first letter stands in for it, as on the intro page. */
+    /** The app's logo, as on the intro page. */
     public static Drawable logo() {
         return new Badge(null);
     }
@@ -213,7 +216,7 @@ public final class EntryStyle {
 
         Badge(String icon) {
             this.icon = icon;
-            drawable = icon == null ? null : MaktubIcons.create(icon, 24, pick(1.9f, 1.8f, 1.8f), 0xFFFFFFFF);
+            drawable = icon == null ? ApplicationLoader.applicationContext.getDrawable(R.drawable.maktub_logo) : MaktubIcons.create(icon, 24, pick(1.9f, 1.8f, 1.8f), 0xFFFFFFFF);
         }
 
         @Override
@@ -232,13 +235,12 @@ public final class EntryStyle {
             final float size = rect.width(), k = size / getIntrinsicWidth();
             paint.setShader(null);
             if (icon == null) {
-                paint.setColor(MaktubTokens.color(MaktubTokens.PRIMARY));
+                paint.setColor(0xFFFFFFFF);
+                paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, MaktubBranding.LOGO_TOP, MaktubBranding.LOGO_BOTTOM, Shader.TileMode.CLAMP));
                 canvas.drawOval(rect, paint);
-                paint.setColor(MaktubTokens.color(MaktubTokens.ON_PRIMARY));
-                paint.setTypeface(MaktubFonts.weight(700));
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(size * .5f);
-                canvas.drawText("M", rect.centerX(), rect.centerY() - (paint.ascent() + paint.descent()) / 2f, paint);
+                final int half = Math.round(size * .31f);
+                drawable.setBounds(Math.round(rect.centerX()) - half, Math.round(rect.centerY()) - half, Math.round(rect.centerX()) + half, Math.round(rect.centerY()) + half);
+                drawable.draw(canvas);
                 return;
             }
             final float radius = dpf2(pick(56, 33, 24)) * k;

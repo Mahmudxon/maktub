@@ -12,6 +12,9 @@ public final class MaktubBranding {
     public static final String APP_NAME = "Maktub Messenger";
     public static final String APP_NAME_SHORT = "Maktub";
 
+    /** The logo's blue, top to bottom; the same as in icon_background_sa.xml. */
+    public static final int LOGO_TOP = 0xFF37BBFE, LOGO_BOTTOM = 0xFF229ED9;
+
     private static final String[] TELEGRAM_NAMES = {"Telegram", "تيليجرام", "تليجرام", "تيليغرام", "텔레그램"};
 
     private static final String[] APP_KEYS = {
