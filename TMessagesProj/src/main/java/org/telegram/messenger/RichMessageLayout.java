@@ -8190,6 +8190,7 @@ public class RichMessageLayout {
                 final File file = path();
                 if (activity != null && file != null) AndroidUtilities.openForView(file, FileLoader.getDocumentFileName(document), document.mime_type, activity, root.resourcesProvider, false);
             } else if (buttonState == 1 && document != null) {
+                if (org.telegram.ui.maktub.ApkGuard.blocks(view == null ? null : view.getContext(), document)) return;
                 FileLoader.getInstance(root.currentAccount).loadFile(document, root.messageObject, 1, 1);
                 buttonState = 2;
                 radialProgress.setIcon(MediaActionDrawable.ICON_CANCEL, true, true);

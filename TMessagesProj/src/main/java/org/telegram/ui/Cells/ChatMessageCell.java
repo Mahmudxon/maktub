@@ -15071,6 +15071,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             delegate.didPressRevealSensitiveContent(this);
             return;
         }
+        if (buttonState == 0 && documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT && org.telegram.ui.maktub.ApkGuard.blocks(getContext(), documentAttach)) {
+            return;
+        }
         if (currentMessageObject != null && !currentMessageObject.isAnyKindOfSticker()) {
             currentMessageObject.putInDownloadsStore = true;
         }

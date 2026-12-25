@@ -163,18 +163,33 @@ final class FeedPostPage extends FeedPage {
         row.setMinimumHeight(dp(48));
         avatar = new FeedAvatarView(context);
         row.addView(avatar, LayoutHelper.createLinear(40, 40));
-        final LinearLayout names = new LinearLayout(context);
+        join = label(context, FeedStyle.semibold(), 14, 0xFF0B1B33);
+        // The same width before and after joining, whatever the length of the name.
+        final int joinWidth = dp(32) + (int) Math.ceil(Math.max(join.getPaint().measureText(getString(R.string.MaktubFeedJoin)), join.getPaint().measureText(getString(R.string.MaktubFeedJoined))));
+        final LinearLayout names = new LinearLayout(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                // The button after the name gets its room first.
+                final int taken = join.getVisibility() == GONE ? 0 : joinWidth + dp(14);
+                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.max(0, MeasureSpec.getSize(widthMeasureSpec) - taken), MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec);
+            }
+        };
         names.setOrientation(LinearLayout.VERTICAL);
         author = label(context, FeedStyle.semibold(), 15, FeedStyle.TEXT);
+        // A name that does not fit runs while its page is on screen, see setActive.
+        author.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        author.setMarqueeRepeatLimit(-1);
+        author.setHorizontalFadingEdgeEnabled(true);
         names.addView(author);
         meta = label(context, FeedStyle.regular(), 13, FeedStyle.TEXT_META);
         names.addView(meta);
         row.addView(names, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, Gravity.CENTER_VERTICAL, 10, 0, 0, 0));
-        join = label(context, FeedStyle.semibold(), 14, 0xFF0B1B33);
         join.setGravity(Gravity.CENTER);
-        join.setPadding(dp(16), 0, dp(16), 0);
         ScaleStateListAnimator.apply(join);
-        row.addView(join, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0f, Gravity.CENTER_VERTICAL, 14, 0, 0, 0));
+        final LinearLayout.LayoutParams joinParams = new LinearLayout.LayoutParams(joinWidth, dp(44));
+        joinParams.gravity = Gravity.CENTER_VERTICAL;
+        joinParams.leftMargin = dp(14);
+        row.addView(join, joinParams);
         header.addView(row);
         similar = label(context, FeedStyle.semibold(), 12, FeedStyle.TEXT);
         similar.setGravity(Gravity.CENTER_VERTICAL);
@@ -884,6 +899,7 @@ final class FeedPostPage extends FeedPage {
     void setActive(boolean active) {
         if (this.active == active) return;
         this.active = active;
+        author.setSelected(active);
         placeDiscs();
         if (active) {
             // The sound may have been turned on or off on another page.

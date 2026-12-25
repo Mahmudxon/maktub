@@ -12,7 +12,7 @@ interface FeedAdProvider {
         void onFailed(String reason);
     }
 
-    /** Short id used in configuration: admob, yandex, meta. */
+    /** Short id used in configuration: admob, yandex. */
     String id();
 
     /** False when this build has no ad unit for the network, so the provider is off. */

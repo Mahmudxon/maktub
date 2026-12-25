@@ -764,11 +764,6 @@
             android:name="com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider"
             android:authorities="${applicationId}.YandexAdsInitializeProvider"
             tools:node="remove" />
-        <!-- Loads Meta's 5 MB dex at every app launch. The AdMob adapter starts the SDK when it is needed. -->
-        <provider
-            android:name="com.facebook.ads.AudienceNetworkContentProvider"
-            android:authorities="${applicationId}.AudienceNetworkContentProvider"
-            tools:node="remove" />
         <!-- Exported by AppMetrica to read the install source of preinstalled apps; not needed here. -->
         <provider
             android:name="io.appmetrica.analytics.internal.PreloadInfoContentProvider"

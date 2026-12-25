@@ -35129,6 +35129,9 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case OPTION_SHARE: {
+                if (org.telegram.ui.maktub.ApkGuard.blocks(getParentActivity(), selectedObject.getDocument())) {
+                    break;
+                }
                 String path = selectedObject.messageOwner.attachPath;
                 if (path != null && path.length() > 0) {
                     File temp = new File(path);

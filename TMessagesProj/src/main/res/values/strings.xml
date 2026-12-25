@@ -4230,6 +4230,7 @@
     <string name="Page4Title">Secure</string>
     <string name="Page5Title">Powerful</string>
     <string name="Page6Title">Cloud-Based</string>
+    <string name="MaktubIntroMessage">**Maktub** is an **unofficial** Telegram client.\nIt is **free** and **secure**.</string>
     <string name="Page1Message">The world\'s **fastest** messaging app.\nIt is **free** and **secure**.</string>
     <string name="Page2Message">**Maktub** delivers messages faster than\nany other application.</string>
     <string name="Page3Message">**Maktub** provides free unlimited cloud storage for chats and media.</string>

@@ -166,6 +166,9 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                     }
                     AndroidUtilities.openDocument(message, parentActivity, parentFragment);
                 } else if (!cell.isLoading()) {
+                    if (org.telegram.ui.maktub.ApkGuard.blocks(view.getContext(), document)) {
+                        return;
+                    }
                     messageObject.putInDownloadsStore = true;
                     AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);
                     cell.updateFileExistIcon(true);

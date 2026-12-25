@@ -131,14 +131,10 @@ dependencies {
 
     implementation 'com.google.android.recaptcha:recaptcha:18.7.1'
 
-    // Feed ads, see .maktub/ADS.md. These are the last versions for minSdk 23: play-services-ads 25.5.0
-    // and the Meta adapter 6.22.1.0 require 24. Meta serves only through AdMob bidding.
+    // Feed ads, see .maktub/ADS.md. This is the last version for minSdk 23: play-services-ads 25.5.0
+    // requires 24.
     implementation 'com.google.android.gms:play-services-ads:25.4.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
-    implementation('com.google.ads.mediation:facebook:6.22.0.1') {
-        exclude group: 'com.google.android.libraries.ads.mobile.sdk', module: 'ads-mobile-sdk'
-    }
-    implementation 'com.facebook.android:audience-network-sdk:6.22.0'
     // mobileads brings AppMetrica. Its modules that read the location, watch for screenshots and report purchases
     // have no place in a messenger; it looks them up by name and works without them.
     def withoutTracking = { dependency ->
@@ -307,7 +303,7 @@ def adsConfig(target, boolean testIds) {
     def id = { String key, String testId -> (testIds ? testId : (getProps(key) ?: '')).trim() }
     def field = { String name, String value -> target.buildConfigField "String", name, "\"" + value + "\"" }
     def admobAppId = id('ADS_ADMOB_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
-    field('ADS_PROVIDERS', (getProps('ADS_PROVIDERS') ?: 'admob,yandex,meta').trim())
+    field('ADS_PROVIDERS', (getProps('ADS_PROVIDERS') ?: 'admob,yandex').trim())
     field('ADS_ADMOB_APP_ID', admobAppId)
     field('ADS_ADMOB_NATIVE_ID', id('ADS_ADMOB_NATIVE_ID', 'ca-app-pub-3940256099942544/2247696110'))
     field('ADS_YANDEX_NATIVE_ID', id('ADS_YANDEX_NATIVE_ID', 'demo-native-app-yandex'))

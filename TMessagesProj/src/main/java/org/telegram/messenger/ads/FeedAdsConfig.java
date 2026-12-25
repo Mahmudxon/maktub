@@ -35,8 +35,6 @@ final class FeedAdsConfig {
                 return new AdMobProvider();
             case YandexProvider.ID:
                 return new YandexProvider();
-            case MetaProvider.ID:
-                return new MetaProvider();
             default:
                 FileLog.e("feed ads: unknown provider in ADS_PROVIDERS: " + id);
                 return null;

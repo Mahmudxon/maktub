@@ -27,8 +27,9 @@ public class MaktubListCard extends RecyclerView.ItemDecoration {
         this.resourcesProvider = resourcesProvider;
     }
 
+    /** Screen edge to card, dp: half of the other cards' margin, as the rows need all the width they can get. */
     public static int margin() {
-        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 0 : MaktubTokens.pageMargin();
+        return MaktubSkin.current() == MaktubSkin.DEFAULT ? 0 : 6;
     }
 
     @Override

@@ -4293,7 +4293,7 @@ public class AndroidUtilities {
             return;
         }
         TLRPC.Document document = message.getDocument();
-        if (document == null) {
+        if (document == null || org.telegram.ui.maktub.ApkGuard.blocks(activity, document)) {
             return;
         }
         File f = null;
@@ -4382,6 +4382,9 @@ public class AndroidUtilities {
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
+            if (org.telegram.ui.maktub.ApkGuard.blocks(activity, fileName, mimeType) || org.telegram.ui.maktub.ApkGuard.blocks(activity, f.getName(), null)) {
+                return true;
+            }
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -4552,6 +4555,9 @@ public class AndroidUtilities {
         String fileName = FileLoader.getAttachFileName(media);
         File f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(media, true);
         if (f != null && f.exists()) {
+            if (org.telegram.ui.maktub.ApkGuard.blocks(activity, fileName, media instanceof TLRPC.Document ? ((TLRPC.Document) media).mime_type : null)) {
+                return true;
+            }
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

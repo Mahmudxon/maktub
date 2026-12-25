@@ -1161,6 +1161,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     }
                     AndroidUtilities.openDocument(message, parentActivity, parentFragment);
                 } else if (!cell.isLoading()) {
+                    if (org.telegram.ui.maktub.ApkGuard.blocks(view.getContext(), document)) {
+                        return;
+                    }
                     MessageObject messageObject = cell.getMessage();
                     messageObject.putInDownloadsStore = true;
                     AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);

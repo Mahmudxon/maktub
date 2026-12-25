@@ -18,7 +18,7 @@ import org.telegram.ui.Components.LayoutHelper;
  * For AdMob, "--es unit ID" asks another unit and "--ez plain true" drops our request options.
  * "--ei hide MS" acts as a Feed that is left 200 ms after opening and visited again MS later.
  * "--ez privacy true" only refreshes the status behind the "Ad privacy" row, as Settings does; no form may open.
- * adb shell am start -n PACKAGE/org.telegram.messenger.ads.FeedAdsDebugActivity --es provider admob|yandex|meta|feed
+ * adb shell am start -n PACKAGE/org.telegram.messenger.ads.FeedAdsDebugActivity --es provider admob|yandex|feed
  */
 public class FeedAdsDebugActivity extends Activity {
 

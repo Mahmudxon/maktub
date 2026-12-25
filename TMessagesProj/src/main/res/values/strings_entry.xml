@@ -8,4 +8,9 @@
     <string name="MaktubSecretChat">Secret chat</string>
     <string name="MaktubContactsCount_one">%1$d contact</string>
     <string name="MaktubContactsCount_other">%1$d contacts</string>
+    <string name="MaktubDemoTitle">Demo account for app review</string>
+    <string name="MaktubDemoInfo">This number opens a demo account for people who review the app. You will be signed in as a Telegram bot, not as a person, so Telegram limits some features: earlier chats, contacts, calls and stories are not available.\n\nTo use the app with a real account, go back and enter your own phone number.\n\nEnter the demo code:</string>
+    <string name="MaktubDemoFailed">Could not sign in to the demo account. Try again later.</string>
+    <string name="MaktubApkTitle">Installation file blocked</string>
+    <string name="MaktubApkInfo">This can be dangerous. Files like this often come from **spam** or **scam**: an app from a chat can steal your money, messages and passwords.\n\nOnly **developers** are allowed to open or save them.</string>
 </resources>

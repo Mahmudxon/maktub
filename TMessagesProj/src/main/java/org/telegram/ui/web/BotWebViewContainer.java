@@ -2859,6 +2859,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     notifyEvent(requestContext, "file_download_requested", obj("status", "cancelled"));
                     return;
                 }
+                if (org.telegram.ui.maktub.ApkGuard.blocks(getContext(), file_name, null)) {
+                    notifyEvent(requestContext, "file_download_requested", obj("status", "cancelled"));
+                    return;
+                }
                 if (downloads.getCached(url) != null) {
                     downloads.download(url, file_name);
                     notifyEvent(requestContext, "file_download_requested", obj("status", "downloading"));
@@ -5020,6 +5024,9 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                                 return;
                             } else {
                                 final String filename = AndroidUtilities.escape(getFilename(url, contentDisposition, mimeType));
+                                if (org.telegram.ui.maktub.ApkGuard.blocks(getContext(), filename, mimeType)) {
+                                    return;
+                                }
 
                                 final Runnable download = () -> {
                                     try {

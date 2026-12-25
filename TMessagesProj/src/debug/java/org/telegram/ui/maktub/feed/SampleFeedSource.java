@@ -136,7 +136,7 @@ final class SampleFeedSource extends FeedSource {
         item = story("Kamola Rahimova", GREEN, 40, "Ertalabki qahva va sokin shahar", 3, 1);
         photo(item, "qahva.webp", 824, 1784);
 
-        item = post("Tog' yo'llari", GREEN, 5 * 60, "Ko'l bo'yida tong\n\nTongni ko'l bo'yida kutib olish uchun yo'lga kechasi soat uchda chiqdik. Yo'l besh soat, o'rtada ikki marta to'xtash mumkin.\n\nEng yaxshi ko'rinish sharqiy qirg'oqdagi qarag'aylar orasidan ochiladi: quyosh cho'qqilar ortidan chiqib, suvga tushadi.\n\nIssiq kiyim, termos va zaxira batareya oling. Tongda suv bo'yi shahardagidan ancha sovuq.");
+        item = post("Tog' yo'llari va ko'llar | Rasmiy sayohat kanali", GREEN, 5 * 60, "Ko'l bo'yida tong\n\nTongni ko'l bo'yida kutib olish uchun yo'lga kechasi soat uchda chiqdik. Yo'l besh soat, o'rtada ikki marta to'xtash mumkin.\n\nEng yaxshi ko'rinish sharqiy qirg'oqdagi qarag'aylar orasidan ochiladi: quyosh cho'qqilar ortidan chiqib, suvga tushadi.\n\nIssiq kiyim, termos va zaxira batareya oling. Tongda suv bo'yi shahardagidan ancha sovuq.");
         photo(item, "tog.webp", 824, 1784);
         recommend(item, "Sayohat");
         item.contactName = "Nazira Karimova";
@@ -160,7 +160,7 @@ final class SampleFeedSource extends FeedSource {
         photo(item, "registon.webp", 824, 1784);
         numbers(item, 2310, 156, 480, 41000);
 
-        item = post("Tog' yo'llari", GREEN, 30 * 60, "Keng manzara");
+        item = post("Tog' yo'llari va ko'llar | Rasmiy sayohat kanali", GREEN, 30 * 60, "Keng manzara");
         photo(item, "kol_keng.webp", 824, 464);
         numbers(item, 98, 0, 4, 2100);
         item.canComment = false;
@@ -259,7 +259,7 @@ final class SampleFeedSource extends FeedSource {
         reply(item, "Kitob javoni", "Nega biz kitobni oxirigacha o'qimaymiz: miya yangi narsani va'da qilgan muqovadan zavq oladi, keyingi boblar esa sabr so'raydi. Yechim oddiy, kuniga o'n sahifa.", FeedReply.VIDEO, "registon.webp");
         numbers(item, 415, 8, 22, 3800);
 
-        item = post("Tog' yo'llari", GREEN, 210, "Javob: yo'l ochiq\n\nKecha so'raganlar uchun bugungi surat. Dovondan o'tsa bo'ladi.");
+        item = post("Tog' yo'llari va ko'llar | Rasmiy sayohat kanali", GREEN, 210, "Javob: yo'l ochiq\n\nKecha so'raganlar uchun bugungi surat. Dovondan o'tsa bo'ladi.");
         photo(item, "tog.webp", 824, 1784);
         reply(item, "Tungi radio", "Kuz kechasi \u2013 Tungi radio", FeedReply.MUSIC, null);
         item.reply.state = FeedReply.WAITING;

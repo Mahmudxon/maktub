@@ -175,8 +175,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public ShareDialogCell.RepostStoryDrawable repostStoryDrawable;
     // Maktub: rows are 76 dp high, the avatar is 56 dp in the default skin and 52 dp in the others
     private static final int AVATAR_SIZE = MaktubSkin.current() == MaktubSkin.DEFAULT ? 56 : 52;
-    private static final int ROW_PADDING_END = MaktubTokens.cardPadding();
-    public int avatarStart = 16;
+    private static final int ROW_PADDING_END = 14;
+    public int avatarStart = 12;
     public int messagePaddingStart = avatarStart + AVATAR_SIZE + (MaktubSkin.isHyperOs() ? 12 : 14) - 4;
     public int heightDefault = 75;
     public int heightThreeLines = 76;

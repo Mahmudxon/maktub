@@ -5992,6 +5992,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (messageObjects == null || messageObjects.isEmpty()) {
             return;
         }
+        messageObjects = org.telegram.ui.maktub.ApkGuard.withoutBlocked(context, messageObjects);
+        if (messageObjects.isEmpty()) {
+            return;
+        }
         new MediaLoader(context, accountInstance, messageObjects, onSaved).start();
     }
 
@@ -6005,6 +6009,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public static void saveFile(String fullPath, Context context, final int type, final String name, final String mime, final Utilities.Callback<Uri> onSaved, boolean showProgress) {
         if (fullPath == null || context == null) {
+            return;
+        }
+        if (org.telegram.ui.maktub.ApkGuard.blocks(context, name, mime) || org.telegram.ui.maktub.ApkGuard.blocks(context, fullPath, null)) {
             return;
         }
 

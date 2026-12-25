@@ -146,7 +146,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 LocaleController.getString(R.string.Page6Title)
         };
         messages = new String[]{
-                LocaleController.getString(R.string.Page1Message),
+                // Telegram's terms want this said in the intro; a key of our own, as its cloud language packs replace Page1Message
+                LocaleController.getString(R.string.MaktubIntroMessage),
                 LocaleController.getString(R.string.Page2Message),
                 LocaleController.getString(R.string.Page3Message),
                 LocaleController.getString(R.string.Page5Message),

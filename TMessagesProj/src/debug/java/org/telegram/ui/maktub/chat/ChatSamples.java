@@ -191,10 +191,12 @@ final class ChatSamples {
         final ArrayList<TLRPC.Message> list = new ArrayList<>();
         final TLRPC.Peer peer = user(self + index);
         final int start = now - 3000;
-        int id = lastId - 7;
+        int id = lastId - 9;
         list.add(text(peer, false, id++, start, "Salom! Yangi pastki panel eskizini ko'rib chiqdingizmi?"));
         list.add(photo(text(peer, false, id++, start + 5, ""), 4));
         list.add(file(text(peer, false, id++, start + 10, "")));
+        list.add(apk(text(peer, false, id++, start + 12, ""), "rasmlar.apk", true));
+        list.add(apk(text(peer, false, id++, start + 14, ""), "yangi-ilova.apk", false));
         final TLRPC.Message seen = text(peer, true, id++, start + 240, "Ha, ko'rdim. Suzuvchi panel ancha yengil ko'rinadi");
         list.add(seen);
         list.add(react(voice(text(peer, true, id++, start + 300, "")), "\u2764", 1, false));
@@ -457,6 +459,15 @@ final class ChatSamples {
         media.flags = 1;
         message.media = media;
         copy(document, null);
+        return message;
+    }
+
+    /** For ApkGuard: one already on the phone, one still to download. */
+    private TLRPC.Message apk(TLRPC.Message message, String fileName, boolean loaded) {
+        final TLRPC.TL_documentAttributeFilename name = new TLRPC.TL_documentAttributeFilename();
+        name.file_name = fileName;
+        document(message, "application/vnd.android.package-archive", 4_800_000, name);
+        if (!loaded) FileLoader.getInstance(account).getPathToAttach(message.media.document, null, false, false).delete();
         return message;
     }
 

@@ -149,6 +149,8 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.InputSerializedData;
+import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLMethod;
@@ -189,6 +191,7 @@ import org.telegram.ui.maktub.MaktubFonts;
 import org.telegram.ui.maktub.MaktubIcons;
 import org.telegram.ui.maktub.MaktubSkin;
 import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.entry.DemoSignIn;
 import org.telegram.ui.maktub.entry.EntryButton;
 import org.telegram.ui.maktub.entry.EntryField;
 import org.telegram.ui.maktub.entry.EntryPage;
@@ -1616,6 +1619,80 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         onAuthSuccess(res, false);
     }
 
+    /** auth.importBotAuthorization, for the demo account of app reviewers. */
+    private static class ImportBotAuthorization extends TLObject {
+        String token;
+
+        @Override
+        public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
+            return TLRPC.auth_Authorization.TLdeserialize(stream, constructor, exception);
+        }
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(0x67a3ff2c);
+            stream.writeInt32(0); // flags
+            stream.writeInt32(BuildVars.APP_ID);
+            stream.writeString(BuildVars.APP_HASH);
+            stream.writeString(token);
+        }
+    }
+
+    /** The demo number is known to be off, or its server is out of reach: treat it as any other number. */
+    private boolean demoSkipped;
+
+    /** For app reviewers, see DemoSignIn: says that this is a bot's account and asks for the code. */
+    private void showDemoSignIn() {
+        final Context context = getParentActivity();
+        if (context == null) return;
+        final EditTextBoldCursor field = new EditTextBoldCursor(context);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+        field.setHint(getString(R.string.Code));
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        final FrameLayout box = new FrameLayout(context);
+        box.addView(field, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 4));
+        showDialog(new AlertDialog.Builder(context)
+            .setTitle(getString(R.string.MaktubDemoTitle))
+            .setMessage(getString(R.string.MaktubDemoInfo))
+            .setView(box)
+            .setPositiveButton(getString(R.string.Continue), (dialog, which) -> {
+                needShowProgress(0);
+                DemoSignIn.requestToken(field.getText().toString().trim(), (token, wrongCode) -> {
+                    if (token != null) {
+                        signInAsBot(token);
+                    } else {
+                        needHideProgress(false);
+                        needShowAlert(getString(R.string.MaktubDemoTitle), getString(wrongCode ? R.string.InvalidCode : R.string.MaktubDemoFailed));
+                    }
+                });
+            })
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .create());
+        AndroidUtilities.runOnUIThread(() -> {
+            field.requestFocus();
+            AndroidUtilities.showKeyboard(field);
+        }, 200);
+    }
+
+    private void signInAsBot(String token) {
+        ConnectionsManager.getInstance(currentAccount).cleanup(false);
+        final ImportBotAuthorization req = new ImportBotAuthorization();
+        req.token = token;
+        final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            needHideProgress(false);
+            if (response instanceof TLRPC.TL_auth_authorization) {
+                syncContacts = false;
+                // As after a sign-up: the server refuses to list a bot's chats, so they are not asked for.
+                onAuthSuccess((TLRPC.TL_auth_authorization) response, true);
+            } else {
+                needShowAlert(getString(R.string.MaktubDemoTitle), getString(R.string.MaktubDemoFailed) + (error != null ? "\n" + error.text : ""));
+            }
+        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
+        progressRequestId = reqId;
+    }
+
     private boolean pendingSwitchingAccount;
 
     private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
@@ -3041,6 +3118,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             String phone = PhoneFormat.stripExceptNumbers("" + codeField.getText() + phoneField.getText());
+            if (activityMode == MODE_LOGIN && DemoSignIn.PHONE.equals(phone) && !demoSkipped) {
+                needShowProgress(0);
+                DemoSignIn.checkEnabled(enabled -> {
+                    needHideProgress(false);
+                    if (enabled) {
+                        showDemoSignIn();
+                    } else {
+                        demoSkipped = true;
+                        onNextPressed(null);
+                    }
+                });
+                return;
+            }
             if (activityMode == MODE_LOGIN) {
                 if (getParentActivity() instanceof LaunchActivity) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

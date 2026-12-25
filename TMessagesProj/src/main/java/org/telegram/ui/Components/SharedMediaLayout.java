@@ -7775,6 +7775,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         }
                         AndroidUtilities.openDocument(message, profileActivity.getParentActivity(), profileActivity);
                     } else if (!cell.isLoading()) {
+                        if (org.telegram.ui.maktub.ApkGuard.blocks(view.getContext(), document)) {
+                            return;
+                        }
                         MessageObject messageObject = cell.getMessage();
                         messageObject.putInDownloadsStore = true;
                         profileActivity.getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);

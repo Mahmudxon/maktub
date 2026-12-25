@@ -130,6 +130,7 @@
     <string name="MissedCallDescriptionTitle">Yetishmayotgan raqamlarni kiriting</string>
     <string name="NewPassword">Yangi parol</string>
     <string name="OpenFragment">Fragment\'ni ochish</string>
+    <string name="MaktubIntroMessage">**Maktub** Telegram uchun **norasmiy** ilova.\nU **bepul** va **xavfsiz**.</string>
     <string name="Page1Message">Dunyodagi eng **tezkor** messenjer.\nU **bepul** va **xavfsiz**.</string>
     <string name="Page2Message">**Maktub** xabarlarni boshqa ilovalardan\ntezroq yetkazadi.</string>
     <string name="Page2Title">Tezkor</string>
@@ -302,4 +303,9 @@
     <string name="WithinAWeek">shu hafta ichida kirgan</string>
     <string name="WithinAMonth">shu oy ichida kirgan</string>
     <string name="ALongTimeAgo">anchadan beri kirmagan</string>
+    <string name="MaktubDemoTitle">Tekshiruvchilar uchun demo akkaunt</string>
+    <string name="MaktubDemoInfo">Bu raqam ilovani tekshiruvchilar uchun demo akkauntni ochadi. Siz odam emas, Telegram boti nomidan kirasiz, shuning uchun Telegram ayrim imkoniyatlarni cheklaydi: eski chatlar, kontaktlar, qo‘ng‘iroqlar va hikoyalar bo‘lmaydi.\n\nHaqiqiy akkaunt bilan ishlatish uchun orqaga qaytib, o‘z raqamingizni kiriting.\n\nDemo kodni kiriting:</string>
+    <string name="MaktubDemoFailed">Demo akkauntga kirib bo‘lmadi. Keyinroq urinib ko‘ring.</string>
+    <string name="MaktubApkTitle">O‘rnatish fayli bloklandi</string>
+    <string name="MaktubApkInfo">Bu xavfli bo‘lishi mumkin. Bunday fayllar ko‘pincha **spam** yoki **firibgarlik (scam)** bo‘ladi: chatdan olingan ilova pulingiz, xabarlaringiz va parollaringizni o‘g‘irlashi mumkin.\n\nUlarni ochish va saqlashga faqat **dasturchilarga** ruxsat etilgan.</string>
 </resources>

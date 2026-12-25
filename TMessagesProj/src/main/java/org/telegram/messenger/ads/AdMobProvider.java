@@ -28,7 +28,7 @@ import org.telegram.messenger.Utilities;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Google AdMob. In release builds Meta ads also arrive here, through AdMob bidding. */
+/** Google AdMob. */
 final class AdMobProvider implements FeedAdProvider {
 
     static final String ID = "admob";
@@ -64,7 +64,7 @@ final class AdMobProvider implements FeedAdProvider {
                 return;
             }
             final String unit = BuildConfig.DEBUG && debugUnit != null ? debugUnit : BuildConfig.ADS_ADMOB_NATIVE_ID;
-            // Mediated networks (Meta) want an Activity here.
+            // Mediated networks want an Activity here.
             new AdLoader.Builder(activity, unit)
                 .forNativeAd(ad -> callback.onLoaded(new AdMobAd(ad)))
                 .withNativeAdOptions(BuildConfig.DEBUG && debugPlain ? new NativeAdOptions.Builder().build() : new NativeAdOptions.Builder()

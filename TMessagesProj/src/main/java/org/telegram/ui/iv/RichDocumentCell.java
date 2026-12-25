@@ -299,6 +299,7 @@ public class RichDocumentCell extends RichBlockCell implements Theme.Colorable,
             final Activity activity = findActivity(getContext());
             if (activity != null && messageObject != null) AndroidUtilities.openForView(messageObject, activity, resourcesProvider, false);
         } else if (buttonState == 1 && document() != null) {
+            if (org.telegram.ui.maktub.ApkGuard.blocks(getContext(), document())) return;
             final MessageObject fileRefParent = delegate == null ? null : delegate.getFileRefParentObject();
             FileLoader.getInstance(currentAccount).loadFile(document(), fileRefParent != null ? fileRefParent : messageObject, 1, 1);
             buttonState = 2;
