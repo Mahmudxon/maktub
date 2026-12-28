@@ -4,6 +4,8 @@
 
 > Maktub is not made, endorsed or supported by Telegram.
 
+<a href="https://play.google.com/store/apps/details?id=uz.maktub.messenger"><img src="docs/google-play-badge.png" width="220" alt="Get it on Google Play"></a>
+
 [O‘zbekcha](#ozbekcha)
 
 ## What is different
@@ -86,11 +88,15 @@ Telegram's documentation: [API](https://core.telegram.org/api), [MTProto](https:
 
 GNU General Public License v2, the same as the original. See [LICENSE](LICENSE). The original code belongs to Telegram and its contributors.
 
+Google Play and the Google Play logo are trademarks of Google LLC.
+
 ---
 
 ## O‘zbekcha
 
 **Maktub** — Android uchun norasmiy Telegram ilovasi. U [Telegram'ning rasmiy kodi](https://github.com/DrKLO/Telegram) asosida qilingan va mavjud Telegram akkauntingiz bilan ishlaydi. Telegram kompaniyasiga aloqasi yo‘q.
+
+<a href="https://play.google.com/store/apps/details?id=uz.maktub.messenger"><img src="docs/google-play-badge.png" width="220" alt="Google Play’dan yuklab olish"></a>
 
 - **Har bir telefonga o‘z dizayni:** Samsung'da One UI, Xiaomi'da HyperOS, qolganlarida Maktub dizayni. Kunduzgi va tungi mavzu bor.
 - **Feed:** kontaktlaringizning hikoyalari, obuna bo‘lgan va ularga o‘xshash kanallarning postlari bitta lentada. Har kirganingizda tartib yangilanadi.
