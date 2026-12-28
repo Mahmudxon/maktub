@@ -693,6 +693,13 @@ final class FeedPostPage extends FeedPage {
         ((LayoutParams) header.getLayoutParams()).rightMargin = dp(right);
     }
 
+    /** The volume was turned up: whoever does that wants to hear the video. Music and calls keep the key to themselves. */
+    void onVolumeUp() {
+        if (sound.getVisibility() != VISIBLE || !delegate.isMuted() || FeedAudio.isBusy()) return;
+        delegate.setMuted(false);
+        updateSound();
+    }
+
     private void updateSound() {
         final boolean muted = delegate.isMuted();
         media.video.setMuted(muted);

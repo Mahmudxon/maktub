@@ -605,6 +605,13 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
         muted = value;
     }
 
+    /** The volume key itself still goes to the system, which raises the volume as always. */
+    public void onVolumeUp() {
+        if (!resumed || !visible || covered || leaving || pager == null) return;
+        final FeedPage page = pager.getCurrentPage();
+        if (page instanceof FeedPostPage) ((FeedPostPage) page).onVolumeUp();
+    }
+
     @Override
     public void onNextTrack(FeedItem item, int index) {
         pager.showPicture(item, index);

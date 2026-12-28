@@ -8696,6 +8696,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             } else if (!mainFragmentsStack.isEmpty() && (!PhotoViewer.hasInstance() || !PhotoViewer.getInstance().isVisible()) && event.getRepeatCount() == 0) {
                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
+                if (keyCode == KeyEvent.KEYCODE_VOLUME_UP && fragment instanceof MainTabsActivity && !BaseFragment.hasSheets(fragment)) {
+                    final BaseFragment tab = ((MainTabsActivity) fragment).getCurrentVisibleFragment();
+                    if (tab instanceof org.telegram.ui.maktub.feed.FeedActivity && !BaseFragment.hasSheets(tab)) {
+                        ((org.telegram.ui.maktub.feed.FeedActivity) tab).onVolumeUp();
+                    }
+                }
                 if (fragment instanceof ChatActivity && !BaseFragment.hasSheets(fragment)) {
                     if (((ChatActivity) fragment).maybePlayVisibleVideo()) {
                         return true;
