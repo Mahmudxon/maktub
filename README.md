@@ -8,7 +8,7 @@
 
 ## What is different
 
-- **A design for each phone.** One UI style on Samsung, HyperOS style on Xiaomi and Huawei, and Maktub's own style on every other Android device, each with a day and a night theme.
+- **A design for each phone.** One UI style on Samsung, HyperOS style on Xiaomi, and Maktub's own style on other Android devices, each with a day and a night theme.
 - **Feed.** One full-screen stream with stories of your contacts, posts of the channels you follow and posts of similar channels.
   - Text posts are typeset to be read, and replies show the original post.
   - Videos and audio play on their own; audio plays on a spinning disc.
@@ -71,7 +71,7 @@ The files below come from the official repository and are placeholders. Replace 
 
 - `TMessagesProj/config/release.keystore`: a public dummy key. Anyone can sign an "update" with it. Keep your own key outside the project, and point `maktub.signing` in `local.properties` to a file with `storeFile`, `keyAlias` and `password`.
 - `google-services.json`: needed for push notifications. Create a Firebase project for the package `uz.maktub.messenger` (and `uz.maktub.messenger.beta` for debug).
-- The Google Maps key in the manifests, and the Huawei files if you build that variant.
+- The Google Maps key in the manifests, and the service files of any other store variant you build.
 
 ## For developers
 
@@ -92,7 +92,7 @@ GNU General Public License v2, the same as the original. See [LICENSE](LICENSE).
 
 **Maktub** — Android uchun norasmiy Telegram ilovasi. U [Telegram'ning rasmiy kodi](https://github.com/DrKLO/Telegram) asosida qilingan va mavjud Telegram akkauntingiz bilan ishlaydi. Telegram kompaniyasiga aloqasi yo‘q.
 
-- **Har bir telefonga o‘z dizayni:** Samsung'da One UI, Xiaomi va Huawei'da HyperOS, qolganlarida Maktub dizayni. Kunduzgi va tungi mavzu bor.
+- **Har bir telefonga o‘z dizayni:** Samsung'da One UI, Xiaomi'da HyperOS, qolganlarida Maktub dizayni. Kunduzgi va tungi mavzu bor.
 - **Feed:** kontaktlaringizning hikoyalari, obuna bo‘lgan va ularga o‘xshash kanallarning postlari bitta lentada. Har kirganingizda tartib yangilanadi.
 - **Xaridlar:** Premium va Yulduzlarni faqat rasmiy Telegram ilovasida sotib olish mumkin.
 - **Reklama:** Feed postlari orasida reklama chiqishi mumkin.
