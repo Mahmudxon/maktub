@@ -52,6 +52,7 @@ public class MaktubHeaderView extends FrameLayout {
 
     private final int currentAccount;
     private final Theme.ResourcesProvider resourcesProvider;
+    private final MaktubHolidayView holidayView;
     private final LinearLayout largeTitleLayout;
     private final TextView largeTitleView;
     private final TextView subtitleView;
@@ -69,6 +70,9 @@ public class MaktubHeaderView extends FrameLayout {
         this.currentAccount = account;
         this.resourcesProvider = resourcesProvider;
         setClipChildren(false);
+
+        holidayView = new MaktubHolidayView(context, resourcesProvider, false);
+        addView(holidayView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         final boolean oneUi = MaktubSkin.isOneUi();
         largeTitleLayout = new LinearLayout(context);
@@ -147,6 +151,7 @@ public class MaktubHeaderView extends FrameLayout {
             return;
         }
         topInset = inset;
+        holidayView.setTopInset(inset);
         updateLayout();
     }
 
@@ -190,6 +195,7 @@ public class MaktubHeaderView extends FrameLayout {
             return;
         }
         progress = value;
+        holidayView.setProgress(value, compact);
         final float large = Math.max(0, 1f - value * 1.8f);
         largeTitleLayout.setAlpha(large);
         largeTitleLayout.setTranslationY(-dp(EXPANDED_EXTRA) * value * 0.6f);
@@ -238,6 +244,7 @@ public class MaktubHeaderView extends FrameLayout {
             return;
         }
         actionsLayout.setVisibility(rail ? GONE : VISIBLE);
+        holidayView.setHidden(rail);
         if (rail) {
             searchField = new TextView(getContext());
             searchField.setText(getString(R.string.Search));
@@ -269,6 +276,7 @@ public class MaktubHeaderView extends FrameLayout {
     }
 
     public void update() {
+        holidayView.update();
         final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
         if (user != null) {
             avatarDrawable.setInfo(currentAccount, user);
@@ -289,6 +297,7 @@ public class MaktubHeaderView extends FrameLayout {
     }
 
     public void updateColors() {
+        holidayView.invalidate();
         final int ink = color(MaktubTokens.ON_SURFACE);
         final int inkVariant = color(MaktubTokens.ON_SURFACE_VARIANT);
         largeTitleView.setTextColor(ink);

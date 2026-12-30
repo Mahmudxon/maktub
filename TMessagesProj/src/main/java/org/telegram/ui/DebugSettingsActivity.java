@@ -55,6 +55,9 @@ import org.telegram.ui.bots.BotBiometry;
 import org.telegram.ui.bots.BotDownloads;
 import org.telegram.ui.bots.BotLocation;
 import org.telegram.ui.bots.SetupEmojiStatusSheet;
+import org.telegram.ui.maktub.MaktubHoliday;
+import org.telegram.ui.maktub.MaktubHolidayView;
+import org.telegram.ui.maktub.MaktubSkin;
 
 import java.util.ArrayList;
 import java.util.Set;
@@ -108,6 +111,9 @@ public class DebugSettingsActivity extends UniversalFragment {
     private static final int ID_ROUND_VIDEO_SETTINGS = 51;
     private static final int ID_AUDIO_RECORDER_SETTINGS = 52;
     private static final int ID_HEADER_SETTINGS = 53;
+    private static final int ID_SKIN = 100; // the device's, then one for each MaktubSkin
+    private static final int ID_HOLIDAY = 120; // by the date, then one for each MaktubHoliday
+    private MaktubHolidayView holidayPreview;
 
     @Override
     public boolean onFragmentCreate() {
@@ -146,6 +152,28 @@ public class DebugSettingsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(UItem.asHeader("Design"));
+        final MaktubSkin skin = MaktubSkin.getSaved();
+        final String[] skins = {"By device", "Default", "One UI", "HyperOS"};
+        for (int i = 0; i < skins.length; i++) {
+            items.add(UItem.asRadio(ID_SKIN + i, skins[i]).setChecked(i == (skin == null ? 0 : skin.ordinal() + 1)));
+        }
+        items.add(UItem.asShadow("The app restarts to change the design."));
+
+        items.add(UItem.asHeader("Holiday"));
+        final MaktubHoliday holiday = MaktubHoliday.getSaved();
+        items.add(UItem.asRadio(ID_HOLIDAY, "By date").setChecked(holiday == null));
+        for (MaktubHoliday value : MaktubHoliday.values()) {
+            items.add(UItem.asRadio(ID_HOLIDAY + 1 + value.ordinal(), value.title).setChecked(holiday == value));
+        }
+        if (MaktubHoliday.current() != MaktubHoliday.NONE) {
+            if (holidayPreview == null) {
+                holidayPreview = new MaktubHolidayView(getContext(), getResourceProvider(), true);
+            }
+            items.add(UItem.asCustom(holidayPreview, 150));
+        }
+        items.add(UItem.asShadow("Shown at the top of the chat list."));
+
         items.add(UItem.asHeader("Contacts and chats"));
         items.add(UItem.asButton(ID_IMPORT_CONTACTS, getString(R.string.DebugMenuImportContacts)));
         items.add(UItem.asButton(ID_RELOAD_CONTACTS, getString(R.string.DebugMenuReloadContacts)));
@@ -250,6 +278,19 @@ public class DebugSettingsActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id >= ID_HOLIDAY && item.id <= ID_HOLIDAY + MaktubHoliday.values().length) {
+            MaktubHoliday.setSaved(item.id == ID_HOLIDAY ? null : MaktubHoliday.values()[item.id - ID_HOLIDAY - 1]);
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id >= ID_SKIN && item.id <= ID_SKIN + MaktubSkin.values().length) {
+            final MaktubSkin skin = item.id == ID_SKIN ? null : MaktubSkin.values()[item.id - ID_SKIN - 1];
+            if (skin != MaktubSkin.getSaved()) {
+                MaktubSkin.setSaved(skin);
+                restartApp();
+            }
+            return;
+        }
         switch (item.id) {
             case ID_IMPORT_CONTACTS:
                 getUserConfig().syncContacts = true;
@@ -499,6 +540,16 @@ public class DebugSettingsActivity extends UniversalFragment {
         if (item.viewType == UniversalAdapter.VIEW_TYPE_CHECK) {
             listView.adapter.update(true);
         }
+    }
+
+    private void restartApp() {
+        final Context context = ApplicationLoader.applicationContext;
+        final android.content.Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launch == null || launch.getComponent() == null) {
+            return;
+        }
+        context.startActivity(android.content.Intent.makeRestartActivityTask(launch.getComponent()));
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     @Override

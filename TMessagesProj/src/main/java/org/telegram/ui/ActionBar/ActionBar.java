@@ -585,7 +585,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (Theme.canStartHolidayAnimation()) {
+                if (Theme.canStartHolidayAnimation() && !(parentFragment instanceof org.telegram.ui.DialogsActivity)) { // the chat list has its own snow (MaktubHolidayView)
                     if (snowflakesEffect == null) {
                         snowflakesEffect = new SnowflakesEffect(0);
                     }
