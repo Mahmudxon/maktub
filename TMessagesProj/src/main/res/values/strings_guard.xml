@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubGuardLoginTitle">New login. Is this you?</string>
+    <string name="MaktubGuardLoginInfo">Another device has opened your Telegram account. If it was not you, **end this session now**.</string>
+    <string name="MaktubGuardLoginNo">No, end this session</string>
+    <string name="MaktubGuardLoginYes">Yes, this is me</string>
+    <string name="MaktubGuardLater">Decide later</string>
+    <string name="MaktubGuardBotTitle">A bot was connected. Was it you?</string>
+    <string name="MaktubGuardBotInfo">**%1$s** can now read your messages and answer for you. If you did not connect it, **turn it off now**.</string>
+    <string name="MaktubGuardBotNo">No, turn the bot off</string>
+    <string name="MaktubGuardBot">A bot</string>
+    <string name="MaktubGuardAccount">Account</string>
+    <string name="MaktubGuardDevice">Device</string>
+    <string name="MaktubGuardPlace">Place</string>
+    <string name="MaktubGuardTime">Time</string>
+    <string name="MaktubGuardWait">Waiting for Telegram’s answer…</string>
+    <string name="MaktubGuardClose">Close</string>
+    <string name="MaktubGuardEnded">The session was ended</string>
+    <string name="MaktubGuardEndedInfo">That device has no access to your account any more.\n\n**Never give the login code to anyone** and do not type it on a website, whoever asks for it.</string>
+    <string name="MaktubGuardBotEnded">The bot was turned off</string>
+    <string name="MaktubGuardBotEndedInfo">It can no longer read your messages or answer for you.\n\n**Never give the login code to anyone** and do not type it on a website, whoever asks for it.</string>
+    <string name="MaktubGuardConfirmed">Confirmed</string>
+    <string name="MaktubGuardConfirmedInfo">You can see everything that has access to your account in **Settings > Devices**.</string>
+    <string name="MaktubGuardAnswered">Already answered</string>
+    <string name="MaktubGuardAnsweredInfo">This login was answered on another device. If it was not you, look at **Settings > Devices**.</string>
+    <string name="MaktubGuardNotEnded">The session was not ended</string>
+    <string name="MaktubGuardBotNotEnded">The bot was not turned off</string>
+    <string name="MaktubGuardNotConfirmed">Not confirmed</string>
+    <string name="MaktubGuardFailedInfo">Telegram did not confirm it. Check the internet and try again, or do it in **Settings > Devices**.</string>
+    <string name="MaktubGuardBotFailedInfo">Telegram did not confirm it. Check the internet and try again.</string>
+    <string name="MaktubGuardRetry">Try again</string>
+    <string name="MaktubGuardDevices">Settings > Devices</string>
+    <string name="MaktubGuardOk">Got it</string>
+    <string name="MaktubGuardPageTitle">Do not type the code here</string>
+    <string name="MaktubGuardPageInfo">A code for signing in to your Telegram account has come. This page is **not Telegram’s**. If you type the code here, **you can lose your account**, and your contacts may be asked for money in your name.</string>
+    <string name="MaktubGuardPage">Page</string>
+    <string name="MaktubGuardPageClose">Close the page</string>
+    <string name="MaktubGuardPageStay">Stay on the page</string>
+    <string name="MaktubGuardCodeTitle">Keep this code to yourself</string>
+    <string name="MaktubGuardCodeInfo">This is the code for signing in to your Telegram account. **Whoever gets it can take the account from you.** Do not send it to anyone and do not type it on a website.</string>
+    <string name="MaktubGuardCodeKeep">Cancel</string>
+    <string name="MaktubGuardCodeCopy">Copy anyway</string>
+    <string name="MaktubGuardCodeForward">Forward anyway</string>
+</resources>

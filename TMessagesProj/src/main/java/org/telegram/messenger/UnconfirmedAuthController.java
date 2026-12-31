@@ -165,7 +165,9 @@ public class UnconfirmedAuthController {
                 i--;
             }
         }
-        auths.add(new UnconfirmedAuth(update));
+        if (!update.confirmed) {
+            auths.add(new UnconfirmedAuth(update));
+        }
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.unconfirmedAuthUpdate);
         scheduleAuthExpireCheck();
         saveCache();

@@ -70,5 +70,13 @@
         <receiver
             android:name="org.telegram.messenger.NotificationSampleReceiver"
             android:exported="true" />
+        <!-- New logins and login codes with made-up data, debug builds only: see GuardSampleActivity. -->
+        <activity
+            android:name="org.telegram.ui.maktub.guard.GuardSampleActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:label="Guard samples"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

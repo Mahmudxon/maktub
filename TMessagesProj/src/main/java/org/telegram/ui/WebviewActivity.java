@@ -213,6 +213,7 @@ public class WebviewActivity extends BaseFragment {
 
         AndroidUtilities.checkAndroidTheme(context, true);
         webView = new WebView(context);
+        org.telegram.ui.maktub.guard.CodeGuard.watch(webView, () -> finishFragment());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
 

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MaktubGuardLoginTitle">Yangi kirish. Bu sizmisiz?</string>
+    <string name="MaktubGuardLoginInfo">Telegram hisobingiz boshqa qurilmada ochildi. Bu siz bo‘lmasangiz, **seansni darhol tugating**.</string>
+    <string name="MaktubGuardLoginNo">Yo‘q, seansni tugatish</string>
+    <string name="MaktubGuardLoginYes">Ha, bu men</string>
+    <string name="MaktubGuardLater">Keyinroq hal qilaman</string>
+    <string name="MaktubGuardBotTitle">Bot ulandi. Buni siz qildingizmi?</string>
+    <string name="MaktubGuardBotInfo">**%1$s** endi xabarlaringizni o‘qiy oladi va sizning nomingizdan javob bera oladi. Uni siz ulamagan bo‘lsangiz, **darhol o‘chiring**.</string>
+    <string name="MaktubGuardBotNo">Yo‘q, botni o‘chirish</string>
+    <string name="MaktubGuardBot">Bot</string>
+    <string name="MaktubGuardAccount">Hisob</string>
+    <string name="MaktubGuardDevice">Qurilma</string>
+    <string name="MaktubGuardPlace">Joy</string>
+    <string name="MaktubGuardTime">Vaqt</string>
+    <string name="MaktubGuardWait">Telegram javobi kutilmoqda…</string>
+    <string name="MaktubGuardClose">Yopish</string>
+    <string name="MaktubGuardEnded">Seans tugatildi</string>
+    <string name="MaktubGuardEndedInfo">U qurilma endi hisobingizga kira olmaydi.\n\n**Kirish kodini hech kimga bermang** va kim so‘rasa ham saytlarga yozmang.</string>
+    <string name="MaktubGuardBotEnded">Bot o‘chirildi</string>
+    <string name="MaktubGuardBotEndedInfo">U endi xabarlaringizni o‘qiy olmaydi va sizning nomingizdan javob bera olmaydi.\n\n**Kirish kodini hech kimga bermang** va kim so‘rasa ham saytlarga yozmang.</string>
+    <string name="MaktubGuardConfirmed">Tasdiqlandi</string>
+    <string name="MaktubGuardConfirmedInfo">Hisobingizga kira oladigan barcha qurilmalar **Sozlamalar > Qurilmalar** bo‘limida ko‘rinadi.</string>
+    <string name="MaktubGuardAnswered">Javob berib bo‘lingan</string>
+    <string name="MaktubGuardAnsweredInfo">Bu kirishga boshqa qurilmada javob berildi. U siz bo‘lmasangiz, **Sozlamalar > Qurilmalar** bo‘limini tekshiring.</string>
+    <string name="MaktubGuardNotEnded">Seans tugatilmadi</string>
+    <string name="MaktubGuardBotNotEnded">Bot o‘chirilmadi</string>
+    <string name="MaktubGuardNotConfirmed">Tasdiqlanmadi</string>
+    <string name="MaktubGuardFailedInfo">Telegram buni tasdiqlamadi. Internetni tekshirib, qayta urinib ko‘ring yoki **Sozlamalar > Qurilmalar** bo‘limida bajaring.</string>
+    <string name="MaktubGuardBotFailedInfo">Telegram buni tasdiqlamadi. Internetni tekshirib, qayta urinib ko‘ring.</string>
+    <string name="MaktubGuardRetry">Qayta urinish</string>
+    <string name="MaktubGuardDevices">Sozlamalar > Qurilmalar</string>
+    <string name="MaktubGuardOk">Tushunarli</string>
+    <string name="MaktubGuardPageTitle">Kodni bu yerga yozmang</string>
+    <string name="MaktubGuardPageInfo">Telegram hisobingizga kirish kodi keldi. Bu sahifa **Telegramniki emas**. Kodni shu yerga yozsangiz, **hisobingizdan ayrilishingiz** va tanishlaringizdan sizning nomingizdan pul so‘ralishi mumkin.</string>
+    <string name="MaktubGuardPage">Sahifa</string>
+    <string name="MaktubGuardPageClose">Sahifani yopish</string>
+    <string name="MaktubGuardPageStay">Sahifada qolish</string>
+    <string name="MaktubGuardCodeTitle">Bu kodni hech kimga bermang</string>
+    <string name="MaktubGuardCodeInfo">Bu — Telegram hisobingizga kirish kodi. **Uni olgan odam hisobingizni egallab olishi mumkin.** Kodni hech kimga yubormang va saytlarga yozmang.</string>
+    <string name="MaktubGuardCodeKeep">Bekor qilish</string>
+    <string name="MaktubGuardCodeCopy">Baribir nusxalash</string>
+    <string name="MaktubGuardCodeForward">Baribir yuborish</string>
+    <!-- Telegram's texts for the time of the login -->
+    <string name="TodayAtFormattedWithToday">bugun, %1$s</string>
+    <string name="YesterdayAtFormatted">kecha, %1$s</string>
+    <string name="formatDateAtTime">%1$s, %2$s</string>
+</resources>

@@ -161,6 +161,7 @@ import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.bots.ChatAttachAlertBotWebViewLayout;
 import org.telegram.ui.bots.SetupEmojiStatusSheet;
 import org.telegram.ui.bots.WebViewRequestProps;
+import org.telegram.ui.maktub.guard.CodeGuard;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -3714,6 +3715,13 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         void onWebViewScrolled(WebView webView, int dx, int dy);
     }
 
+    /** Closes the page or the mini app at once, without the page's own questions. */
+    public void closePage() {
+        if (delegate != null) {
+            delegate.onInstantClose();
+        }
+    }
+
     public interface Delegate {
         /**
          * Called when WebView requests to close itself
@@ -3999,6 +4007,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             super(context);
             this.bot = bot;
             d("created new webview " + this);
+            CodeGuard.watch(this, null);
 
             setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
@@ -4250,6 +4259,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         botWebViewContainer.onURLChanged(dangerousUrl ? urlFallback : url, !canGoBack(), !canGoForward());
                     }
                     super.doUpdateVisitedHistory(view, url, isReload);
+                    CodeGuard.onPageChanged();
                 }
 
                 @Nullable
@@ -4403,6 +4413,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         botWebViewContainer.onURLChanged(dangerousUrl ? urlFallback : url, !canGoBack(), !canGoForward());
                     }
                     super.onPageStarted(view, url, favicon);
+                    CodeGuard.onPageChanged();
                     injectedJS = false;
                 }
 

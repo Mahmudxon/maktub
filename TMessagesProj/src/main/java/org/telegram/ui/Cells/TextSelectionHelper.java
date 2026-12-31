@@ -1770,7 +1770,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     }
 
     private void copyText() {
-        if (!isInSelectionMode() || !canCopy()) {
+        if (!isInSelectionMode() || !canCopy() || holdsCopy(this::copyText)) {
             return;
         }
         if (!onCopyOverride()) {
@@ -1790,6 +1790,8 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     protected boolean canCut() { return false; }
     protected boolean canPaste() { return false; }
     protected boolean onCopyOverride() { return false; }
+    /** True when copying waits for an answer of the user, {@code go} repeats it. */
+    protected boolean holdsCopy(Runnable go) { return false; }
     protected void onCutAction() {}
     protected void onPasteAction() {}
 
@@ -2275,6 +2277,12 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 return cell.getCaptionLayout().text;
             }
             return cell.getMessageObject().messageText;
+        }
+
+        @Override
+        protected boolean holdsCopy(Runnable go) {
+            return selectedView != null && org.telegram.ui.maktub.guard.CodeGuard.holds(selectedView.getContext(),
+                java.util.Collections.singletonList(selectedView.getMessageObject()), getSelectedText(), org.telegram.ui.maktub.guard.CodeGuard.COPY, go);
         }
 
         @Override

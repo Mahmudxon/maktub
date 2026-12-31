@@ -345,6 +345,7 @@ public class ApplicationLoader extends Application {
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
+        org.telegram.ui.maktub.guard.AccountGuard.start(this);
         new ForegroundDetector(this) {
             @Override
             public void onActivityStarted(Activity activity) {

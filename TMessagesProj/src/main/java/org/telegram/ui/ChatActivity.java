@@ -334,6 +334,7 @@ import org.telegram.ui.maktub.chat.MaktubBubble;
 import org.telegram.ui.maktub.chat.MaktubChatBackground;
 import org.telegram.ui.maktub.chat.MaktubChatHeader;
 import org.telegram.ui.maktub.chat.MaktubChatInput;
+import org.telegram.ui.maktub.guard.CodeGuard;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.PublicStoriesList;
@@ -3868,6 +3869,9 @@ public class ChatActivity extends BaseFragment implements
                         TopicsFragment.prepareToSwitchAnimation(ChatActivity.this);
                     }
                 } else if (id == copy) {
+                    if (CodeGuard.holds(getParentActivity(), CodeGuard.list(selectedMessagesCanCopyIds), null, CodeGuard.COPY, () -> onItemClick(id))) {
+                        return;
+                    }
                     SpannableStringBuilder str = new SpannableStringBuilder();
                     long previousUid = 0;
                     for (int a = 1; a >= 0; a--) {
@@ -12953,6 +12957,9 @@ public class ChatActivity extends BaseFragment implements
                 fwdRestrictedBottomHint.setText(str);
                 fwdRestrictedBottomHint.showForView(actionsButtonsLayout.getForwardButton(), true);
             }
+            return;
+        }
+        if (CodeGuard.holds(getParentActivity(), CodeGuard.list(selectedMessagesIds), null, CodeGuard.FORWARD, () -> openForward(fromActionBar))) {
             return;
         }
         int hasPoll = 0;
@@ -34944,6 +34951,20 @@ public class ChatActivity extends BaseFragment implements
         if (selectedObject == null || getParentActivity() == null) {
             return;
         }
+        if (option == OPTION_FORWARD || option == OPTION_COPY) {
+            final MessageObject object = selectedObject;
+            final MessageObject.GroupedMessages group = selectedObjectGroup;
+            if (CodeGuard.holds(getParentActivity(), Collections.singletonList(object), null, option == OPTION_COPY ? CodeGuard.COPY : CodeGuard.FORWARD, () -> {
+                selectedObject = object;
+                selectedObjectGroup = group;
+                processSelectedOption(option);
+            })) {
+                selectedObject = null;
+                selectedObjectToEditCaption = null;
+                selectedObjectGroup = null;
+                return;
+            }
+        }
         boolean preserveDim = false;
         switch (option) {
             case OPTION_RETRY: {
@@ -38245,7 +38266,9 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
         if (url instanceof URLSpanMono) {
-            if (!noforwards || getDialogId() == UserObject.VERIFY) {
+            final CharacterStyle mono = url;
+            final MessageObject monoMessage = messageObject;
+            if ((!noforwards || getDialogId() == UserObject.VERIFY) && !CodeGuard.holds(getParentActivity(), Collections.singletonList(monoMessage), null, CodeGuard.COPY, () -> didPressMessageUrl(mono, false, monoMessage, null))) {
                 ((URLSpanMono) url).copyToClipboard();
                 UndoView undoView = getUndoView();
                 if (undoView != null) {
