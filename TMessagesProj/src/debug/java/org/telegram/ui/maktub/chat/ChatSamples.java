@@ -1,6 +1,8 @@
 package org.telegram.ui.maktub.chat;
 
 import android.os.Bundle;
+
+import androidx.collection.LongSparseArray;
 import org.telegram.messenger.AndroidUtilities;
 
 import org.telegram.messenger.ApplicationLoader;
@@ -14,6 +16,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.ShareAlert;
@@ -133,10 +136,35 @@ final class ChatSamples {
                 AndroidUtilities.runOnUIThread(() -> comments(chat, list), 900);
                 return;
             }
+            case "sendas": {
+                args.putLong("chat_id", 8000001L);
+                if (group != null) group.default_banned_rights = new TLRPC.TL_chatBannedRights(); // nothing is banned
+                final TLRPC.ChatFull full = new TLRPC.TL_channelFull();
+                full.id = 8000001L;
+                full.default_send_as = user(self);
+                MessagesController.getInstance(account).putChatFull(full);
+                break;
+            }
             default:
                 args.putLong("user_id", self + 3);
         }
-        from.presentFragment(new ChatActivity(args));
+        final ChatActivity chat = new ChatActivity(args);
+        from.presentFragment(chat);
+        if ("bot".equals(screen)) AndroidUtilities.runOnUIThread(() -> botMenu(chat), 900);
+    }
+
+    /** The menu button of a bot in the input bar. */
+    private void botMenu(ChatActivity chat) {
+        final TL_bots.BotInfo info = new TL_bots.TL_botInfo();
+        info.user_id = self + 3;
+        final TLRPC.TL_botCommand command = new TLRPC.TL_botCommand();
+        command.command = "start";
+        command.description = "Boshlash";
+        info.commands.add(command);
+        final LongSparseArray<TL_bots.BotInfo> infos = new LongSparseArray<>();
+        infos.put(info.user_id, info);
+        chat.getChatActivityEnterView().setBotsCount(1, true, false, false);
+        chat.getChatActivityEnterView().setBotInfo(infos, false);
     }
 
     /** Comments always come from the server: this gives the chat its answer. */

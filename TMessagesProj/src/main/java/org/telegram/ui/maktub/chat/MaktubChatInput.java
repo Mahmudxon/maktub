@@ -17,7 +17,7 @@ public final class MaktubChatInput {
         return MaktubSkin.isOneUi() ? oneUi : MaktubSkin.isHyperOs() ? hyperOs : normal;
     }
 
-    public static int height() { return pick(56, 44, 56); }
+    public static int height() { return pick(48, 44, 56); }
 
     /** What a row of 44 dp buttons needs above and below to stay in the middle of the bar. */
     public static int inset() { return (height() - 44) / 2; }
@@ -30,14 +30,14 @@ public final class MaktubChatInput {
     /** Box of the smiley, whose drawing takes 4/5 of it. */
     public static int emojiSize() { return pick(25, 29, 29); }
 
-    public static int circle() { return pick(56, 44, 44); }
+    public static int circle() { return pick(48, 44, 44); }
     public static int circleMargin() { return pick(0, 0, 6); }
 
     /** Width that the send button takes from the pill, with the gap before it. */
-    public static int sendSpace() { return pick(64, 50, 56); }
+    public static int sendSpace() { return pick(56, 50, 56); }
 
     /** Width of the pieces outside of the pill. */
-    public static int outsideRight() { return pick(64, 50, 0); }
+    public static int outsideRight() { return pick(56, 50, 0); }
     public static int outsideLeft() { return pick(0, 50, 0); }
 
     public static int attachLeft() { return pick(2, 0, 6); }

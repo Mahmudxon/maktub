@@ -17,7 +17,7 @@ import org.telegram.ui.maktub.MaktubPreview;
  * Use it on a test emulator in airplane mode; `pm clear` removes the messages.
  * <pre>
  * adb shell am start -S -n uz.maktub.messenger.beta/org.telegram.ui.maktub.chat.ChatSampleActivity \
- *     --es screen chat|media|group|channel|thread|scheduled|secret|secretstart|key|share|forward|contacts --ez night true
+ *     --es screen chat|media|group|channel|thread|scheduled|secret|secretstart|key|share|forward|contacts|bot|sendas --ez night true
  * </pre>
  */
 public class ChatSampleActivity extends Activity {
