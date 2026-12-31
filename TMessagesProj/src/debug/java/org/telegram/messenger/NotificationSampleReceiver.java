@@ -15,7 +15,8 @@ import java.util.ArrayList;
  * Debug builds only: posts a real notification for a made-up message, on the way a push takes. Start the made-up account first
  * (see {@link MaktubPreview}), then
  * {@code adb shell am broadcast -n uz.maktub.messenger.beta/org.telegram.messenger.NotificationSampleReceiver --el dialog 7000003 --es text Salom}
- * Extras: {@code account} (another one is made up too), {@code kind} (text, story, story_reaction, reaction, live, mention), {@code id}, {@code topic}.
+ * Extras: {@code account} (another one is made up too), {@code kind} (text, story, story_reaction, reaction, live, mention), {@code id}, {@code topic},
+ * {@code make} (basic, forum: makes up that group first), {@code window} (bubble).
  */
 public class NotificationSampleReceiver extends BroadcastReceiver {
 
@@ -32,6 +33,9 @@ public class NotificationSampleReceiver extends BroadcastReceiver {
         final String kind = intent.getStringExtra("kind") == null ? "text" : intent.getStringExtra("kind");
         final long dialogId = intent.getLongExtra("dialog", 0);
         final int topicId = intent.getIntExtra("topic", 0);
+        if (intent.getStringExtra("make") != null) {
+            make(account, -dialogId, intent.getStringExtra("make"));
+        }
         final TLRPC.Chat chat = dialogId < 0 ? MessagesController.getInstance(account).getChat(-dialogId) : null;
 
         final TLRPC.TL_message message = new TLRPC.TL_message();
@@ -41,8 +45,7 @@ public class NotificationSampleReceiver extends BroadcastReceiver {
         message.dialog_id = dialogId;
         message.flags |= 256;
         if (dialogId < 0) {
-            message.peer_id = new TLRPC.TL_peerChannel();
-            message.peer_id.channel_id = -dialogId;
+            message.peer_id = peer(chat, -dialogId);
             message.from_id = new TLRPC.TL_peerUser();
             message.from_id.user_id = 7000003;
         } else {
@@ -73,5 +76,27 @@ public class NotificationSampleReceiver extends BroadcastReceiver {
                 .putExtra("currentAccount", account)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
         }
+    }
+
+    private static TLRPC.Peer peer(TLRPC.Chat chat, long id) {
+        final boolean basic = chat != null && !ChatObject.isChannel(chat);
+        final TLRPC.Peer peer = basic ? new TLRPC.TL_peerChat() : new TLRPC.TL_peerChannel();
+        if (basic) peer.chat_id = id;
+        else peer.channel_id = id;
+        return peer;
+    }
+
+    /** The made-up account has no such groups: {@code basic} (not a supergroup) or {@code forum} (with topics). */
+    private static void make(int account, long id, String kind) {
+        final boolean basic = kind.equals("basic");
+        final TLRPC.Chat chat = basic ? new TLRPC.TL_chat() : new TLRPC.TL_channel();
+        chat.id = id;
+        chat.title = basic ? "Oddiy guruh" : "Mavzuli guruh";
+        chat.access_hash = 1;
+        chat.megagroup = !basic;
+        chat.forum = !basic;
+        chat.participants_count = 5;
+        chat.photo = new TLRPC.TL_chatPhotoEmpty();
+        MessagesController.getInstance(account).putChat(chat, false);
     }
 }
