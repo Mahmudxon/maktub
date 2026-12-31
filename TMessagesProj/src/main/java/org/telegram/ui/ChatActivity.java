@@ -436,6 +436,7 @@ public class ChatActivity extends BaseFragment implements
 
     private BlurredBackgroundColorProviderThemed blurredBackgroundColorProvider;
     private BlurredBackgroundColorProviderThemed blurredBackgroundButtonsColorProvider;
+    private BlurredBackgroundColorProviderThemed inputPillColorProvider;
     private BlurredBackgroundColorProviderThemed blurredBackgroundColorProviderWhite;
 
     private final ReferenceList<View> glassAttachedViews = new ReferenceList<>();
@@ -3708,6 +3709,23 @@ public class ChatActivity extends BaseFragment implements
                 return 0;
             }
         }.setCompactOutlineKey(Theme.key_chat_compact_buttonGlassOutline);
+        // the message field's pill alone: the default skin draws it without a rim
+        inputPillColorProvider = MaktubSkin.current() != MaktubSkin.DEFAULT ? blurredBackgroundColorProvider : new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
+            @Override
+            public int getBackgroundColor() {
+                return blurredBackgroundColorProvider.getBackgroundColor();
+            }
+
+            @Override
+            public int getStrokeColorTop() {
+                return 0;
+            }
+
+            @Override
+            public int getStrokeColorBottom() {
+                return 0;
+            }
+        }.setCompactOutlineKey(Theme.key_chat_compact_inputGlassOutline);
         blurredBackgroundColorProviderWhite = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_windowBackgroundWhite) {
             @Override
             public int getBackgroundColor() {
@@ -4672,7 +4690,7 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
         chatInputViewsContainer.setInputIslandBubbleDrawable(
-            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+            glassBackgroundDrawableFactory.create(chatInputViewsContainer, inputPillColorProvider));
         if (MaktubChatInput.outsideLeft() > 0) {
             chatInputViewsContainer.setLeftCircleDrawable(
                 glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
@@ -48871,6 +48889,9 @@ public class ChatActivity extends BaseFragment implements
         }
         if (blurredBackgroundColorProvider != null) {
             blurredBackgroundColorProvider.updateColors();
+        }
+        if (inputPillColorProvider != null) {
+            inputPillColorProvider.updateColors();
         }
         if (blurredBackgroundColorProviderWhite != null) {
             blurredBackgroundColorProviderWhite.updateColors();

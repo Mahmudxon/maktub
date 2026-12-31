@@ -4102,7 +4102,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         emojiButton.setContentDescription(getString(R.string.AccDescrEmojiButton));
         emojiButton.setFocusable(true);
-        int padding = dp(7.5f);
+        int padding = dp((DEFAULT_HEIGHT - (maktub ? MaktubChatInput.emojiSize() : 29)) / 2f);
         emojiButton.setPadding(padding, padding, padding, padding);
         ThemeBind.colorFilter(emojiButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
         emojiButton.setBackground(Theme.createInsetRoundRectDrawable(getThemedColor(Theme.key_listSelector), dp(19), dp(1), dp(3)));
@@ -4286,7 +4286,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachButton.setScaleType(ImageView.ScaleType.CENTER);
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             if (maktub) {
-                attachButton.setImageDrawable(MaktubIcons.create(MaktubChatInput.ICON_PLUS, 24, 2f, 0xFFFFFFFF));
+                attachButton.setImageDrawable(MaktubIcons.create(MaktubChatInput.iconPlus(), 24, 2f, 0xFFFFFFFF));
             } else {
                 attachButton.setImageResource(R.drawable.msg_input_attach2);
             }
@@ -4931,7 +4931,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     dictHoldIcon.draw(canvas);
                 } else if (audioVideoButtonContainerForbidden) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                    tmpRectF.inset(dp(7.5f), dp(7.5f));
+                    tmpRectF.inset(dp((barHeight - 29) / 2f), dp((barHeight - 29) / 2f));
                     Drawable d = getCurrentState() == State.VIDEO ? cameraOutline : micOutline;
                     d.setBounds(tmpRectF);
                     d.draw(canvas);
@@ -4943,7 +4943,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         audioVideoSendButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 //        audioVideoSendButton.setFocusable(true);
 //        audioVideoSendButton.setAccessibilityDelegate(mediaMessageButtonsDelegate);
-        padding = dp(10f);
+        padding = dp((barHeight - 24) / 2f); // the glyph keeps its 24 dp in a higher bar
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
         audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(barHeight, barHeight));
 
@@ -8492,6 +8492,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, maktub ? MaktubChatInput.textSize() : 18);
         messageEditText.setGravity(Gravity.BOTTOM);
         messageEditText.setPadding(0, textPaddingTop(), 0, textPaddingBottom());
+        messageEditText.hintShiftY = dp(maktub ? MaktubChatInput.hintShift() : 0);
         messageEditText.setBackgroundDrawable(null);
         ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
         ThemeBind.linkTextColor(messageEditText, Theme.key_chat_messageLinkOut, resourcesProvider);

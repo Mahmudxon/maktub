@@ -108,6 +108,7 @@ public class EditTextBoldCursor extends EditTextEffects {
     private StaticLayout hintLayout;
     public float hintLayoutX, hintLayoutY;
     public boolean hintLayoutYFix;
+    public int hintShiftY;
     public boolean lineYFix;
     public Utilities.Callback2<Canvas, Runnable> drawHint;
     private AnimatedTextView.AnimatedTextDrawable hintAnimatedDrawable;
@@ -656,7 +657,7 @@ public class EditTextBoldCursor extends EditTextEffects {
             if (hintLayoutYFix) {
                 lineY = getExtendedPaddingTop() + getPaddingTop() + (getMeasuredHeight() - getPaddingTop() - getPaddingBottom() - hintLayout.getHeight()) / 2.0f + hintLayout.getHeight() - dp(1);
             } else {
-                lineY = (getMeasuredHeight() - hintLayout.getHeight()) / 2.0f + hintLayout.getHeight() + dp(6);
+                lineY = (getMeasuredHeight() - hintLayout.getHeight()) / 2.0f + hintLayout.getHeight() + dp(6) + hintShiftY;
             }
         } else {
             lineY = getMeasuredHeight() - dp(2);
