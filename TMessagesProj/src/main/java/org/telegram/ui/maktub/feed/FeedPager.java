@@ -80,6 +80,8 @@ final class FeedPager extends ViewGroup {
     /** The finger came down there: it may be a back that the system has not taken, or never will. */
     private boolean fromEdge;
     private float edgeX, edgeY;
+    /** What {@link #getStops} was when the finger came down. */
+    private int downStops = 1;
     private final int[] location = new int[2];
     private boolean refreshing, active, pullTicked, protectedShown;
     private FeedItem removeWhenSettled;
@@ -215,6 +217,12 @@ final class FeedPager extends ViewGroup {
         springSide(picture, 0f);
     }
 
+    /** How many pictures or discs lie side by side on the page on screen. */
+    int getStops() {
+        final FeedItem item = getCurrentItem();
+        return item == null ? 1 : item.stops();
+    }
+
     /** Whether the page on screen has another picture on the side the finger comes from. */
     private boolean hasPicture(boolean fingerToLeft) {
         final FeedItem item = getCurrentItem();
@@ -224,9 +232,8 @@ final class FeedPager extends ViewGroup {
     }
 
     /** The tabs around the Feed may take a clearly sideways movement that the page has no use for. */
-    boolean canTabsSlide(MotionEvent event, boolean fingerToLeft) {
-        return !isMoving() && !hasPicture(fingerToLeft)
-            && FeedSwipe.axis(event.getRawX() - downRawX, event.getRawY() - downRawY, slop) == FeedSwipe.SIDEWAYS;
+    boolean canTabsSlide(MotionEvent event) {
+        return FeedSwipe.leavesToTabs(FeedSwipe.axis(event.getRawX() - downRawX, event.getRawY() - downRawY, slop), isMoving(), downStops, getStops());
     }
 
     /** Glides to the next page and only then takes the item out of the list. */
@@ -493,6 +500,7 @@ final class FeedPager extends ViewGroup {
                 fromEdge = isAtEdge(downX);
                 edgeX = downX;
                 edgeY = downY;
+                downStops = getStops();
                 pullTicked = false;
                 if (velocity == null) velocity = VelocityTracker.obtain();
                 else velocity.clear();
@@ -519,8 +527,8 @@ final class FeedPager extends ViewGroup {
                         origin = Math.round(position);
                         spring.cancel();
                         getParent().requestDisallowInterceptTouchEvent(true);
-                    } else if (now == FeedSwipe.SIDEWAYS && hasPicture(x < downX)) {
-                        // Without a picture there the movement is left to the tabs.
+                    } else if (now == FeedSwipe.SIDEWAYS && getStops() > 1) {
+                        // Past the first and the last picture it only stretches; a page of one is left to the tabs.
                         axis = now;
                         downX += Math.copySign(slop, x - downX);
                         takeSide(getCurrentItem());

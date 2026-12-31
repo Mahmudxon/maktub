@@ -1,6 +1,8 @@
 package org.telegram.ui.maktub.feed;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -47,6 +49,18 @@ public class FeedSwipeTest {
             }
         }
         assertEquals(FeedSwipe.NONE, FeedSwipe.edgeAxis(0, 12, SLOP));
+    }
+
+    @Test
+    public void anAlbumNeverGivesASwipeToTheTabs() {
+        assertTrue(FeedSwipe.leavesToTabs(FeedSwipe.SIDEWAYS, false, 1, 1));
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.SIDEWAYS, false, 3, 3));
+        // The post changed under the finger, from an album or to one.
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.SIDEWAYS, false, 3, 1));
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.SIDEWAYS, false, 1, 3));
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.SIDEWAYS, true, 1, 1));
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.VERTICAL, false, 1, 1));
+        assertFalse(FeedSwipe.leavesToTabs(FeedSwipe.NONE, false, 1, 1));
     }
 
     @Test

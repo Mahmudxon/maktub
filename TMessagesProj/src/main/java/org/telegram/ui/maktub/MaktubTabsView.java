@@ -56,6 +56,11 @@ public class MaktubTabsView extends ViewGroup implements ItemOptions.ScrimOcclud
 
     public interface Delegate {
         void onTabClick(int index);
+
+        /** Whether the indicator may be dragged from the tab it stands on. */
+        default boolean canDrag() {
+            return true;
+        }
         boolean onTabLongClick(int index, View tab);
     }
 
@@ -72,6 +77,8 @@ public class MaktubTabsView extends ViewGroup implements ItemOptions.ScrimOcclud
     private final int touchSlop;
     private boolean grabbed;
     private boolean dragging;
+    /** The finger has moved, but the indicator may not. */
+    private boolean refused;
     private float grabX;
     private float grabCenter;
 
@@ -327,12 +334,16 @@ public class MaktubTabsView extends ViewGroup implements ItemOptions.ScrimOcclud
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 dragging = false;
+                refused = false;
                 grabX = ev.getX();
                 grabbed = grabX >= tabs[selected].getLeft() && grabX <= tabs[selected].getRight();
                 grabCenter = center(selected);
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (grabbed && !dragging && Math.abs(ev.getX() - grabX) > touchSlop) {
+                if (grabbed && !dragging && !refused && Math.abs(ev.getX() - grabX) > touchSlop && !delegate.canDrag()) {
+                    refused = true; // and no tap on the tab either: the finger has moved
+                }
+                if (grabbed && !dragging && !refused && Math.abs(ev.getX() - grabX) > touchSlop) {
                     dragging = true;
                     cancelSettle();
                     if (getParent() != null) {
@@ -361,7 +372,7 @@ public class MaktubTabsView extends ViewGroup implements ItemOptions.ScrimOcclud
                 grabbed = false;
                 break;
         }
-        return dragging;
+        return dragging || refused;
     }
 
     @SuppressLint("ViewConstructor")

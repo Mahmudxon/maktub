@@ -33,6 +33,15 @@ final class FeedSwipe {
     }
 
     /**
+     * Whether a movement may change the tab around the Feed: only a clearly sideways one over a post with nothing
+     * beside it. Both the post under the finger as it came down and the one there now count, as it can change meanwhile.
+     * An album keeps every sideways movement, at its first and last picture too.
+     */
+    static boolean leavesToTabs(int axis, boolean moving, int stopsAtDown, int stops) {
+        return axis == SIDEWAYS && !moving && stopsAtDown <= 1 && stops <= 1;
+    }
+
+    /**
      * Where a finger's movement ends: one place at most from {@code origin}, whatever the speed. For a finger that
      * catches a page in flight the origin is where that page was going, or a swipe back would skip a page.
      */

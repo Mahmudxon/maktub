@@ -386,6 +386,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             getString(R.string.MainTabsSettings)
         }, new MaktubTabsView.Delegate() {
             @Override
+            public boolean canDrag() {
+                final BaseFragment fragment = getCurrentVisibleFragment();
+                return !(fragment instanceof TabFragmentDelegate) || ((TabFragmentDelegate) fragment).canParentTabsDrag();
+            }
+
+            @Override
             public void onTabClick(int position) {
                 openTab(position);
             }
@@ -933,6 +939,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public interface TabFragmentDelegate {
         default boolean canParentTabsSlide(MotionEvent ev, boolean forward) {
             return false;
+        }
+
+        /** Whether the selector of the tab bar may be dragged to another tab; a tap on a tab always works. */
+        default boolean canParentTabsDrag() {
+            return true;
         }
 
         default void onParentScrollToTop() {

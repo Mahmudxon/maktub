@@ -491,7 +491,13 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override
     public boolean canParentTabsSlide(MotionEvent event, boolean forward) {
-        return pager != null && (pages.isEmpty() || pager.canTabsSlide(event, forward));
+        return pager != null && (pages.isEmpty() || pager.canTabsSlide(event));
+    }
+
+    /** A swipe over an album that begins low, on the bar, must not leave the Feed either. */
+    @Override
+    public boolean canParentTabsDrag() {
+        return pager == null || pages.isEmpty() || pager.getStops() <= 1;
     }
 
     @Override
