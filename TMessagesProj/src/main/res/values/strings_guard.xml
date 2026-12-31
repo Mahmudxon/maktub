@@ -9,6 +9,12 @@
     <string name="MaktubGuardBotInfo">**%1$s** can now read your messages and answer for you. If you did not connect it, **turn it off now**.</string>
     <string name="MaktubGuardBotNo">No, turn the bot off</string>
     <string name="MaktubGuardBot">A bot</string>
+    <string name="MaktubGuardAppTitle">Suspicious app in your account</string>
+    <string name="MaktubGuardAppInfo">An app that is **not an official Telegram app** has signed in to your account. It may be suspicious. If you did not sign in there yourself, **end its session now**.</string>
+    <string name="MaktubGuardAppEnd">End the session</string>
+    <string name="MaktubGuardAppKeep">Keep it anyway</string>
+    <string name="MaktubGuardApp">App</string>
+    <string name="MaktubGuardFreshInfo">A device that signed in less than 24 hours ago may not end other sessions: this is Telegram’s rule. **End this session from another device** where you signed in earlier, in **Settings > Devices**, or from here once 24 hours have passed.</string>
     <string name="MaktubGuardAccount">Account</string>
     <string name="MaktubGuardDevice">Device</string>
     <string name="MaktubGuardPlace">Place</string>

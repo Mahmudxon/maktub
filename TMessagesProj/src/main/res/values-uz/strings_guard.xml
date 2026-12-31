@@ -9,6 +9,12 @@
     <string name="MaktubGuardBotInfo">**%1$s** endi xabarlaringizni o‘qiy oladi va sizning nomingizdan javob bera oladi. Uni siz ulamagan bo‘lsangiz, **darhol o‘chiring**.</string>
     <string name="MaktubGuardBotNo">Yo‘q, botni o‘chirish</string>
     <string name="MaktubGuardBot">Bot</string>
+    <string name="MaktubGuardAppTitle">Hisobingizga shubhali ilova kirdi</string>
+    <string name="MaktubGuardAppInfo">Bu — **Telegramning rasmiy ilovasi emas** va u shubhali bo‘lishi mumkin. Unga o‘zingiz kirmagan bo‘lsangiz, **darhol chiqarib yuboring**.</string>
+    <string name="MaktubGuardAppEnd">Chiqarib yuborish</string>
+    <string name="MaktubGuardAppKeep">Baribir qoldirish</string>
+    <string name="MaktubGuardApp">Ilova</string>
+    <string name="MaktubGuardFreshInfo">Telegram qoidasiga ko‘ra, 24 soatdan kam vaqt oldin kirgan qurilma boshqa seanslarni tugata olmaydi. Bu seansni oldinroq kirgan **boshqa qurilmangizdan tugating**: **Sozlamalar > Qurilmalar**. Yoki 24 soat o‘tgach shu yerdan tugating.</string>
     <string name="MaktubGuardAccount">Hisob</string>
     <string name="MaktubGuardDevice">Qurilma</string>
     <string name="MaktubGuardPlace">Joy</string>

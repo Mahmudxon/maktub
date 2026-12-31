@@ -88,7 +88,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
                 CodeGuard.onMessages(account, (ArrayList<MessageObject>) args[1]);
             }
         } else if (id == NotificationCenter.passcodeDismissed) {
-            checkSoon(500);
+            checkSoon(1000); // the lock fades out first
         }
     }
 

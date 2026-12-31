@@ -3,10 +3,14 @@ package org.telegram.ui.maktub.guard;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -20,25 +24,37 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.SessionsActivity;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Set;
 
 /**
  * "Is this you?" over the whole window for every login that {@link UnconfirmedAuthController} waits to be confirmed. One
  * login at a time. Leaving without an answer changes nothing: the login stays in the controller, so the row in the chat
  * list stays too, and the question comes back an hour later or after a restart.
+ * The list of devices is read first: a login with an app that is neither Telegram's nor Maktub gets its own wording and is
+ * asked about once. When the list does not come in time, the usual question is shown.
  */
 final class LoginAlarm {
 
     private static final long ASK_AGAIN = 60 * 60 * 1000L;
     /** The server may stay silent without a network; the answer can still come after that. */
     private static final long SERVER_WAIT = 15_000L;
-    private static final long OWN_LOGIN_SECONDS = 300, OWN_CHECK_GAP = 10_000L;
+    private static final long OWN_LOGIN_SECONDS = 300;
+    /** How long the question waits for the list of devices, how long a list is good, and the gap between two requests. */
+    private static final long LIST_WAIT = 5_000L, LIST_FRESH = 30_000L, LIST_GAP = 10_000L;
 
     private static final HashMap<String, Long> later = new HashMap<>();
-    /** Logins near the sign-in on this phone: known as somebody else's, or as this very phone. */
-    private static final HashSet<String> foreign = new HashSet<>(), own = new HashSet<>();
-    private static final HashMap<String, Long> ownChecks = new HashMap<>();
+    private static final HashMap<String, Known> known = new HashMap<>();
+
+    /** What the list of devices said about a login. */
+    private static final class Known {
+        int kind = LoginKind.ORDINARY;
+        long asked, answered;
+        boolean listed;
+        String app;
+    }
 
     static LoginAlarm shown;
 
@@ -49,6 +65,9 @@ final class LoginAlarm {
     /** A question on the screen, not a result. */
     private boolean asking = true;
     private boolean finished;
+    private boolean suspicious;
+    /** The last answer was to end the session. */
+    private boolean ending;
     private int attempt;
 
     private LoginAlarm(GuardScreen screen, int account, UnconfirmedAuthController.UnconfirmedAuth auth) {
@@ -99,7 +118,7 @@ final class LoginAlarm {
                     continue;
                 }
                 final Long time = later.get(key(a, auth));
-                if (time != null && SystemClock.elapsedRealtime() - time < ASK_AGAIN || isOwn(a, auth)) {
+                if (time != null && SystemClock.elapsedRealtime() - time < ASK_AGAIN || isSeen(a, auth) || isHeld(a, auth)) {
                     continue;
                 }
                 found = auth;
@@ -118,38 +137,102 @@ final class LoginAlarm {
     }
 
     /**
-     * True while a login may be the sign-in on this very phone. The update does not tell that, so a login within minutes
-     * of the sign-in is looked up in the list of devices: this phone is there without its hash, all others have one.
+     * True while the question has to wait for the list of devices, or is not to be asked at all: this very phone (it is in the
+     * list without its hash, all others have one) or a session that is not there any more.
      */
-    private static boolean isOwn(int account, UnconfirmedAuthController.UnconfirmedAuth auth) {
-        final String key = key(account, auth);
-        if (auth.bot || foreign.contains(key)) {
+    private static boolean isHeld(int account, UnconfirmedAuthController.UnconfirmedAuth auth) {
+        if (auth.bot) {
             return false;
         }
-        if (own.contains(key)) {
+        final String key = key(account, auth);
+        Known about = known.get(key);
+        if (about == null) {
+            known.put(key, about = new Known());
+        }
+        if (about.kind == LoginKind.OWN || about.kind == LoginKind.GONE) {
             return true;
         }
-        final long clockShift = ConnectionsManager.getInstance(account).getCurrentTime() - System.currentTimeMillis() / 1000;
-        if (Math.abs(auth.date - (UserConfig.getInstance(account).loginTime + clockShift)) > OWN_LOGIN_SECONDS) {
+        final long now = SystemClock.elapsedRealtime();
+        if (about.answered != 0 && now - about.answered < LIST_FRESH) {
             return false;
         }
-        final Long asked = ownChecks.get(key);
-        if (asked == null || SystemClock.elapsedRealtime() - asked > OWN_CHECK_GAP) {
-            ownChecks.put(key, SystemClock.elapsedRealtime());
+        if (about.asked == 0 || now - about.asked > LIST_GAP) {
+            about.asked = now;
             ConnectionsManager.getInstance(account).sendRequest(new TL_account.getAuthorizations(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                if (!(response instanceof TL_account.authorizations)) {
-                    AccountGuard.checkSoon(OWN_CHECK_GAP);
-                    return;
+                if (response instanceof TL_account.authorizations) {
+                    onDevices(account, ((TL_account.authorizations) response).authorizations);
+                } else {
+                    AccountGuard.checkSoon(LIST_GAP);
                 }
-                boolean other = false;
-                for (TLRPC.TL_authorization authorization : ((TL_account.authorizations) response).authorizations) {
-                    other |= (authorization.flags & 1) == 0 && authorization.hash == auth.hash;
-                }
-                (other ? foreign : own).add(key);
-                AccountGuard.checkSoon(0);
             }));
+            AndroidUtilities.runOnUIThread(() -> AccountGuard.checkSoon(0), LIST_WAIT + 100);
         }
-        return true;
+        // a login that may be this phone's own stays silent until the list has come
+        return about.answered == 0 && isNearSignIn(account, auth) || now - about.asked < LIST_WAIT;
+    }
+
+    private static boolean isNearSignIn(int account, UnconfirmedAuthController.UnconfirmedAuth auth) {
+        final long clockShift = ConnectionsManager.getInstance(account).getCurrentTime() - System.currentTimeMillis() / 1000;
+        return Math.abs(auth.date - (UserConfig.getInstance(account).loginTime + clockShift)) <= OWN_LOGIN_SECONDS;
+    }
+
+    static void onDevices(int account, ArrayList<TLRPC.TL_authorization> devices) {
+        if (!UserConfig.getInstance(account).isClientActivated()) {
+            return;
+        }
+        for (UnconfirmedAuthController.UnconfirmedAuth auth : controller(account).auths) {
+            if (auth == null || auth.bot) {
+                continue;
+            }
+            TLRPC.TL_authorization found = null;
+            for (TLRPC.TL_authorization device : devices) {
+                if (!device.current && device.hash == auth.hash) {
+                    found = device;
+                }
+            }
+            final String key = key(account, auth);
+            Known about = known.get(key);
+            if (about == null) {
+                known.put(key, about = new Known());
+            }
+            about.kind = LoginKind.of(found != null, about.listed, isNearSignIn(account, auth), found != null && found.unconfirmed,
+                found != null && found.official_app, found == null ? 0 : found.api_id, BuildVars.APP_ID);
+            about.answered = SystemClock.elapsedRealtime();
+            if (found != null) {
+                about.listed = true;
+                about.app = LoginKind.appName(found.app_name, found.app_version);
+            }
+            if (isOpen() && shown.asking && !shown.suspicious && key.equals(shown.key) && about.kind == LoginKind.SUSPICIOUS) {
+                shown.ask(); // the list came late: the same buttons, a clearer text
+            }
+        }
+        AccountGuard.checkSoon(0);
+    }
+
+    // A login with a foreign app is asked about once. Only the numbers of such sessions are kept, while they wait in the controller.
+
+    private static SharedPreferences seen() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("maktub_guard", Context.MODE_PRIVATE);
+    }
+
+    private static boolean isSeen(int account, UnconfirmedAuthController.UnconfirmedAuth auth) {
+        return seen().getStringSet("seen", java.util.Collections.emptySet()).contains(key(account, auth));
+    }
+
+    private static void setSeen(String key) {
+        final Set<String> old = seen().getStringSet("seen", java.util.Collections.emptySet());
+        final HashSet<String> keys = new HashSet<>();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()) {
+                for (UnconfirmedAuthController.UnconfirmedAuth auth : controller(a).auths) {
+                    if (auth != null && old.contains(key(a, auth))) {
+                        keys.add(key(a, auth));
+                    }
+                }
+            }
+        }
+        keys.add(key);
+        seen().edit().putStringSet("seen", keys).apply();
     }
 
     /** The list of the controller has changed: the login on the screen may have been answered on another device. */
@@ -184,12 +267,14 @@ final class LoginAlarm {
     // Pages
 
     private GuardScreen.Page question(CharSequence note, boolean busy) {
-        final CharSequence text = auth.bot
+        final Known about = known.get(key);
+        final CharSequence text = suspicious ? getString(R.string.MaktubGuardAppInfo) : auth.bot
             ? LocaleController.formatString(R.string.MaktubGuardBotInfo, botName())
             : getString(R.string.MaktubGuardLoginInfo);
-        final GuardScreen.Page page = new GuardScreen.Page(GuardScreen.RED, GuardScreen.ICON_DEVICE,
-            getString(auth.bot ? R.string.MaktubGuardBotTitle : R.string.MaktubGuardLoginTitle), AndroidUtilities.replaceTags(text.toString()))
+        final GuardScreen.Page page = new GuardScreen.Page(GuardScreen.RED, suspicious ? GuardScreen.ICON_WARNING : GuardScreen.ICON_DEVICE,
+            getString(suspicious ? R.string.MaktubGuardAppTitle : auth.bot ? R.string.MaktubGuardBotTitle : R.string.MaktubGuardLoginTitle), AndroidUtilities.replaceTags(text.toString()))
             .row(getString(R.string.MaktubGuardAccount), accountName(account))
+            .row(getString(R.string.MaktubGuardApp), suspicious && about != null ? about.app : null)
             .row(getString(R.string.MaktubGuardDevice), auth.device)
             .row(getString(R.string.MaktubGuardPlace), auth.location)
             .row(getString(R.string.MaktubGuardTime), auth.date > 0 ? LocaleController.formatDateTime(auth.date, true) : null);
@@ -198,27 +283,44 @@ final class LoginAlarm {
         return page;
     }
 
+    private String no() {
+        return getString(suspicious ? R.string.MaktubGuardAppEnd : auth.bot ? R.string.MaktubGuardBotNo : R.string.MaktubGuardLoginNo);
+    }
+
+    private String yes() {
+        return getString(suspicious ? R.string.MaktubGuardAppKeep : R.string.MaktubGuardLoginYes);
+    }
+
     private void ask() {
         asking = true;
-        screen.setPage(question(null, false)
-            .button(GuardScreen.DANGER, getString(auth.bot ? R.string.MaktubGuardBotNo : R.string.MaktubGuardLoginNo), () -> answer(false))
-            .button(GuardScreen.PLAIN, getString(R.string.MaktubGuardLoginYes), () -> answer(true))
-            .button(GuardScreen.TEXT, getString(R.string.MaktubGuardLater), this::later), this::later);
+        final Known about = known.get(key);
+        suspicious = !auth.bot && about != null && about.kind == LoginKind.SUSPICIOUS;
+        final GuardScreen.Page page = question(null, false)
+            .button(GuardScreen.DANGER, no(), () -> answer(false))
+            .button(GuardScreen.PLAIN, yes(), () -> answer(true));
+        if (!suspicious) {
+            page.button(GuardScreen.TEXT, getString(R.string.MaktubGuardLater), this::later);
+        }
+        screen.setPage(page, this::later);
     }
 
     private void later() {
         later.put(key, SystemClock.elapsedRealtime());
+        if (suspicious && !ending) {
+            setSeen(key);
+        }
         close();
     }
 
     private void answer(boolean confirm) {
         asking = false;
+        ending = !confirm;
         final int current = ++attempt;
         screen.setPage(question(getString(R.string.MaktubGuardWait), true)
-            .button(GuardScreen.DANGER, getString(auth.bot ? R.string.MaktubGuardBotNo : R.string.MaktubGuardLoginNo), () -> { })
-            .button(GuardScreen.PLAIN, getString(R.string.MaktubGuardLoginYes), () -> { })
+            .button(GuardScreen.DANGER, no(), () -> { })
+            .button(GuardScreen.PLAIN, yes(), () -> { })
             .button(GuardScreen.TEXT, getString(R.string.MaktubGuardClose), this::later), this::later);
-        final org.telegram.messenger.Utilities.Callback<Boolean> done = success -> AndroidUtilities.runOnUIThread(() -> {
+        final org.telegram.messenger.Utilities.Callback2<Boolean, String> done = (success, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (Boolean.TRUE.equals(success)) {
                 // the controller's own confirm() forgets the login before the server has answered
                 forget();
@@ -230,13 +332,23 @@ final class LoginAlarm {
                 done(confirm); // an earlier attempt counts as well
             } else if (current == attempt) {
                 attempt++;
-                failed(confirm);
+                if (!confirm && LoginKind.isTooFresh(error)) {
+                    tooFresh();
+                } else {
+                    failed(confirm);
+                }
             }
         });
         if (confirm) {
-            auth.confirm(done);
+            auth.confirm(success -> done.run(success, null));
+        } else if (auth.bot) {
+            auth.deny(success -> done.run(success, null));
         } else {
-            auth.deny(done);
+            // what deny() does, which keeps the reason of a refusal to itself
+            final TL_account.resetAuthorization request = new TL_account.resetAuthorization();
+            request.hash = auth.hash;
+            ConnectionsManager.getInstance(account).sendRequest(request, (response, error) ->
+                done.run(response instanceof TLRPC.TL_boolTrue && error == null, error == null ? null : error.text));
         }
         AndroidUtilities.runOnUIThread(() -> {
             if (current == attempt && shown == this && !finished) {
@@ -275,6 +387,14 @@ final class LoginAlarm {
             page.button(GuardScreen.PLAIN, getString(R.string.MaktubGuardDevices), this::openDevices);
         }
         screen.setPage(page.button(GuardScreen.TEXT, getString(R.string.MaktubGuardLater), this::later), this::later);
+    }
+
+    /** Trying again would not help: this phone may end other sessions only a day after its own sign-in. */
+    void tooFresh() {
+        screen.setPage(new GuardScreen.Page(GuardScreen.RED, GuardScreen.ICON_WARNING, getString(R.string.MaktubGuardNotEnded), AndroidUtilities.replaceTags(getString(R.string.MaktubGuardFreshInfo)))
+            .row(getString(R.string.MaktubGuardAccount), accountName(account))
+            .row(getString(R.string.MaktubGuardDevice), auth.device)
+            .button(GuardScreen.MAIN, getString(R.string.MaktubGuardOk), this::later), this::later);
     }
 
     private void result(int tone, int title, int text, boolean devices) {
