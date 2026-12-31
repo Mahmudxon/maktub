@@ -7,6 +7,9 @@
     <string name="MaktubSettingsChatInfo">Theme, text size, background</string>
     <string name="MaktubActiveSessions_one">%1$d active session</string>
     <string name="MaktubActiveSessions_other">%1$d active sessions</string>
+    <string name="MaktubOpenLinks">Open t.me links in Maktub</string>
+    <string name="MaktubOpenLinksOn">Turned on</string>
+    <string name="MaktubOpenLinksOff">Allow the links on the page that opens</string>
     <string name="MaktubAdPrivacy">Ad privacy</string>
     <string name="MaktubAdPrivacyInfo">Change your choices about ads</string>
     <string name="MaktubStickersAndReaction">Stickers and reaction</string>

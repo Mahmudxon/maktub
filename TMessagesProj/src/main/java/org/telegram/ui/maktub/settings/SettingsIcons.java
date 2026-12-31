@@ -60,6 +60,8 @@ public final class SettingsIcons {
     public static final String SHARE = "M8.5 13.5l7-4M8.5 10.5l7 4M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
     /** Not in the design: a present, for a row that only Telegram has. */
     public static final String GIFT = "M4 8.5h16v4H4zM5.5 12.5v7.5h13v-7.5M12 8.5V20M12 8.5c-1.5-4.5-6-4.5-5.5-1.7.3 1.7 3 1.7 5.5 1.7zM12 8.5c1.5-4.5 6-4.5 5.500-1.7-.3 1.700-3 1.700-5.500 1.700z";
+    /** Not in the design: two links of a chain. */
+    public static final String LINK = "M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7L12 17.7";
     public static final String CHEVRON = "M9 5.5l6.5 6.5L9 18.5";
 
     private SettingsIcons() {
@@ -85,6 +87,7 @@ public final class SettingsIcons {
         if (resId == R.drawable.settings_account) return PERSON;
         if (resId == R.drawable.filled_birthday) return BIRTHDAY;
         if (resId == R.drawable.filled_location) return LOCATION;
+        if (resId == R.drawable.msg_link2) return LINK;
         if (resId == R.drawable.msg_leave) return LOG_OUT;
         return null;
     }

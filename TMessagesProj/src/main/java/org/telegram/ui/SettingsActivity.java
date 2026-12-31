@@ -130,6 +130,7 @@ import org.telegram.ui.maktub.MaktubFonts;
 import org.telegram.ui.maktub.MaktubRows;
 import org.telegram.ui.maktub.MaktubSkin;
 import org.telegram.ui.maktub.MaktubTokens;
+import org.telegram.ui.maktub.settings.OpenLinks;
 import org.telegram.ui.maktub.settings.SettingsHeaderView;
 import org.telegram.ui.maktub.settings.SettingsIcons;
 import org.telegram.ui.maktub.settings.SettingsProfileCard;
@@ -718,6 +719,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // not in the design: calls have no tab of their own, the rest are Telegram's settings and the ads' duty
         items.add(row(27, R.drawable.settings_calls, R.string.Calls, null));
         items.add(row(9, R.drawable.settings_power, R.string.SettingsPowerSaving, getString(R.string.SettingsPowerSavingInfo)));
+        if (OpenLinks.isNeeded()) {
+            items.add(row(30, R.drawable.msg_link2, R.string.MaktubOpenLinks, getString(OpenLinks.isEnabled(getContext()) ? R.string.MaktubOpenLinksOn : R.string.MaktubOpenLinksOff)));
+        }
         if (FeedAds.getInstance().isPrivacyOptionsRequired()) {
             items.add(row(28, R.drawable.settings_policy, R.string.MaktubAdPrivacy, getString(R.string.MaktubAdPrivacyInfo)));
         }
@@ -840,6 +844,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             case 28:
                 FeedAds.getInstance().showPrivacyOptions(getParentActivity());
+                break;
+            case 30:
+                OpenLinks.openSettings(getParentActivity());
                 break;
             case 29:
                 presentSettingFragment(new LogoutActivity());

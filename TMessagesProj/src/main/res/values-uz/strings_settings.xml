@@ -7,6 +7,9 @@
     <string name="MaktubSettingsChatInfo">Mavzu, matn o\'lchami, chat foni</string>
     <string name="MaktubActiveSessions_one">%1$d ta faol seans</string>
     <string name="MaktubActiveSessions_other">%1$d ta faol seans</string>
+    <string name="MaktubOpenLinks">t.me havolalarini Maktub\'da ochish</string>
+    <string name="MaktubOpenLinksOn">Yoqilgan</string>
+    <string name="MaktubOpenLinksOff">Ochilgan sahifada havolalarga ruxsat bering</string>
     <string name="MaktubAdPrivacy">Reklama maxfiyligi</string>
     <string name="MaktubAdPrivacyInfo">Reklama bo\'yicha tanlovingizni o\'zgartirish</string>
     <string name="MaktubStickersAndReaction">Stikerlar va reaksiya</string>
