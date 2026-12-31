@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture;
 import android.net.Uri;
 import android.view.TextureView;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.VideoPlayer;
@@ -94,6 +95,8 @@ final class FeedVideo extends TextureView {
             player.setDelegate(new VideoPlayer.VideoPlayerDelegate() {
                 @Override
                 public void onStateChanged(boolean playWhenReady, int playbackState) {
+                    // The second try starts to play by itself, even on a page that was left meanwhile.
+                    if (playWhenReady && !playing && player != null) player.setPlayWhenReady(false);
                     // Not the player's own repeat: at its seam a trimmed clip's decoders start anew while the sound already runs,
                     // and the late pictures are all skipped, in a short clip on every round. A seek starts both together.
                     if (playbackState == 4 && firstFrame && player != null) player.seekTo(0);
@@ -202,6 +205,9 @@ final class FeedVideo extends TextureView {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        release();
+        // After a failed decoder the player takes the view out and puts it back for a second try: only a view that stays out lets go.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!isAttachedToWindow()) release();
+        });
     }
 }

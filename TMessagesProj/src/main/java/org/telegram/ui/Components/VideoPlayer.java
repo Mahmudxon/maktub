@@ -1754,6 +1754,8 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                             }
                         });
                     } else {
+                        // The owner may have released the player when its view was taken out.
+                        if (player == null) return;
                         player.clearVideoTextureView(textureView);
                         player.setVideoTextureView(textureView);
                         if (videoQualities != null) {
