@@ -13,4 +13,5 @@
     <string name="MaktubThemesNotSupported">Maktubning o\'z kunduzgi va tungi mavzusi bor. Boshqa mavzular qo\'llab-quvvatlanmaydi.</string>
     <string name="ColorTheme">Rang mavzusi</string>
     <string name="Theme">Mavzu</string>
+    <string name="MaktubInputMore">Boshqa tugmalar</string>
 </resources>

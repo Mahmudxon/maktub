@@ -205,8 +205,11 @@ import org.telegram.ui.Stories.HighlightMessageSheet;
 import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.maktub.MaktubIcons;
+import org.telegram.ui.maktub.MaktubSkin;
 import org.telegram.ui.maktub.chat.MaktubChatBackground;
 import org.telegram.ui.maktub.chat.MaktubChatInput;
+import org.telegram.ui.maktub.chat.MaktubFoldIcon;
+import org.telegram.ui.maktub.chat.MaktubInputFold;
 import org.telegram.ui.maktub.chat.MaktubRecordWave;
 import org.telegram.ui.bots.BotCommandsMenuContainer;
 import org.telegram.ui.bots.BotCommandsMenuView;
@@ -3951,6 +3954,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         this.resourcesProvider = resourcesProvider;
         this.isChat = isChat;
         maktub = fragment != null && isChat;
+        inputFoldArrow = maktub && (MaktubSkin.isOneUi() || MaktubSkin.isHyperOs());
         barHeight = maktub ? MaktubChatInput.height() : DEFAULT_HEIGHT;
         barInset = maktub ? MaktubChatInput.inset() : 0;
         sendRadius = maktub ? MaktubChatInput.circle() / 2 : 19;
@@ -4184,11 +4188,17 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
 
                 @Override
+                public boolean dispatchTouchEvent(MotionEvent ev) {
+                    return !inputFold.isFolded() && super.dispatchTouchEvent(ev);
+                }
+
+                @Override
                 protected void dispatchDraw(@NonNull Canvas canvas) {
                     // [DICTATION] faded under the dictation controls regardless of the composer's own attach animations
-                    if (dictationButtonsHidden >= 1f) return;
-                    if (dictationButtonsHidden > 0f) {
-                        final int sc = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * (1f - dictationButtonsHidden)));
+                    final float hidden = Math.max(dictationButtonsHidden, inputFoldProgress);
+                    if (hidden >= 1f) return;
+                    if (hidden > 0f) {
+                        final int sc = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * (1f - hidden)));
                         super.dispatchDraw(canvas);
                         canvas.restoreToCount(sc);
                         return;
@@ -4256,7 +4266,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 @Override
                 public void setTranslationX(float translationX) {
-                    super.setTranslationX(maktub ? 0 : translationX);
+                    super.setTranslationX(maktub ? inputFoldArrow ? dp(MaktubInputFold.ARROW_CENTER - MaktubChatInput.attachLeft() - DEFAULT_HEIGHT / 2f) * inputFoldProgress : 0 : translationX);
                 }
 
                 @Override
@@ -4286,7 +4296,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachButton.setScaleType(ImageView.ScaleType.CENTER);
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             if (maktub) {
-                attachButton.setImageDrawable(MaktubIcons.create(MaktubChatInput.iconPlus(), 24, 2f, 0xFFFFFFFF));
+                final Drawable plus = MaktubIcons.create(MaktubChatInput.iconPlus(), 24, 2f, 0xFFFFFFFF);
+                if (inputFoldArrow) {
+                    inputFoldIcon = new MaktubFoldIcon(plus, MaktubIcons.create(MaktubInputFold.ICON_ARROW, 24, 2f, 0xFFFFFFFF));
+                }
+                attachButton.setImageDrawable(inputFoldArrow ? inputFoldIcon : plus);
             } else {
                 attachButton.setImageResource(R.drawable.msg_input_attach2);
             }
@@ -4297,6 +4311,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
             }
             attachButton.setOnClickListener(v -> {
+                if (inputFoldArrow && inputFold.isFolded()) {
+                    inputFold.expand();
+                    applyInputFold();
+                    return;
+                }
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
                 }
@@ -5186,6 +5205,24 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         scheduledButton = new ImageView(getContext()) {
             private float innerTranslationX;
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                return !inputFold.isFolded() && super.dispatchTouchEvent(event);
+            }
+
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                if (inputFoldProgress >= 1f) return;
+                if (inputFoldProgress > 0f) {
+                    final int sc = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * (1f - inputFoldProgress)));
+                    super.draw(canvas);
+                    canvas.restoreToCount(sc);
+                    return;
+                }
+                super.draw(canvas);
+            }
+
             @Override
             public float getTranslationX() {
                 return innerTranslationX;
@@ -7254,6 +7291,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void checkBotMenu() {
+        checkInputFold();
         final boolean shouldBeExpanded = (messageEditText == null || TextUtils.isEmpty(messageEditText.getText())) && !(keyboardVisible || waitingForKeyboardOpen || isPopupShowing());
         if (shouldBeExpanded) {
             createBotCommandsMenuButton();
@@ -8342,6 +8380,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText = new ChatActivityEditTextCaption(getContext(), resourcesProvider) {
 
             private boolean firstDraw = true;
+
+            @Override
+            protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
+                super.onFocusChanged(focused, direction, previouslyFocusedRect);
+                checkInputFold();
+            }
+
             private final Paint dictFadePaint = new Paint();
             private LinearGradient dictFadeShader;
             private final Matrix dictFadeMatrix = new Matrix();
@@ -10933,7 +10978,79 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     /** How much of the separate attach circle is visible (One UI): its glass is drawn by the bar's container. */
     public float getMaktubAttachAlpha() {
-        return attachButton == null || attachButton.getVisibility() != VISIBLE ? 0f : attachButton.getAlpha() * (1f - dictationButtonsHidden);
+        return attachButton == null || attachButton.getVisibility() != VISIBLE ? 0f : attachButton.getAlpha() * (1f - dictationButtonsHidden) * (inputFoldArrow ? 1f - inputFoldProgress : 1f);
+    }
+
+    /** The buttons make room for the text while the keyboard is open; {@link #inputFoldArrow}: the attach button too. */
+    private final MaktubInputFold inputFold = new MaktubInputFold();
+    private final boolean inputFoldArrow;
+    private MaktubFoldIcon inputFoldIcon;
+    private float inputFoldProgress;
+    private boolean inputFoldApplied;
+    /** With a hardware keyboard the screen one may still come, and nothing waits for it: {@link #waitingForKeyboardOpen}. */
+    private long inputFoldKeyboardAsked = -MaktubInputFold.PAUSE_KEYBOARD;
+    private ValueAnimator inputFoldAnimator;
+    private final Runnable checkInputFoldRunnable = this::checkInputFold;
+
+    private void checkInputFold() {
+        if (!maktub || attachButton == null) return;
+        AndroidUtilities.cancelRunOnUIThread(checkInputFoldRunnable);
+        final boolean popup = isPopupShowing();
+        final boolean keyboardExpected = waitingForKeyboardOpen || waitingForKeyboardOpenAfterAnimation || SystemClock.elapsedRealtime() - inputFoldKeyboardAsked < MaktubInputFold.PAUSE_KEYBOARD;
+        final boolean keyboard = keyboardVisible && messageEditText != null && messageEditText.isFocused();
+        if (keyboard) {
+            inputFoldKeyboardAsked = -MaktubInputFold.PAUSE_KEYBOARD; // it has come
+        }
+        final long wait = isPaused ? inputFold.reset() : inputFold.update(keyboard || popup, keyboardExpected, popup && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD, AndroidUtilities.isAccessibilityScreenReaderEnabled(), SystemClock.elapsedRealtime());
+        if (wait > 0) {
+            AndroidUtilities.runOnUIThread(checkInputFoldRunnable, wait);
+        }
+        applyInputFold();
+    }
+
+    private void applyInputFold() {
+        final boolean folded = inputFold.isFolded();
+        if (inputFoldApplied == folded) return;
+        inputFoldApplied = folded;
+        if (inputFoldArrow) {
+            attachButton.setContentDescription(getString(folded ? R.string.MaktubInputMore : R.string.AccDescrAttachButton));
+        }
+        if (inputFoldAnimator != null) {
+            inputFoldAnimator.cancel();
+        }
+        if (isLaidOut() && !isPaused) {
+            if (messageEditText != null) { // the text slides to its new place, its parent may start elsewhere too
+                animationParamsX.put(messageEditText, messageEditText.getX() + messageEditTextContainer.getLeft() - dp(maktubFieldLeft()));
+            }
+            inputFoldAnimator = ValueAnimator.ofFloat(inputFoldProgress, folded ? 1f : 0f);
+            inputFoldAnimator.addUpdateListener(a -> setInputFoldProgress((float) a.getAnimatedValue()));
+            inputFoldAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
+            inputFoldAnimator.setDuration(150);
+            inputFoldAnimator.start();
+        } else {
+            setInputFoldProgress(folded ? 1f : 0f);
+        }
+        updateFieldRight(lastAttachVisible);
+        messageEditTextContainer.requestLayout();
+    }
+
+    private void setInputFoldProgress(float progress) {
+        inputFoldProgress = progress;
+        if (inputFoldIcon != null) {
+            inputFoldIcon.setProgress(progress);
+            attachButton.setTranslationX(0);
+            final View c = findInputViewsContainer();
+            if (c != null) c.invalidate();
+        }
+        attachLayout.invalidate();
+        if (scheduledButton != null) {
+            scheduledButton.invalidate();
+        }
+    }
+
+    /** dp: where the row of the text field starts; the separate attach circle of One UI is folded or absent in editing. */
+    private int maktubFieldLeft() {
+        return inputFoldArrow && inputFold.isFolded() || editingMessageObject != null ? 0 : MaktubChatInput.outsideLeft();
     }
 
     private boolean resizeForTopViewLastShow;
@@ -11123,6 +11240,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onPause() {
         isPaused = true;
+        checkInputFold();
         if (voiceLive != null) voiceLive.dispose("chat paused"); // [VOICE-LIVE]
         if (dictHold() && recordingAudioVideo) dictRecordingStop(); // [DICT-VOICE] nothing records: the text stays
         if (senderSelectPopupWindow != null) {
@@ -11142,6 +11260,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         isPaused = false;
+        checkInputFold();
         // [VOICE-FIELD-KEEP] a paused voice restored in this chat brings its field text back (the draft may land a bit later)
         if (org.telegram.ui.VoiceLive.VoiceLive.isFieldMode()) {
             for (long d : new long[]{150, 500, 1200}) {
@@ -11893,6 +12012,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             dismissSendPreviewSent = true;
+            inputFold.onSent();
+            checkInputFold();
             if (videoToSendMessageObject != null) {
                 delegate.needStartRecordVideo(4, notify, scheduleDate, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, payStars);
                 sendButton.setEffect(effectId = 0);
@@ -13412,6 +13533,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = dp(maktub ? 50 : 2);
             }
         }
+        if (inputFold.isFolded()) {
+            layoutParams.rightMargin = dp(50);
+        }
         if (dictHold() && recordingAudioVideo) {
             layoutParams.rightMargin = dictCircleMargin(); // [DICT-VOICE] the text stops before the send circle (paused too)
         }
@@ -13862,7 +13986,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     oldLayoutParams = recordedAudioPanel.getLayoutParams();
                     parent.removeView(recordedAudioPanel);
 
-                    FrameLayout.LayoutParams newLayoutParams = new FrameLayout.LayoutParams(parent.getMeasuredWidth() + dp(maktub ? MaktubChatInput.outsideLeft() : 0) - (editingMessageObject == null ? Math.max(0, sendButton.width() - dp(barHeight)) : 0), dp(barHeight));
+                    FrameLayout.LayoutParams newLayoutParams = new FrameLayout.LayoutParams(parent.getMeasuredWidth() + dp(maktub ? maktubFieldLeft() : 0) - (editingMessageObject == null ? Math.max(0, sendButton.width() - dp(barHeight)) : 0), dp(barHeight));
                     newLayoutParams.gravity = Gravity.BOTTOM;
                     newLayoutParams.leftMargin = dp(maktub ? MaktubChatInput.side() : 7);
                     newLayoutParams.rightMargin = dp(maktub ? MaktubChatInput.side() : 7);
@@ -18007,6 +18131,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             messageEditText.requestFocus();
         }
         AndroidUtilities.showKeyboard(messageEditText);
+        inputFoldKeyboardAsked = SystemClock.elapsedRealtime();
         if (isPaused) {
             showKeyboardOnResume = true;
         } else if (!AndroidUtilities.usingHardwareInput && !keyboardVisible && !AndroidUtilities.isInMultiwindow && (parentFragment == null || !parentFragment.isInBubbleMode())) {
@@ -19478,7 +19603,17 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     /** The attach button is first on the left, then the bot menu or the sender, then the text (the smiley is on the right). */
     private void layoutMaktubLeft() {
-        final int start = editingMessageObject != null && MaktubChatInput.outsideLeft() == 0 ? 18 : MaktubChatInput.textLeft();
+        final int start = editingMessageObject != null ? 18 : inputFoldArrow && inputFold.isFolded() ? MaktubInputFold.TEXT_LEFT : MaktubChatInput.textLeft();
+        final int left = dp(maktubFieldLeft());
+        ((MarginLayoutParams) messageEditTextContainer.getLayoutParams()).leftMargin = left;
+        for (int i = 0; i < 2; i++) { // these two always start at the left end of the bar
+            final View panel = i == 0 ? recordPanel : recordedAudioPanel;
+            if (panel != null && panel.getParent() == messageEditTextContainer) {
+                ((MarginLayoutParams) panel.getLayoutParams()).leftMargin = -left;
+            }
+        }
+        // the column of the AI button, above the arrow
+        aiButton.getLayoutParams().width = dp(inputFoldArrow && inputFold.isFolded() ? MaktubInputFold.TEXT_LEFT : DEFAULT_HEIGHT);
         int text = dp(start);
         if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
             ((MarginLayoutParams) botCommandsMenuButton.getLayoutParams()).leftMargin = dp(start - 6);

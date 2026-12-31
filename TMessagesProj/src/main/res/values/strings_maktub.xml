@@ -8,4 +8,5 @@
     <string name="MaktubThemeDay">Day</string>
     <string name="MaktubThemeNight">Night</string>
     <string name="MaktubThemesNotSupported">Maktub has its own day and night themes. Other themes are not supported.</string>
+    <string name="MaktubInputMore">More buttons</string>
 </resources>

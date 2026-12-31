@@ -136,6 +136,12 @@ final class ChatSamples {
                 AndroidUtilities.runOnUIThread(() -> comments(chat, list), 900);
                 return;
             }
+            case "mychannel": { // one to write in: the button of silent posts
+                args.putLong("chat_id", 8000008L);
+                final TLRPC.Chat channel = MessagesController.getInstance(account).getChat(8000008L);
+                if (channel != null) channel.creator = true;
+                break;
+            }
             case "sendas": {
                 args.putLong("chat_id", 8000001L);
                 if (group != null) group.default_banned_rights = new TLRPC.TL_chatBannedRights(); // nothing is banned
