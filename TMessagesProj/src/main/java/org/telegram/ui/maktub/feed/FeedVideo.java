@@ -94,6 +94,9 @@ final class FeedVideo extends TextureView {
             player.setDelegate(new VideoPlayer.VideoPlayerDelegate() {
                 @Override
                 public void onStateChanged(boolean playWhenReady, int playbackState) {
+                    // Not the player's own repeat: at its seam a trimmed clip's decoders start anew while the sound already runs,
+                    // and the late pictures are all skipped, in a short clip on every round. A seek starts both together.
+                    if (playbackState == 4 && firstFrame && player != null) player.seekTo(0);
                     if (listener != null) listener.onBuffering(playbackState == 2);
                 }
 
@@ -129,7 +132,6 @@ final class FeedVideo extends TextureView {
             player.setTextureView(this);
             player.preparePlayer(uri, "other");
             // The player exists only from here on.
-            player.setLooping(true);
             player.setMute(muted);
             player.handleAudioFocus(!muted);
             player.setPlayWhenReady(false);

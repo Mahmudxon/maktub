@@ -290,6 +290,14 @@ final class SampleFeedSource extends FeedSource {
         words(item, false);
         numbers(item, 90, 2, 4, 6000);
 
+        // An album of videos only. In the second the sound is longer than the picture; the third is trimmed off a key frame
+        // and its sound is shorter: the player's own repeat froze the picture of such a clip.
+        item = post("Sayohat", GREEN, 270, "Uchta video");
+        video(item, "klip1.mp4", "tog.webp", 360, 640);
+        video(item, "klip2.mp4", "kol_keng.webp", 640, 360);
+        video(item, "klip3.mp4", "qahva.webp", 360, 640);
+        numbers(item, 75, 3, 6, 2100);
+
         all.add(new FeedItem(FeedItem.END, "end"));
     }
 
