@@ -3411,6 +3411,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void setTranslationY(float translationY) {
+                if (hasMainTabs && actionBar == null) {
+                    // clearViews() has dropped this view, but the keyboard's delayed callback (windowInsetsStateHolder) still moves it
+                    return;
+                }
                 super.setTranslationY(hasMainTabs ? getMainSearchFieldTop() - getTop() : translationY);
             }
 

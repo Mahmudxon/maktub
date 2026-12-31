@@ -66,5 +66,9 @@
             android:exported="true"
             android:label="Lists samples"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Posts a notification of a made-up message, debug builds only: see NotificationSampleReceiver. -->
+        <receiver
+            android:name="org.telegram.messenger.NotificationSampleReceiver"
+            android:exported="true" />
     </application>
 </manifest>
