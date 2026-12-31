@@ -16,6 +16,22 @@ final class FeedSwipe {
         return y >= x || y > slop * 2 ? VERTICAL : NONE;
     }
 
+    /** From the edge of the screen a movement goes to a post only when it is this much longer along than across. */
+    static final float EDGE_RATIO = 2f;
+
+    /**
+     * {@link #axis} for a finger that came down where the system's back gesture begins. The system turns down a back
+     * swipe that is too slanted, and that one must not turn a page either. Never {@link #SIDEWAYS}.
+     */
+    static int edgeAxis(float dx, float dy, float slop) {
+        return Math.abs(dy) > slop * 2 && isAlong(dx, dy) ? VERTICAL : NONE;
+    }
+
+    /** Whether a finger from the edge has moved up or down, all in all, and not across. */
+    static boolean isAlong(float dx, float dy) {
+        return Math.abs(dy) > Math.abs(dx) * EDGE_RATIO;
+    }
+
     /**
      * Where a finger's movement ends: one place at most from {@code origin}, whatever the speed. For a finger that
      * catches a page in flight the origin is where that page was going, or a swipe back would skip a page.

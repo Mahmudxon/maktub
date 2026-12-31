@@ -170,6 +170,8 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
         insetTop = system.top;
         // Beside a rail there is no bar under the page.
         insetBottom = system.bottom + (MaktubTablet.railWidth() > 0 ? 0 : dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
+        final Insets gestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures());
+        if (pager != null) pager.setGestureInsets(gestures.left, gestures.right);
         layoutInsets();
         super.onInsetsInternal(view, insets);
         return insets;

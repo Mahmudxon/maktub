@@ -51,6 +51,8 @@ final class FeedPager extends ViewGroup {
     }
 
     private static final float PULL_DISTANCE = 0.11f;
+    /** A thumb that misses the system's strip by this much, dp, still meant to go back. */
+    private static final int EDGE_EXTRA = 8;
 
     private final Delegate delegate;
     private final HashMap<String, FeedPage> bound = new HashMap<>();
@@ -73,6 +75,12 @@ final class FeedPager extends ViewGroup {
     private int current, target, origin, insetTop, insetBottom, pointer;
     /** What the finger moves, from {@link FeedSwipe}: decided once in a gesture. */
     private int axis;
+    /** Where the system's back gesture begins, px; 0 with navigation buttons. */
+    private int gestureLeft, gestureRight;
+    /** The finger came down there: it may be a back that the system has not taken, or never will. */
+    private boolean fromEdge;
+    private float edgeX, edgeY;
+    private final int[] location = new int[2];
     private boolean refreshing, active, pullTicked, protectedShown;
     private FeedItem removeWhenSettled;
     private Runnable onRemoved;
@@ -238,6 +246,18 @@ final class FeedPager extends ViewGroup {
         insetBottom = bottom;
         for (FeedPage page : bound.values()) page.setInsets(top, bottom);
         requestLayout();
+    }
+
+    void setGestureInsets(int left, int right) {
+        gestureLeft = left;
+        gestureRight = right;
+    }
+
+    private boolean isAtEdge(float x) {
+        getLocationInWindow(location);
+        final float inWindow = location[0] + x;
+        return gestureLeft > 0 && inWindow < gestureLeft + dp(EDGE_EXTRA)
+            || gestureRight > 0 && inWindow > getRootView().getWidth() - gestureRight - dp(EDGE_EXTRA);
     }
 
     /** False while the tab is hidden, another screen is open or the app is in the background. */
@@ -470,6 +490,9 @@ final class FeedPager extends ViewGroup {
                 downRawY = event.getRawY();
                 startPosition = position;
                 axis = FeedSwipe.NONE;
+                fromEdge = isAtEdge(downX);
+                edgeX = downX;
+                edgeY = downY;
                 pullTicked = false;
                 if (velocity == null) velocity = VelocityTracker.obtain();
                 else velocity.clear();
@@ -488,7 +511,7 @@ final class FeedPager extends ViewGroup {
                 velocity.addMovement(event);
                 final float x = event.getX(index), y = event.getY(index);
                 if (axis == FeedSwipe.NONE) {
-                    final int now = FeedSwipe.axis(x - downX, y - downY, slop);
+                    final int now = fromEdge ? FeedSwipe.edgeAxis(x - downX, y - downY, slop) : FeedSwipe.axis(x - downX, y - downY, slop);
                     if (now == FeedSwipe.VERTICAL) {
                         axis = now;
                         downY += Math.copySign(Math.min(slop, Math.abs(y - downY)), y - downY);
@@ -527,6 +550,7 @@ final class FeedPager extends ViewGroup {
                 if (event.getPointerId(event.getActionIndex()) == pointer) {
                     final int other = event.getActionIndex() == 0 ? 1 : 0;
                     pointer = event.getPointerId(other);
+                    fromEdge = false;
                     downX = event.getX(other);
                     downY = event.getY(other);
                     startPosition = position;
@@ -548,8 +572,16 @@ final class FeedPager extends ViewGroup {
     }
 
     private void finishDrag(MotionEvent event, boolean sideways) {
+        // The system has taken the finger for a gesture of its own, or it was a back all along: nothing moves on.
+        final boolean cancelled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+        if (cancelled || fromEdge && !FeedSwipe.isAlong(event.getX() - edgeX, event.getY() - edgeY)) {
+            if (!sideways) springTo(clamp(origin), 0f);
+            else if (sideItem == null) settle();
+            else springSide(FeedSwipe.clamp(sideOrigin, sideItem.stops() - 1), 0f);
+            return;
+        }
         float speed = 0;
-        if (velocity != null && event.getActionMasked() == MotionEvent.ACTION_UP) {
+        if (velocity != null) {
             velocity.addMovement(event);
             velocity.computeCurrentVelocity(1000);
             speed = sideways ? velocity.getXVelocity(pointer) * (LocaleController.isRTL ? 1 : -1) : -velocity.getYVelocity(pointer);

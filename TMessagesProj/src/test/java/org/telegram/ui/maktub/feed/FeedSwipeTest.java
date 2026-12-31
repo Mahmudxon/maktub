@@ -36,6 +36,20 @@ public class FeedSwipeTest {
     }
 
     @Test
+    public void aSlantedSwipeFromTheEdgeIsABackAndNotAPost() {
+        // Angles from the edge inwards: up to 60 degrees nothing moves, straight up still goes to the post.
+        for (int angle = 0; angle <= 90; angle += 5) {
+            final float x = (float) Math.cos(Math.toRadians(angle)) * 300, y = (float) Math.sin(Math.toRadians(angle)) * 300;
+            final int expected = angle <= 60 ? FeedSwipe.NONE : angle >= 65 ? FeedSwipe.VERTICAL : -1;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                assertEquals("angle " + angle, expected, FeedSwipe.edgeAxis(sign * x, y, SLOP));
+                assertEquals("angle " + angle, expected, FeedSwipe.edgeAxis(sign * x, -y, SLOP));
+            }
+        }
+        assertEquals(FeedSwipe.NONE, FeedSwipe.edgeAxis(0, 12, SLOP));
+    }
+
+    @Test
     public void oneGestureIsOnePlace() {
         assertEquals(2, FeedSwipe.target(1, 1.3f, 9000f, FLING, 4));
         assertEquals(2, FeedSwipe.target(1, 2.6f, 9000f, FLING, 4));
