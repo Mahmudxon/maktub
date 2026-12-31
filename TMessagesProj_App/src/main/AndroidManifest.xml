@@ -4,6 +4,9 @@
     android:installLocation="auto">
 
     <application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">
+        <!-- Crash reports, see CrashReports: on in release builds only. Without Firebase's own count of app starts. -->
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="${crashReports}" />
+        <meta-data android:name="firebase_sessions_enabled" android:value="false" />
         <service
             android:name="org.telegram.messenger.GoogleVoiceClientService"
             android:exported="true"

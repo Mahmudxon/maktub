@@ -19,6 +19,8 @@ dependencies {
     implementation project(':TMessagesProj')
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
+    // Crashes and ANRs, see CrashReports. The version comes from the Firebase BoM in TMessagesProj.
+    implementation 'com.google.firebase:firebase-crashlytics'
 }
 
 android {
@@ -65,6 +67,7 @@ android {
 
     buildTypes {
         debug {
+            manifestPlaceholders.crashReports = 'false'
             debuggable true
             jniDebuggable true
             signingConfig signingConfigs.debug
@@ -77,6 +80,7 @@ android {
         }
 
         standalone {
+            manifestPlaceholders.crashReports = 'true'
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
@@ -84,18 +88,19 @@ android {
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', 'crash-reports.pro'
             ndk.debugSymbolLevel = 'FULL'
         }
 
         release {
+            manifestPlaceholders.crashReports = 'true'
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', 'crash-reports.pro'
             ndk.debugSymbolLevel = 'FULL'
         }
     }
@@ -182,7 +187,23 @@ telegramApp {
     apkName = "app.apk"
 }
 
-// Firebase is optional: without a google-services.json for our own package the app builds and runs without push.
+// Firebase is optional: without a google-services.json for our own package the app builds and runs without push and crash reports.
 if (rootProject.ext.hasGoogleServices(project)) {
     apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+
+    // Builds with R8 upload their mapping file, so that the traces are readable. Without network the build must still pass.
+    tasks.matching { it.name.startsWith('uploadCrashlyticsMappingFile') }.configureEach { upload ->
+        def uploadActions = new ArrayList(upload.actions)
+        upload.actions = []
+        upload.doLast {
+            try {
+                uploadActions.each { it.execute(upload) }
+            } catch (Exception e) {
+                // Every build has its own mapping id, so running only this task again would not help the APK already made
+                logger.warn("w: The mapping file did not reach Crashlytics (${e.message}). Build again before releasing: " +
+                        "traces of this APK or bundle will be unreadable.")
+            }
+        }
+    }
 }
