@@ -68,7 +68,9 @@ final class FeedItem {
     final ArrayList<FeedAudio> audio = new ArrayList<>();
     /** The picture or disc last looked at. */
     int shown;
-    /** What a post is when it has neither text nor pictures: "Poll", "File" and the like. */
+    /** The poll of the post, or null. {@link #text} is what comes with it. */
+    FeedPoll poll;
+    /** What a post is when it has neither text nor pictures: "File", "Location" and the like. */
     CharSequence fallbackLabel;
     String linkSite, linkTitle, linkDescription, linkUrl;
 

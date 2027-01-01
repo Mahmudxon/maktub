@@ -12,6 +12,8 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -20,6 +22,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 
 /** Debug builds only: the design's sample posts, one page of every kind, without an account or the network. */
 final class SampleFeedSource extends FeedSource {
@@ -31,9 +36,15 @@ final class SampleFeedSource extends FeedSource {
     private final ArrayList<FeedItem> all = new ArrayList<>();
     private int number;
 
-    SampleFeedSource(String mode) {
+    /** {@code first}: the post to begin with, where the Feed itself cannot be told. */
+    SampleFeedSource(String mode, int first) {
         this.mode = mode == null ? "ready" : mode;
         build();
+        Collections.rotate(all, -first);
+        for (FeedItem item : polls) {
+            if (mediaOf(item).poll.closed) answer(item, new ArrayList<>());
+            show(item);
+        }
     }
 
     // MARK: the source
@@ -183,7 +194,7 @@ final class SampleFeedSource extends FeedSource {
         numbers(item, 640, 33, 12, 7000);
 
         item = post("Shahar ovozi", TEAL, 16 * 60, "");
-        item.fallbackLabel = "📊 Yangi yilni qayerda kutib olasiz?";
+        item.fallbackLabel = "📍 Joylashuv";
         numbers(item, 45, 210, 3, 5200);
 
         item = story("Aziz Karimov", TEAL, 90, "", 1, 0);
@@ -298,7 +309,209 @@ final class SampleFeedSource extends FeedSource {
         video(item, "klip3.mp4", "qahva.webp", 360, 640);
         numbers(item, 75, 3, 6, 2100);
 
+        buildPolls();
         all.add(new FeedItem(FeedItem.END, "end"));
+    }
+
+    // MARK: polls
+
+    /** Every kind of poll. Their votes go nowhere: {@link #vote} makes up the server's answer. */
+    private void buildPolls() {
+        final String[] places = {"Uyda, oila davrasida", "Do'stlar bilan shaharda", "Tog'da, chana ustida", "Hali o'ylab ko'rmadim"};
+        FeedItem item = post("Yangiliklar", AMBER, 300, "");
+        poll(item, "Yangi yilni qayerda kutib olasiz?", places, 412, 167, 88, 240);
+        numbers(item, 45, 210, 3, 5200);
+
+        item = post("Maktub yangiliklari", BLUE, 310, "");
+        TLRPC.Poll poll = poll(item, "Maktub'da nimalardan har kuni foydalanasiz?", new String[] {"Feed", "Jildlar", "Ilova ichidagi brauzer", "Kanallar tarjimasi", "Tungi mavzu"}, 820, 410, 96, 205, 1130);
+        poll.multiple_choice = true;
+        poll.public_voters = true;
+        numbers(item, 230, 31, 18, 9100);
+
+        item = post("Bilimdon", VIOLET, 320, "");
+        poll = poll(item, "Samarqanddagi Registon maydonida nechta madrasa bor?", new String[] {"Bitta", "Ikkita", "Uchta", "To'rtta"}, 120, 310, 1480, 205);
+        quiz(item, 2, "Ulug'bek, Sherdor va Tillakori madrasalari. Eng qadimgisi Ulug'bek madrasasi, u 1420-yilda qurib bitkazilgan.");
+        numbers(item, 610, 44, 72, 21000);
+
+        item = post("Yangiliklar", AMBER, 330, "");
+        poll = poll(item, "Poytaxtga yana bir metro yo'nalishi kerakmi?", new String[] {"Ha, albatta", "Yo'q, avtobus yetadi"}, 9120, 1310);
+        poll.closed = true;
+        numbers(item, 340, 120, 41, 48000);
+
+        item = post("Yangiliklar", AMBER, 340, "");
+        poll = poll(item, "Yil insoni kim bo'ladi?", new String[] {"Shifokor", "O'qituvchi", "Dasturchi", "Haydovchi"}, 0, 0, 0, 0);
+        poll.hide_results_until_close = true;
+        poll.close_date = now() + 2 * 3600 + 90;
+        results(item).total_voters = 731;
+        numbers(item, 88, 12, 5, 6400);
+
+        item = post("Maktub yangiliklari", BLUE, 350, "Keyingi yangilanishda nimadan boshlaymiz? Har bir bandning batafsil tavsifi izohlarda.");
+        poll = poll(item, "Yangi yilda Maktub'ga birinchi bo'lib qaysi imkoniyat qo'shilsin? Ro'yxat uzun, shuning uchun oxirigacha o'qib chiqing va eng keraklisini tanlang", new String[] {
+            "Kanallar uchun alohida bildirishnoma tovushlari va ularning jadvali", "Ovozli xabarlarni o'zbek tilida matnga aylantirish", "Ikki hisob o'rtasida bir bosishda o'tish", "Rasmlarni yuborishdan oldin qirqish va xiralashtirish",
+            "Oila a'zolari uchun umumiy saqlangan xabarlar", "Chatlarni barmoq izi bilan alohida qulflash", "Jildlarni kompyuterdagi bilan bir xil tartibda ko'rsatish", "Xabarlarni belgilangan vaqtda o'chirish",
+            "Uzun videolarni fon rejimida tinglash", "Kontaktlar tug'ilgan kunini eslatish", "Feed'da faqat tanlangan kanallarni ko'rsatish", "Yuqoridagilarning hech biri kerak emas, hozirgisi ham yaxshi"}, 210, 540, 130, 98, 45, 310, 77, 120, 260, 34, 415, 61);
+        poll.shuffle_answers = false;
+        numbers(item, 1210, 340, 90, 33000);
+
+        item = post("Oshxona", ORANGE, 360, "");
+        poll(item, "Oshga qaysi guruch?", new String[] {"Devzira", "Lazer", "Alanga"}, 1510, 890, 320);
+        choose(item, 1);
+        numbers(item, 402, 66, 12, 11000);
+
+        item = post("Sayohat", GREEN, 370, "Ikkala yo'l ham ochiq, lekin vaqtimiz bittasiga yetadi.");
+        poll = poll(item, "Ertaga qayerga boramiz?", new String[] {"Ko'l bo'yiga", "Dovonga", "Uyda qolamiz"}, 90, 130, 12);
+        poll.public_voters = true;
+        photo(item, "tog.webp", 824, 1784);
+        numbers(item, 75, 9, 2, 3100);
+
+        // What goes wrong, and what the Feed leaves to the channel.
+        item = post("Yangiliklar", AMBER, 380, "");
+        poll = poll(item, "Bu ovoz ataylab o'tmaydi: server xato qaytaradi", new String[] {"Birinchi", "Ikkinchi"}, 5, 6);
+        poll.hash = FAILS;
+        numbers(item, 3, 1, 0, 120);
+
+        item = post("Yangiliklar", AMBER, 390, "");
+        poll = poll(item, "Qaysi surat muqovaga chiqsin?", new String[] {"Tog'", "Registon"}, 41, 52);
+        for (TLRPC.PollAnswer answer : poll.answers) answer.media = new TLRPC.TL_messageMediaPhoto();
+        numbers(item, 12, 4, 0, 800);
+
+        item = post("Maktub yangiliklari", BLUE, 400, "");
+        poll = poll(item, "Qaysi mavzuda yozaylik?", new String[] {"Xavfsizlik", "Dizayn"}, 41, 52);
+        poll.open_answers = true;
+        poll.close_date = now() + 90;
+        // The server closes it a little later than its time runs out.
+        final TLRPC.Poll closing = poll;
+        final FeedItem closes = item;
+        AndroidUtilities.runOnUIThread(() -> {
+            closing.closed = true;
+            answer(closes, new ArrayList<>());
+            show(closes);
+        }, 94000);
+        numbers(item, 12, 4, 0, 800);
+
+        item = post("Bilimdon", VIOLET, 410, "");
+        poll = poll(item, "أي مدينة هي عاصمة أوزبكستان؟", new String[] {"سمرقند", "طشقند", "بخارى"}, 20, 300, 41);
+        quiz(item, 1, "طشقند هي العاصمة وأكبر مدينة في البلاد.");
+        choose(item, 0);
+        numbers(item, 12, 4, 0, 800);
+    }
+
+    /** A poll with this hash refuses every vote. */
+    private static final long FAILS = -1;
+
+    private static int now() {
+        return ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
+    }
+
+    /** A real message, so that its page is built and changed as any other; no vote is known to it yet. */
+    private TLRPC.Poll poll(FeedItem item, String question, String[] answers, int... voters) {
+        final TLRPC.TL_message message = new TLRPC.TL_message();
+        message.id = item.id;
+        message.date = item.date;
+        message.message = item.text;
+        message.peer_id = new TLRPC.TL_peerChannel();
+        message.peer_id.channel_id = -item.dialogId;
+        final TLRPC.TL_poll poll = new TLRPC.TL_poll();
+        poll.id = 7000 + item.id;
+        poll.question = words(question);
+        final TLRPC.TL_pollResults results = new TLRPC.TL_pollResults();
+        results.flags = 4;
+        for (int i = 0; i < answers.length; i++) {
+            final TLRPC.TL_pollAnswer answer = new TLRPC.TL_pollAnswer();
+            answer.text = words(answers[i]);
+            answer.option = new byte[] {(byte) ('0' + i)};
+            poll.answers.add(answer);
+            results.total_voters += voters[i];
+        }
+        final TLRPC.TL_messageMediaPoll media = new TLRPC.TL_messageMediaPoll();
+        media.poll = poll;
+        media.results = results;
+        message.media = media;
+        item.message = new MessageObject(UserConfig.selectedAccount, message, false, true);
+        pollVoters.put(poll.id, voters);
+        polls.add(item);
+        return poll;
+    }
+
+    private static TLRPC.TL_textWithEntities words(String text) {
+        final TLRPC.TL_textWithEntities words = new TLRPC.TL_textWithEntities();
+        words.text = text;
+        return words;
+    }
+
+    private static TLRPC.TL_messageMediaPoll mediaOf(FeedItem item) {
+        return (TLRPC.TL_messageMediaPoll) item.message.messageOwner.media;
+    }
+
+    private static TLRPC.PollResults results(FeedItem item) {
+        return mediaOf(item).results;
+    }
+
+    private void quiz(FeedItem item, int right, String solution) {
+        mediaOf(item).poll.quiz = true;
+        pollRight.put(mediaOf(item).poll.id, right);
+        pollSolutions.put(mediaOf(item).poll.id, solution);
+    }
+
+    private void choose(FeedItem item, int... answers) {
+        final ArrayList<byte[]> options = new ArrayList<>();
+        for (int answer : answers) options.add(mediaOf(item).poll.answers.get(answer).option);
+        answer(item, options);
+    }
+
+    private final ArrayList<FeedItem> polls = new ArrayList<>();
+    private final HashMap<Long, int[]> pollVoters = new HashMap<>();
+    private final HashMap<Long, Integer> pollRight = new HashMap<>();
+    private final HashMap<Long, String> pollSolutions = new HashMap<>();
+    private final HashMap<Long, byte[]> pollSending = new HashMap<>();
+
+    /** What the server would say after this vote. */
+    private void answer(FeedItem item, ArrayList<byte[]> options) {
+        final TLRPC.TL_messageMediaPoll media = mediaOf(item);
+        final boolean hidden = media.poll.hide_results_until_close && !media.poll.closed;
+        final int[] voters = pollVoters.get(media.poll.id);
+        final TLRPC.TL_pollResults results = new TLRPC.TL_pollResults();
+        results.flags = 4 | 2;
+        final boolean had = MessageObject.isVoted(media);
+        results.total_voters = media.results.total_voters + (options.isEmpty() || had ? 0 : 1) - (options.isEmpty() && had ? 1 : 0);
+        for (int i = 0; i < voters.length && !(options.isEmpty() && !media.poll.closed); i++) {
+            final TLRPC.TL_pollAnswerVoters answer = new TLRPC.TL_pollAnswerVoters();
+            answer.option = media.poll.answers.get(i).option;
+            for (byte[] option : options) answer.chosen |= Arrays.equals(option, answer.option);
+            final Integer right = pollRight.get(media.poll.id);
+            answer.correct = right != null && right == i;
+            answer.voters = hidden ? 0 : voters[i] + (answer.chosen ? 1 : 0);
+            results.results.add(answer);
+        }
+        if (pollSolutions.containsKey(media.poll.id) && !options.isEmpty()) {
+            results.flags |= 16;
+            results.solution = pollSolutions.get(media.poll.id);
+        }
+        MessageObject.updatePollResults(media, results);
+    }
+
+    @Override
+    void vote(FeedItem item, ArrayList<byte[]> options, Utilities.Callback<String> failed) {
+        final long id = mediaOf(item).poll.id;
+        if (pollSending.containsKey(id)) return;
+        FileLog.d("maktub feed sample: vote " + item.key + " for " + options.size());
+        final byte[] first = new byte[options.size()];
+        for (int i = 0; i < first.length; i++) first[i] = options.get(i)[0];
+        pollSending.put(id, first);
+        show(item);
+        AndroidUtilities.runOnUIThread(() -> {
+            pollSending.remove(id);
+            final boolean fails = mediaOf(item).poll.hash == FAILS;
+            if (!fails) answer(item, options);
+            show(item);
+            if (fails) failed.run("POLL_VOTE_FAILED");
+        }, 900);
+    }
+
+    private void show(FeedItem item) {
+        final TLRPC.TL_messageMediaPoll media = mediaOf(item);
+        item.poll = FeedPoll.of(item.message.messageOwner, 1, false, pollSending.get(media.poll.id), item.poll);
+        updated(item);
     }
 
     private FeedItem item(int type, String author, int tone, int minutesAgo, String text) {

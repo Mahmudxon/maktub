@@ -1,5 +1,6 @@
 package org.telegram.ui.maktub.feed;
 
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.util.ArrayList;
@@ -72,6 +73,9 @@ abstract class FeedSource {
     abstract void react(BaseFragment fragment, FeedItem item, String emoji);
 
     abstract void join(BaseFragment fragment, FeedItem item);
+
+    /** Votes for these answers, or takes the vote back when there are none. {@code failed} gets the server's words. */
+    abstract void vote(FeedItem item, ArrayList<byte[]> options, Utilities.Callback<String> failed);
 
     /** Copies the post to Saved Messages. */
     abstract void save(FeedItem item);

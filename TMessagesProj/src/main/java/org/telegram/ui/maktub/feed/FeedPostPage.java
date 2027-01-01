@@ -11,6 +11,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.text.Layout;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -71,6 +72,11 @@ final class FeedPostPage extends FeedPage {
 
         /** The disc on screen has ended and the post's next one plays. */
         void onNextTrack(FeedItem item, int index);
+
+        void onVote(FeedItem item, ArrayList<byte[]> options);
+
+        /** What a tap on a poll does besides voting, see {@link FeedPollRules}. */
+        void onPoll(FeedItem item, int action);
     }
 
     private static final int SIDE = 16, COLUMN = 88;
@@ -94,6 +100,9 @@ final class FeedPostPage extends FeedPage {
     private int replyState;
     private boolean wasGround;
     private float away;
+    private final FeedPollView poll;
+    /** When the page or its picture last moved. */
+    private long movedAt;
     private final TextView linkTitle, linkSite;
     private final FeedActionButton react, comments, share, save, more;
     private final FeedReactionPicker picker;
@@ -229,6 +238,35 @@ final class FeedPostPage extends FeedPage {
         bottom.addView(link, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
         content.addView(bottom, frame(LayoutHelper.MATCH_PARENT, Gravity.BOTTOM, SIDE, COLUMN));
 
+        poll = new FeedPollView(context, account, false, new FeedPollView.Host() {
+            @Override
+            public boolean isFree() {
+                return item != null && !picker.isOpen();
+            }
+
+            @Override
+            public boolean isStill() {
+                return active && away == 0f && SystemClock.uptimeMillis() - movedAt >= FeedPollRules.STILL_MS;
+            }
+
+            @Override
+            public void onVote(ArrayList<byte[]> options) {
+                delegate.onVote(item, options);
+            }
+
+            @Override
+            public void onAction(int action) {
+                if (action == FeedPollRules.OPEN) delegate.onOpen(FeedPostPage.this, item);
+                else delegate.onPoll(item, action);
+            }
+
+            @Override
+            public void onDoubleTap(float x, float y) {
+                heart(x + poll.getLeft(), y + poll.getTop());
+            }
+        });
+        content.addView(poll, LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+
         column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setClipChildren(false);
@@ -309,18 +347,7 @@ final class FeedPostPage extends FeedPage {
             @Override
             public boolean onDoubleTap(MotionEvent e) {
                 if (item == null) return false;
-                closePicker();
-                final List<String> allowed = delegate.allowedReactions(item);
-                if (allowed != null && !allowed.isEmpty() && !contains(allowed, "❤")) {
-                    // The channel turned hearts off: say so by offering what it has.
-                    openPicker();
-                    return true;
-                }
-                if (allowed != null && allowed.isEmpty()) return true;
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                burst.burst(e.getX(), e.getY());
-                if (!FeedStyle.sameEmoji(item.myReaction, "❤")) delegate.onReact(item, "❤");
-                react.pop();
+                heart(e.getX(), e.getY());
                 return true;
             }
         });
@@ -355,6 +382,22 @@ final class FeedPostPage extends FeedPage {
                 updateSound();
             }
         });
+    }
+
+    /** Two taps on the page. */
+    private void heart(float x, float y) {
+        closePicker();
+        final List<String> allowed = delegate.allowedReactions(item);
+        if (allowed != null && !allowed.isEmpty() && !contains(allowed, "❤")) {
+            // The channel turned hearts off: say so by offering what it has.
+            openPicker();
+            return;
+        }
+        if (allowed != null && allowed.isEmpty()) return;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        burst.burst(x, y);
+        if (!FeedStyle.sameEmoji(item.myReaction, "❤")) delegate.onReact(item, "❤");
+        react.pop();
     }
 
     private static boolean contains(List<String> list, String emoji) {
@@ -473,14 +516,20 @@ final class FeedPostPage extends FeedPage {
             replyChanged = true;
             settleReply();
         }
+        if (same && item.poll != null) {
+            if (item.poll != poll.getPoll()) layoutPoll(true);
+            else poll.refresh();
+        }
         replyState = state;
         wasGround = ground;
         updateMargins();
-        setContentDescription(item.author + ". " + (TextUtils.isEmpty(item.text) ? "" : item.text));
+        setContentDescription(item.author + ". " + (TextUtils.isEmpty(item.text) ? "" : item.text) + (item.poll == null ? "" : " " + item.poll.question));
     }
 
     @Override
     void unbind() {
+        poll.send();
+        poll.unbind();
         super.unbind();
         removeCallbacks(hold);
         media.unbind();
@@ -490,7 +539,7 @@ final class FeedPostPage extends FeedPage {
     }
 
     private FeedReplyCard replyCard() {
-        return item.isTextOnly() && !item.hasAudio() ? groundReply : captionReply;
+        return item.poll != null || item.isTextOnly() && !item.hasAudio() ? groundReply : captionReply;
     }
 
     private void openReply() {
@@ -533,6 +582,14 @@ final class FeedPostPage extends FeedPage {
         bigBody.setVisibility(GONE);
         title.setVisibility(GONE);
         body.setVisibility(GONE);
+        poll.setVisibility(item.poll == null ? GONE : VISIBLE);
+        ((LayoutParams) groundReply.getLayoutParams()).leftMargin = dp(item.poll != null && !ground ? SIDE : 24);
+        if (item.poll != null) {
+            track.setVisibility(GONE);
+            link.setVisibility(GONE);
+            layoutPoll(false);
+            return;
+        }
         final int columnWidth = columnWidth(w, SIDE);
         final boolean hasLink = item.linkUrl != null && !TextUtils.isEmpty(item.linkTitle);
         link.setVisibility(hasLink ? VISIBLE : GONE);
@@ -571,6 +628,31 @@ final class FeedPostPage extends FeedPage {
         if (!layoutGround(split, text, from, to, longRead, headerEnd, bar, top, end, buttons, over, moreLabel, false)) {
             layoutGround(split, text, from, to, longRead, headerEnd, bar, top, end, buttons, over, moreLabel, true);
         }
+    }
+
+    /** The poll in the middle of the page, or under its picture. {@code same}: it has changed on screen, so its top stays. */
+    private void layoutPoll(boolean same) {
+        final int w = laidOutWidth, h = laidOutHeight;
+        if (w == 0) return;
+        final boolean ground = item.isTextOnly();
+        scrim.setStrength(ground ? 0.55f : 1f);
+        final int side = ground ? 24 : SIDE, width = columnWidth(w, side);
+        final int headerEnd = insetTop + dp(item.recommended ? 92 : 56), top = headerEnd + dp(20), bar = h - insetBottom, end = bar - under();
+        int over = groundReply.getVisibility() == VISIBLE ? groundReply.getLayoutParams().height + dp(18) : 0;
+        if (!same) {
+            final int reply = layoutReply(width, end - top - dp(160), 2);
+            over = reply == 0 ? 0 : reply + dp(18);
+        }
+        final LayoutParams params = (LayoutParams) poll.getLayoutParams();
+        // A picture keeps some room, unless the answers need it.
+        final int room = end - top - over, height = poll.fit(item, width, ground ? room : room - dp(170), room, same);
+        int y = ground ? FeedCenter.top(headerEnd, bar, top, end, over + height) + over : end - height;
+        if (same && ground) y = Math.max(top + over, Math.min(params.topMargin, end - height));
+        params.width = width;
+        params.leftMargin = dp(side);
+        params.topMargin = y;
+        ((LayoutParams) groundReply.getLayoutParams()).topMargin = y - over;
+        content.requestLayout();
     }
 
     private static int columnWidth(int width, int side) {
@@ -653,7 +735,7 @@ final class FeedPostPage extends FeedPage {
         return view.getMeasuredHeight();
     }
 
-    private static void set(TextView view, CharSequence text, int width, int lineHeight, int maxLines, String more, boolean always, boolean balanced) {
+    static void set(TextView view, CharSequence text, int width, int lineHeight, int maxLines, String more, boolean always, boolean balanced) {
         final float line = dp(lineHeight);
         final Paint.FontMetrics metrics = view.getPaint().getFontMetrics();
         view.setLineSpacing(Math.max(0, line - (metrics.descent - metrics.ascent)), 1f);
@@ -749,8 +831,9 @@ final class FeedPostPage extends FeedPage {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         // The words' own height decides how far up the picture darkens.
-        final boolean over = item != null && !item.isTextOnly() && bottom.getMeasuredHeight() > 0;
-        scrim.setCaption(over ? b - t - bottom.getTop() + dp(10) : 0);
+        final boolean hasPoll = item != null && item.poll != null, over = item != null && !item.isTextOnly() && (hasPoll || bottom.getMeasuredHeight() > 0);
+        final View words = !hasPoll ? bottom : groundReply.getVisibility() == VISIBLE ? groundReply : poll;
+        scrim.setCaption(over ? b - t - words.getTop() + dp(10) : 0);
         if (item == null || !item.hasAudio()) return;
         // The disc, its title and the caption are one group in the middle.
         final int w = r - l, h = b - t, bar = h - insetBottom, end = bar - under(), below = dp(24) + bottom.getMeasuredHeight();
@@ -859,6 +942,7 @@ final class FeedPostPage extends FeedPage {
     void setStop(float at) {
         if (item == null || stop == at) return;
         stop = at;
+        movedAt = SystemClock.uptimeMillis();
         if (item.shown != Math.round(at)) {
             // The next picture or disc starts only once the pager rests on it.
             stopAudio();
@@ -875,6 +959,7 @@ final class FeedPostPage extends FeedPage {
     void setOffset(float offset) {
         super.setOffset(offset);
         final float h = getHeight(), away = Math.min(1f, Math.abs(offset));
+        if (this.away != away) movedAt = SystemClock.uptimeMillis();
         this.away = away;
         settleReply();
         final boolean still = FeedStyle.reducedMotion();
@@ -890,6 +975,7 @@ final class FeedPostPage extends FeedPage {
         lag(big, still ? 0 : offset, leaves ? 108 : 72);
         lag(bigBody, still ? 0 : offset, leaves ? 72 : 132);
         lag(bottom, still ? 0 : offset, 84);
+        lag(poll, still ? 0 : offset, leaves ? 96 : 84);
         for (int i = 0; i < column.getChildCount(); i++) lag(column.getChildAt(i), still ? 0 : offset, 48 + 26 * (leaves ? column.getChildCount() - 1 - i : i));
         // Gone from the screen: whatever was paused here plays by itself next time.
         if (away >= 1f) pausedByHand = -1;
@@ -908,6 +994,8 @@ final class FeedPostPage extends FeedPage {
         this.active = active;
         author.setSelected(active);
         placeDiscs();
+        if (!active) poll.send();
+        poll.setRunning(active && item != null && item.poll != null);
         if (active) {
             // The sound may have been turned on or off on another page.
             updateSound();
@@ -1104,7 +1192,7 @@ final class FeedPostPage extends FeedPage {
         @Override
         protected void onDraw(Canvas canvas) {
             final float r = getHeight() / 2f;
-            final float wave = buffering ? 0.5f + 0.5f * (float) Math.sin(android.os.SystemClock.uptimeMillis() / 260d) : 0f;
+            final float wave = buffering ? 0.5f + 0.5f * (float) Math.sin(SystemClock.uptimeMillis() / 260d) : 0f;
             rect.set(0, 0, getWidth(), getHeight());
             paint.setColor(0xFFFFFFFF);
             paint.setAlpha((int) (82 + 90 * wave));

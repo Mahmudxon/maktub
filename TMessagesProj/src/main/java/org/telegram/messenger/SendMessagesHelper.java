@@ -3909,6 +3909,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int sendVote(final MessageObject messageObject, final ArrayList<TLRPC.PollAnswer> answers, final Runnable finishRunnable) {
+        return sendVote(messageObject, answers, finishRunnable, null);
+    }
+
+    public int sendVote(final MessageObject messageObject, final ArrayList<TLRPC.PollAnswer> answers, final Runnable finishRunnable, final Utilities.Callback<TLRPC.TL_error> onError) {
         if (messageObject == null) {
             return 0;
         }
@@ -3942,6 +3946,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 waitingForVote.remove(key);
                 if (finishRunnable != null) {
                     finishRunnable.run();
+                }
+                if (error != null && onError != null) {
+                    onError.run(error);
                 }
             });
         });

@@ -69,13 +69,14 @@ public class FeedSampleActivity extends BasePermissionsActivity implements INavi
 
         if (getIntent().getBooleanExtra("host", false)) {
             // The sample posts in the real tab bar, next to the made-up chats.
-            FeedActivity.sourceFactory = account -> new SampleFeedSource(null);
+            final int first = getIntent().getIntExtra("page", 0);
+            FeedActivity.sourceFactory = account -> new SampleFeedSource(null, first);
             hosted = true;
             startActivity(new Intent(this, LaunchActivity.class).putExtra("maktub_preview", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
             return;
         }
-        FeedActivity.sourceFactory = account -> new SampleFeedSource(getIntent().getStringExtra("state"));
+        FeedActivity.sourceFactory = account -> new SampleFeedSource(getIntent().getStringExtra("state"), 0);
         final FeedActivity feed = new FeedActivity();
         feed.startPage = getIntent().getIntExtra("page", 0);
         layout.addFragmentToStack(feed);

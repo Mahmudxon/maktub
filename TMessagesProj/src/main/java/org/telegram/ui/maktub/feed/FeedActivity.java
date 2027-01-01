@@ -388,6 +388,7 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override
     public void onItemUpdated(FeedItem item) {
         if (pager != null) pager.update(item);
+        actions.onItemUpdated(item);
     }
 
     @Override
@@ -611,6 +612,16 @@ public class FeedActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override
     public void setMuted(boolean value) {
         muted = value;
+    }
+
+    @Override
+    public void onVote(FeedItem item, ArrayList<byte[]> options) {
+        actions.vote(item, options);
+    }
+
+    @Override
+    public void onPoll(FeedItem item, int action) {
+        actions.onPoll(item, action);
     }
 
     /** The volume key itself still goes to the system, which raises the volume as always. */

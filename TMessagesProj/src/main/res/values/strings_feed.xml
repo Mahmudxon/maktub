@@ -58,4 +58,15 @@
     <string name="MaktubFeedPosition">Position</string>
     <string name="MaktubFeedListen">Play</string>
     <string name="MaktubFeedGone">This channel is private or no longer available</string>
+    <string name="MaktubFeedPollPublic">Public Poll</string>
+    <string name="MaktubFeedQuizPublic">Public Quiz</string>
+    <string name="MaktubFeedPollAll">All answers: %1$d</string>
+    <string name="MaktubFeedPollVoteThere">Vote in the channel</string>
+    <string name="MaktubFeedPollOpen">Open in the channel</string>
+    <string name="MaktubFeedPollYours">your choice</string>
+    <string name="MaktubFeedPollFailed">Your vote wasn\'t counted. Try again</string>
+    <string name="MaktubFeedPollClosed">This poll is already closed</string>
+    <string name="MaktubFeedPollOffline">No connection. Your vote wasn\'t sent</string>
+    <string name="MaktubFeedPollOften">Too many tries. Wait a moment and vote again</string>
+    <string name="MaktubFeedPollOnce">This vote can\'t be changed</string>
 </resources>

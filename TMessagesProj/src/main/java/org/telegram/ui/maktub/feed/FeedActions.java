@@ -22,6 +22,7 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.ShareAlert;
+import org.telegram.ui.Components.poll.PollUtils;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.ReportBottomSheet;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
@@ -47,13 +48,16 @@ final class FeedActions {
         notice(R.raw.error, R.string.MaktubFeedCommentsError);
     };
 
+    /** The whole of a poll that its page could not show. */
+    private FeedPollSheet poll;
+
     FeedActions(BaseFragment fragment, FeedSource source) {
         this.fragment = fragment;
         this.source = source;
     }
 
     private BulletinFactory notices() {
-        return BulletinFactory.of((FrameLayout) fragment.getFragmentView(), colors);
+        return poll != null && poll.isShowing() ? poll.getBulletinFactory() : BulletinFactory.of((FrameLayout) fragment.getFragmentView(), colors);
     }
 
     private boolean ready() {
@@ -104,9 +108,53 @@ final class FeedActions {
         options.addIf(link != null, R.drawable.msg_link, getString(R.string.MaktubFeedCopyLink), () -> {
             if (AndroidUtilities.addToClipboard(link)) notices().createCopyLinkBulletin().show();
         });
+        options.addIf(item.poll != null && item.poll.canRetract && !item.poll.sending, R.drawable.msg_unvote, getString(R.string.Unvote), () -> vote(item, new ArrayList<>()));
         options.add(R.drawable.msg_cancel, getString(story ? R.string.MaktubFeedHideStory : R.string.MaktubFeedHide), () -> hider.hide(item));
         options.add(R.drawable.msg_report, getString(R.string.MaktubFeedReport), true, () -> report(item));
         options.setGravity(android.view.Gravity.RIGHT).setDimAlpha(0).show();
+    }
+
+    // MARK: polls
+
+    /** With no options the vote is taken back. */
+    void vote(FeedItem item, ArrayList<byte[]> options) {
+        if (source.offline) {
+            notice(R.raw.error, R.string.MaktubFeedPollOffline);
+            return;
+        }
+        source.vote(item, options, error -> {
+            final int reason = FeedPollRules.reason(error);
+            notice(R.raw.error, reason == FeedPollRules.CLOSED ? R.string.MaktubFeedPollClosed : reason == FeedPollRules.OFTEN ? R.string.MaktubFeedPollOften
+                : reason == FeedPollRules.ONCE ? R.string.MaktubFeedPollOnce : R.string.MaktubFeedPollFailed);
+        });
+    }
+
+    void onPoll(FeedItem item, int action) {
+        if (!ready() || item.poll == null) return;
+        if (action == FeedPollRules.ALL) {
+            poll = new FeedPollSheet(fragment.getParentActivity(), fragment.getCurrentAccount(), item, colors, new FeedPollSheet.Delegate() {
+                @Override
+                public void onVote(FeedItem item, ArrayList<byte[]> options) {
+                    vote(item, options);
+                }
+
+                @Override
+                public void onPoll(FeedItem item, int action) {
+                    FeedActions.this.onPoll(item, action);
+                }
+            });
+            fragment.showDialog(poll);
+        } else if (action == FeedPollRules.EXPLAIN) {
+            notices().createSimpleBulletin(R.raw.e_hand_2, PollUtils.getVoteRestrictedToastText(item.message, PollUtils.getVoteRestrictedFlags(item.message))).show();
+        } else if (action == FeedPollRules.PICK) {
+            notice(R.raw.error, R.string.PollSelectOption);
+        } else if (action == FeedPollRules.OPEN) {
+            openPost(item.dialogId, item.id);
+        }
+    }
+
+    void onItemUpdated(FeedItem item) {
+        if (poll != null && poll.isShowing() && poll.item == item) poll.update();
     }
 
     private void report(FeedItem item) {

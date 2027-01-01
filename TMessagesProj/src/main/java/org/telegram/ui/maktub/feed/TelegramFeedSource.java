@@ -32,6 +32,7 @@ import org.telegram.ui.Stories.StoriesUtilities;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -83,7 +84,8 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
         NotificationCenter.dialogsNeedReload, NotificationCenter.didReceiveNewMessages, NotificationCenter.messagesDeleted,
         NotificationCenter.didUpdateReactions, NotificationCenter.didUpdateMessagesViews, NotificationCenter.channelRecommendationsLoaded,
         NotificationCenter.storiesUpdated, NotificationCenter.didUpdateConnectionState, NotificationCenter.chatInfoDidLoad,
-        NotificationCenter.contactsDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.blockedUsersDidLoad, NotificationCenter.appDidLogout
+        NotificationCenter.contactsDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.blockedUsersDidLoad, NotificationCenter.appDidLogout,
+        NotificationCenter.didUpdatePollResults
     };
 
     private static final class Channel {
@@ -175,7 +177,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
 
     private int newPosts;
     private String currentKey = "";
-    private FeedItem settledStory;
+    private FeedItem settledStory, settledPoll;
     private String settledPost, settledOrigin;
     /** Posts counted as viewed since the Feed was opened; coming back to one is not another view. */
     private final HashSet<String> viewed = new HashSet<>();
@@ -190,6 +192,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
     private final HashSet<String> loadingOriginals = new HashSet<>();
     private final Runnable loadReplies = this::loadReplies;
 
+    private final Runnable checkPoll = this::checkPoll;
     private final Runnable pump = this::pump;
     /** Telegram's code is silent when the list of similar channels fails to load: go on with the next channel. */
     private final Runnable seedTimeout = () -> {
@@ -1338,6 +1341,7 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
                 for (MessageObject message : item.messages()) controller().addToViewsQueue(message);
             }
             if (controller().getChatFull(-item.dialogId) == null) controller().loadFullChat(-item.dialogId, 0, false);
+            if (item.poll != null) watchPoll(item);
         } else if (item.type == FeedItem.STORY) {
             settledStory = item;
             AndroidUtilities.runOnUIThread(markStory, 1000);
@@ -1350,6 +1354,9 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
         AndroidUtilities.cancelRunOnUIThread(markSeen);
         settledStory = null;
         settledPost = null;
+        if (settledPoll != null) controller().addToPollsQueue(settledPoll.dialogId, new ArrayList<>());
+        settledPoll = null;
+        AndroidUtilities.cancelRunOnUIThread(checkPoll);
     }
 
     @Override
@@ -1483,8 +1490,79 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             if (item.dialogId != -chatId) continue;
             item.joined = joined;
             item.joinPending = pending;
+            // Some polls are only for those who follow the channel.
+            FeedItems.updatePoll(item);
             updated(item);
         }
+    }
+
+    // MARK: polls
+
+    /** The app asks for the results of a poll on screen every half a minute, as in the chat. */
+    private void watchPoll(FeedItem item) {
+        settledPoll = item;
+        controller().addToPollsQueue(item.dialogId, item.messages());
+        item.message.pollVisibleOnScreen = true;
+        checkPoll.run();
+    }
+
+    /** A vote sent from the chat does not tell this page how it ended. */
+    private void checkPoll() {
+        final FeedItem item = settledPoll;
+        if (item == null) return;
+        final boolean sending = SendMessagesHelper.getInstance(account).isSendingVote(item.message) != null;
+        if (item.poll.sending != sending) showPoll(item);
+        if (sending) AndroidUtilities.runOnUIThread(checkPoll, 1000);
+    }
+
+    private void showPoll(FeedItem item) {
+        if (destroyed) return;
+        FeedItems.updatePoll(item);
+        updated(item);
+    }
+
+    @Override
+    void vote(FeedItem item, ArrayList<byte[]> options, Utilities.Callback<String> failed) {
+        final SendMessagesHelper helper = SendMessagesHelper.getInstance(account);
+        if (item.poll == null || helper.isSendingVote(item.message) != null) return;
+        final ArrayList<TLRPC.PollAnswer> answers = new ArrayList<>();
+        for (TLRPC.PollAnswer answer : ((TLRPC.TL_messageMediaPoll) item.message.messageOwner.media).poll.answers) {
+            for (byte[] option : options) {
+                if (Arrays.equals(option, answer.option)) answers.add(answer);
+            }
+        }
+        if (answers.size() != options.size()) return;
+        helper.sendVote(item.message, answers.isEmpty() ? null : answers, () -> showPoll(item), error -> {
+            // What has gone wrong may be that the poll is not what it was: asks for it again.
+            item.message.pollLastCheckTime = 0;
+            failed.run(error.text);
+        });
+        showPoll(item);
+    }
+
+    /** The same poll may stand in several posts, and each of them is kept for later too. */
+    private void updatePolls(long pollId, TLRPC.Poll poll, TLRPC.PollResults results) {
+        final ArrayList<Stored> all = new ArrayList<>(pool.values());
+        all.addAll(similar.values());
+        for (Similar channel : similarChannels.values()) all.addAll(channel.spare);
+        final HashSet<TLRPC.Message> done = new HashSet<>();
+        for (Stored stored : all) {
+            for (TLRPC.Message message : stored.post.messages) updatePoll(message, done, pollId, poll, results);
+        }
+        for (int i = 0; i < items.size(); i++) {
+            final FeedItem item = items.get(i);
+            if (item.poll == null) continue;
+            updatePoll(item.message.messageOwner, done, pollId, poll, results);
+            if (item.message.getPollId() == pollId) showPoll(item);
+        }
+    }
+
+    private static void updatePoll(TLRPC.Message message, HashSet<TLRPC.Message> done, long pollId, TLRPC.Poll poll, TLRPC.PollResults results) {
+        if (!(message.media instanceof TLRPC.TL_messageMediaPoll)) return;
+        final TLRPC.TL_messageMediaPoll media = (TLRPC.TL_messageMediaPoll) message.media;
+        if (media.poll == null || media.poll.id != pollId || !done.add(message)) return;
+        if (poll != null) media.poll = poll;
+        MessageObject.updatePollResults(media, results);
     }
 
     @Override
@@ -1623,6 +1701,8 @@ final class TelegramFeedSource extends FeedSource implements NotificationCenter.
             FeedItems.setReactions(item, reactions);
             if (reactions != null && reactions.min) item.myReaction = mine;
             updated(item);
+        } else if (id == NotificationCenter.didUpdatePollResults) {
+            updatePolls((Long) args[0], (TLRPC.Poll) args[1], (TLRPC.PollResults) args[2]);
         } else if (id == NotificationCenter.didUpdateMessagesViews) {
             updateViews((LongSparseArray<SparseIntArray>) args[0], (LongSparseArray<SparseIntArray>) args[1], (LongSparseArray<SparseArray<TLRPC.MessageReplies>>) args[2]);
         }

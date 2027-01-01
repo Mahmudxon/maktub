@@ -11,10 +11,13 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.ui.Components.poll.PollUtils;
 
 import java.util.ArrayList;
 
@@ -118,6 +121,7 @@ final class FeedItems {
             if (object.isMusic() || object.isVoice()) item.audio.add(new FeedAudio(object));
             else addMedia(item, object);
         }
+        updatePoll(item);
         final TLRPC.MessageMedia media = first.messageOwner.media;
         if (media != null && media.webpage instanceof TLRPC.TL_webPage) {
             final TLRPC.WebPage page = media.webpage;
@@ -126,12 +130,23 @@ final class FeedItems {
             item.linkDescription = page.description;
             item.linkUrl = page.url;
         }
-        if (item.media.isEmpty() && !item.hasAudio() && TextUtils.isEmpty(item.text)) {
-            // A poll, a file, a place: the app's own words for it, and a tap shows it in the channel.
+        if (item.poll == null && item.media.isEmpty() && !item.hasAudio() && TextUtils.isEmpty(item.text)) {
+            // A file, a place: the app's own words for it, and a tap shows it in the channel.
             item.fallbackLabel = first.messageOwner.rich_message != null || TextUtils.isEmpty(first.messageText) ? getString(R.string.MaktubFeedPost) : first.messageText.toString();
         }
         updateCounters(item);
         return item;
+    }
+
+    /** The poll as the message has it now, with the ticks the user has made. */
+    static void updatePoll(FeedItem item) {
+        final MessageObject message = item.message;
+        if (!(message.messageOwner.media instanceof TLRPC.TL_messageMediaPoll)) return;
+        final int restricted = PollUtils.getVoteRestrictedFlags(message) & ~PollUtils.VOTE_RESTRICTED_BY_POLL_CLOSED_FLAG;
+        item.poll = FeedPoll.of(message.messageOwner, UserConfig.getInstance(message.currentAccount).getClientUserId(), restricted != 0,
+            SendMessagesHelper.getInstance(message.currentAccount).isSendingVote(message), item.poll);
+        final TLRPC.MessageMedia attached = ((TLRPC.TL_messageMediaPoll) message.messageOwner.media).attached_media;
+        if (item.poll != null) item.poll.attachment = attached != null && !(attached instanceof TLRPC.TL_messageMediaEmpty) && item.media.isEmpty();
     }
 
     /** The message's picture or video, or null. */
@@ -161,6 +176,10 @@ final class FeedItems {
         if (message.isSticker() || message.isAnimatedSticker()) return;
         final TLRPC.MessageMedia media = message.messageOwner.media;
         if (media == null) return;
+        if (media instanceof TLRPC.TL_messageMediaPoll) {
+            addAttached(item, message, ((TLRPC.TL_messageMediaPoll) media).attached_media);
+            return;
+        }
         TLRPC.Photo photo = media.photo;
         TLRPC.Document document = message.isVideo() || message.isGif() || message.isRoundVideo() ? message.getDocument() : null;
         if (media.webpage != null) {
@@ -176,6 +195,22 @@ final class FeedItems {
         }
         final FeedItem.Media result = photo(photo, document);
         if (result != null) finish(item, result, message);
+    }
+
+    /** The picture or video that comes with a poll. */
+    private static void addAttached(FeedItem item, MessageObject message, TLRPC.MessageMedia attached) {
+        if (attached == null) return;
+        final TLRPC.Document document = attached.document;
+        final boolean video = MessageObject.isVideoDocument(document) || MessageObject.isGifDocument(document);
+        FeedItem.Media media = photo(attached.photo, video ? document : null);
+        if (media == null && document != null && document.mime_type != null && document.mime_type.startsWith("image/") && !MessageObject.isStickerDocument(document)) {
+            media = new FeedItem.Media();
+            fillThumbs(media, document.thumbs, document);
+            if (media.image == null) return;
+        }
+        if (media == null) return;
+        finish(item, media, message);
+        media.spoiler = attached.spoiler;
     }
 
     private static void finish(FeedItem item, FeedItem.Media media, MessageObject message) {
