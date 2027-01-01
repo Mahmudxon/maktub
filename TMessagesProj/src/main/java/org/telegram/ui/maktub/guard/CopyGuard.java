@@ -27,13 +27,14 @@ import java.util.WeakHashMap;
 
 /**
  * Warns over a page that copies Telegram, or asks for a phone number in its name, before anything is typed there. The page is
- * looked at by res/raw/maktub_page.js, which answers with one digit: no text and no address leaves the page, and nothing leaves the
+ * looked at by res/raw/maktub_page.js, which answers with one letter: no text and no address leaves the page, and nothing leaves the
  * phone or is written down. The questions come from here, as the page could stop a timer of its own. When a code comes,
  * {@link CodeGuard} warns as before. See .maktub/GUARD_PAGES.md.
  */
 final class CopyGuard {
 
-    private static final int FIELD = 1, LIKELY = 2, CERTAIN = 4;
+    /** DISGUISE: the word Telegram in letters of two alphabets. With a field for a number or a code it is as certain as the marks of a copy. */
+    private static final int FIELD = 1, LIKELY = 2, CERTAIN = 4, DISGUISE = 8, ALL = 15;
     /** Often at first: the warning has to come before the number is typed. */
     private static final long FIRST = 300, SOON = 700, LATER = 2500;
     private static final int SOON_COUNT = 15, MAX_FRAMES = 40;
@@ -53,6 +54,11 @@ final class CopyGuard {
             this.bot = bot;
         }
 
+        /** The field and the word may be in different frames. */
+        boolean isCertain() {
+            return (found & CERTAIN) != 0 || (found & (FIELD | DISGUISE)) == (FIELD | DISGUISE);
+        }
+
         void clear(String host) {
             frames.clear();
             this.host = host;
@@ -70,6 +76,7 @@ final class CopyGuard {
     private static String script;
     private static GuardScreen screen;
     private static WebView screenPage;
+    private static boolean screenCertain;
 
     /** Only for a test: as if the web view were an old one. */
     static boolean direct;
@@ -116,12 +123,12 @@ final class CopyGuard {
             page.asked = 0;
             askSoon(FIRST);
         } else if (!TelegramHosts.isOwn(String.valueOf(origin))) {
-            onFound(page, data.charAt(0) - '0');
+            onFound(page, data.charAt(0) - 'A');
         }
     }
 
     private static void onFound(Page page, int answer) {
-        if (answer > 0 && answer <= (FIELD | LIKELY | CERTAIN) && (page.found | answer) != page.found) {
+        if (answer > 0 && answer <= ALL && (page.found | answer) != page.found) {
             page.found |= answer;
             AccountGuard.checkSoon(0);
         }
@@ -139,7 +146,7 @@ final class CopyGuard {
         long delay = 0;
         for (WebView view : CodeGuard.pages()) {
             final Page page = pages.get(view);
-            if (page == null || (page.found & CERTAIN) != 0 || !CodeGuard.isStranger(view)) {
+            if (page == null || page.isCertain() || !CodeGuard.isStranger(view)) {
                 continue;
             }
             try {
@@ -168,8 +175,8 @@ final class CopyGuard {
             page.clear(host);
         }
         view.evaluateJavascript(script(""), answer -> {
-            if (answer != null && answer.length() == 1 && (host == null ? page.host == null : host.equals(page.host))) {
-                onFound(page, answer.charAt(0) - '0');
+            if (answer != null && answer.length() == 3 && (host == null ? page.host == null : host.equals(page.host))) {
+                onFound(page, answer.charAt(1) - 'A'); // in quotes
             }
         });
     }
@@ -179,14 +186,14 @@ final class CopyGuard {
     /** CERTAIN or LIKELY when the page needs a warning now, else 0. */
     private static int level(WebView view) {
         final Page page = pages.get(view);
-        if (page == null || page.found < LIKELY || !CodeGuard.isStranger(view)) {
+        if (page == null || !CodeGuard.isStranger(view)) {
             return 0;
         }
         final String host = host(view);
         if (page.host != null && !page.host.equals(host)) {
             return 0; // on the way to another page
         }
-        if ((page.found & CERTAIN) != 0) {
+        if (page.isCertain()) {
             return page.stayed.contains(host) ? 0 : CERTAIN;
         }
         return (page.found & LIKELY) == 0 || page.bot || told.contains(host) ? 0 : LIKELY;
@@ -218,7 +225,7 @@ final class CopyGuard {
         final boolean certain = level(view) == CERTAIN;
         final GuardScreen next = new GuardScreen(activity);
         final Runnable stay = () -> {
-            remember(view);
+            remember(view, certain);
             hide();
             AccountGuard.checkSoon(400);
         };
@@ -237,14 +244,16 @@ final class CopyGuard {
         if (next.open()) {
             screen = next;
             screenPage = view;
+            screenCertain = certain;
         }
     }
 
-    private static void remember(WebView view) {
+    /** Only what was shown: after the softer warning the red one still comes, even for something found in the meantime. */
+    private static void remember(WebView view, boolean certain) {
         final Page page = pages.get(view);
         final String host = host(view);
         told.add(host);
-        if (page != null && (page.found & CERTAIN) != 0) {
+        if (page != null && certain) {
             page.stayed.add(host);
         }
     }
@@ -252,7 +261,7 @@ final class CopyGuard {
     /** The warning about a code takes this one's place; it is not repeated after it. */
     static void giveWay(WebView view) {
         if (screenPage == view) {
-            remember(view);
+            remember(view, screenCertain);
             hide();
         }
     }
@@ -273,7 +282,7 @@ final class CopyGuard {
         }
     }
 
-    /** Only for a test: what was found in each page, one digit, and in how many frames. */
+    /** Only for a test: what was found in each page, as a number, and in how many frames. */
     static String describe() {
         final StringBuilder text = new StringBuilder();
         for (WebView view : CodeGuard.pages()) {

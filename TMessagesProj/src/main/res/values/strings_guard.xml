@@ -42,8 +42,8 @@
     <string name="MaktubGuardPage">Page</string>
     <string name="MaktubGuardPageClose">Close the page</string>
     <string name="MaktubGuardPageStay">Stay on the page</string>
-    <string name="MaktubGuardCopyTitle">This page is a copy of Telegram</string>
-    <string name="MaktubGuardCopyInfo">It looks like Telegram but is **not Telegram’s**. Do not type your phone number or a code here: **you can lose your account**, and your contacts may be asked for money in your name.</string>
+    <string name="MaktubGuardCopyTitle">This is a fake Telegram page</string>
+    <string name="MaktubGuardCopyInfo">It is **not Telegram’s**. Do not type your phone number, code or password here: **you can lose your account**, and your contacts may be asked for money in your name. Telegram never asks for them in return for a gift or a vote.</string>
     <string name="MaktubGuardLikeTitle">Be careful: this is not Telegram’s page</string>
     <string name="MaktubGuardLikeInfo">It speaks of Telegram and asks for a phone number or a code. If it wants the code for signing in to Telegram, **do not type it**: whoever gets it can take your account.</string>
     <string name="MaktubGuardOutsideNoticeTitle">Do not type the code on a site</string>
@@ -56,4 +56,11 @@
     <string name="MaktubGuardCodeKeep">Cancel</string>
     <string name="MaktubGuardCodeCopy">Copy anyway</string>
     <string name="MaktubGuardCodeForward">Forward anyway</string>
+    <string name="MaktubInAppName">In-App Browser</string>
+    <string name="MaktubInAppRow">Also warns about fake pages</string>
+    <string name="MaktubInAppNote">Opens links inside Maktub and also warns about fake pages.</string>
+    <string name="MaktubInAppOffTitle">The in-app browser is safer</string>
+    <string name="MaktubInAppOffInfo">In it Maktub warns you about fake Telegram pages and when a login code is about to be typed on a site. In another browser **Maktub cannot see the page**.</string>
+    <string name="MaktubInAppKeep">Keep it on</string>
+    <string name="MaktubInAppOff">Turn off anyway</string>
 </resources>

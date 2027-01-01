@@ -42,8 +42,8 @@
     <string name="MaktubGuardPage">Sahifa</string>
     <string name="MaktubGuardPageClose">Sahifani yopish</string>
     <string name="MaktubGuardPageStay">Sahifada qolish</string>
-    <string name="MaktubGuardCopyTitle">Bu sahifa — Telegramning soxta nusxasi</string>
-    <string name="MaktubGuardCopyInfo">U Telegramga o‘xshaydi, lekin **Telegramniki emas**. Bu yerga telefon raqamingizni ham, kodni ham yozmang: **hisobingizdan ayrilishingiz** va tanishlaringizdan sizning nomingizdan pul so‘ralishi mumkin.</string>
+    <string name="MaktubGuardCopyTitle">Bu — soxta Telegram sahifasi</string>
+    <string name="MaktubGuardCopyInfo">U **Telegramniki emas**. Bu yerga telefon raqamingizni, kodni va parolni yozmang: **hisobingizdan ayrilishingiz** va tanishlaringizdan sizning nomingizdan pul so‘ralishi mumkin. Telegram sovg‘a yoki ovoz berish evaziga ularni hech qachon so‘ramaydi.</string>
     <string name="MaktubGuardLikeTitle">Ehtiyot bo‘ling: bu Telegramning sahifasi emas</string>
     <string name="MaktubGuardLikeInfo">Unda Telegram tilga olingan va telefon raqami yoki kod so‘ralyapti. Telegramga kirish kodini so‘rasa, **yozmang**: uni olgan odam hisobingizni egallab oladi.</string>
     <string name="MaktubGuardOutsideNoticeTitle">Kodni saytga yozmang</string>
@@ -60,4 +60,11 @@
     <string name="TodayAtFormattedWithToday">bugun, %1$s</string>
     <string name="YesterdayAtFormatted">kecha, %1$s</string>
     <string name="formatDateAtTime">%1$s, %2$s</string>
+    <string name="MaktubInAppName">Ichki brauzer</string>
+    <string name="MaktubInAppRow">Soxta sahifadan ham ogohlantiradi</string>
+    <string name="MaktubInAppNote">Havolalarni Maktub ichida ochadi va soxta sahifalardan ham ogohlantiradi.</string>
+    <string name="MaktubInAppOffTitle">Ichki brauzer xavfsizroq</string>
+    <string name="MaktubInAppOffInfo">Unda Maktub soxta Telegram sahifalaridan va kirish kodini saytga yozishdan ogohlantiradi. Boshqa brauzerda **Maktub sahifani ko‘ra olmaydi**.</string>
+    <string name="MaktubInAppKeep">Yoqilgan qolsin</string>
+    <string name="MaktubInAppOff">Baribir o‘chirish</string>
 </resources>
