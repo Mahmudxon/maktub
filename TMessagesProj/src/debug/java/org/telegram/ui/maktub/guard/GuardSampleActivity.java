@@ -36,7 +36,7 @@ import java.util.ArrayList;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
  * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; server, serverupdate, listed, clearlist,
- * switch, closebutton, browserstate, browsersettings, chatsettings, copystate, copydirect, copytime, proxy: see .maktub/GUARD.md; openurl: the way
+ * switch, closebutton, browserstate, browsersettings, chatsettings, copystate, copydirect, copytime, copylooks, proxy: see .maktub/GUARD.md; openurl: the way
  * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
  * say: a message with a link in the chat of "chat";
  * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
@@ -215,6 +215,15 @@ public class GuardSampleActivity extends Activity {
                 for (android.webkit.WebView view : CodeGuard.pages()) {
                     view.evaluateJavascript("(function () { var t = performance.now(), r; for (var i = 0; i < 20; i++) r = " + look.substring(look.indexOf("(function"), look.length() - 1)
                         + "; return 'answer ' + r + ', ' + ((performance.now() - t) / 20).toFixed(2) + ' ms, elements ' + document.getElementsByTagName('*').length; })()", r -> android.util.Log.i("GuardSample", "copytime " + r));
+                }
+                break;
+            }
+            case "copylooks": { // the time of each look at the page one after another, as the app asks for them
+                final String look = CopyGuard.script("maktubLooks").trim();
+                for (android.webkit.WebView view : CodeGuard.pages()) {
+                    view.evaluateJavascript("(function () { var port = { postMessage: function () { } }; window.maktubLooks = port; " + look.substring(look.indexOf("(function"))
+                        + "; var i = 0, all = []; (function next() { var t = performance.now(); port.onmessage(); all.push((performance.now() - t).toFixed(1)); if (++i < 40) setTimeout(next, 100); else window.maktubTimes = all.join(' '); })(); })()", null);
+                    AndroidUtilities.runOnUIThread(() -> view.evaluateJavascript("window.maktubTimes", r -> android.util.Log.i("GuardSample", "copylooks " + r)), 9000);
                 }
                 break;
             }

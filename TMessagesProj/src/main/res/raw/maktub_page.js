@@ -293,10 +293,32 @@
 
     var DEAD = ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'IFRAME'], CHUNK = 4000;
     var sweepAt = null, sweepFrom = 0, sweepLatin = 0, sweepForeign = 0, sweepBoth = 0;
-    /** The text of the page from its start, a part at a time: a very long one takes more looks, but hides nothing. */
+    var Observer = w.MutationObserver, observe = method('MutationObserver', 'observe'), disconnect = method('MutationObserver', 'disconnect');
+    var watcher = null, changed = true, readOnce = false, skipped = 0, IDLE = 12;
+    /** Hears of the first change only, so a page that changes all the time costs nothing. */
+    function watch() {
+        try {
+            if (!watcher) watcher = new Observer(function () {
+                changed = true;
+                apply(disconnect, watcher, []);
+            });
+            apply(observe, watcher, [doc, { __proto__: null, childList: true, characterData: true, attributes: true, subtree: true }]);
+            changed = false;
+        } catch (e) {
+            changed = true;
+        }
+    }
+
+    /**
+     * The text of the page from its start, a part at a time: a very long one takes more looks, but hides nothing. Once read through, it is
+     * read again only after a change, in smaller parts, and now and then without one: a style sheet may show what was hidden.
+     */
     function sweep() {
-        var root = get(body, doc), chars = 60000, steps = 6000, hit = false;
+        var root = get(body, doc), chars = readOnce ? 15000 : 60000, steps = readOnce ? 1500 : 6000, hit = false;
         if (!sweepAt) {
+            if (readOnce && !changed && ++skipped < IDLE) return false;
+            skipped = 0;
+            if (port) watch();
             sweepAt = root;
             sweepFrom = sweepLatin = sweepForeign = sweepBoth = 0;
         }
@@ -321,6 +343,7 @@
             }
             sweepAt = into;
         }
+        if (!sweepAt && root) readOnce = true;
         sweepLatin = inLatin; sweepForeign = inForeign; sweepBoth = inBoth;
         return hit;
     }
