@@ -35,7 +35,8 @@ import java.util.ArrayList;
  * lock, unlock: Telegram's own lock screen, without a passcode to type;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
- * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; openurl: the way
+ * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; server, serverupdate, listed, clearlist,
+ * switch, closebutton, browserstate, browsersettings: see .maktub/GUARD.md; openurl: the way
  * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
  * say: a message with a link in the chat of "chat";
  * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
@@ -166,16 +167,44 @@ public class GuardSampleActivity extends Activity {
             case "inapp": // links open in the browser of the app
             case "tab": // in a Chrome tab: the browser of the app is switched off
             case "browser": // in the browser itself
-                try { // the setting comes from the server
-                    final TL_account.TL_webBrowserSettings settings = new TL_account.TL_webBrowserSettings();
-                    settings.open_external_browser = !"inapp".equals(screen);
-                    settings.display_close_button = "tab".equals(screen);
-                    final java.lang.reflect.Field field = MessagesController.class.getDeclaredField("webBrowserSettings");
-                    field.setAccessible(true);
-                    field.set(MessagesController.getInstance(account), settings);
-                } catch (Exception e) {
-                    android.util.Log.e("GuardSample", "inapp", e);
+                server(account, !"inapp".equals(screen), "tab".equals(screen));
+                if (MessagesController.getInstance(account).isWebBrowserInAppEnabled() != "inapp".equals(screen)) {
+                    MessagesController.getInstance(account).toggleWebBrowserInAppEnabled();
                 }
+                break;
+            case "server": // the account's setting alone, kept in the database as after an answer: --es url off|on
+                server(account, !"on".equals(url), true);
+                break;
+            case "serverupdate": { // it was changed in another app: --es url off|on
+                final TL_update.TL_updateWebBrowserSettings update = new TL_update.TL_updateWebBrowserSettings();
+                update.open_external_browser = !"on".equals(url);
+                update.display_close_button = true;
+                send(account, update);
+                break;
+            }
+            case "listed": { // a site on a list: --es url HOST --ez outside true|false
+                final TL_update.TL_updateWebBrowserException update = new TL_update.TL_updateWebBrowserException();
+                update.open_external_browser = extras.getBooleanExtra("outside", true);
+                update.exception = new TL_account.WebDomainException();
+                update.exception.domain = update.exception.url = url;
+                update.exception.title = "";
+                send(account, update);
+                break;
+            }
+            case "clearlist":
+                MessagesController.getInstance(account).clearAllWebBrowserExceptions();
+                break;
+            case "switch": // the switch in the settings
+                MessagesController.getInstance(account).toggleWebBrowserInAppEnabled();
+                break;
+            case "closebutton": // the other switch, which sends the account's setting along
+                MessagesController.getInstance(account).toggleWebBrowserUseCustomTabs(!MessagesController.getInstance(account).isWebBrowserUseCustomTabs());
+                break;
+            case "browserstate":
+                browserState(account);
+                break;
+            case "browsersettings":
+                LaunchActivity.instance.presentFragment(new org.telegram.ui.web.WebBrowserSettings(null));
                 break;
             case "mute":
                 MessagesController.getNotificationsSettings(account).edit().putInt("notify2_777000", 2).commit();
@@ -256,6 +285,32 @@ public class GuardSampleActivity extends Activity {
             done.invoke(view, true);
         } catch (Exception e) {
             android.util.Log.e("GuardSample", "unlock", e);
+        }
+    }
+
+    /** The answer of the server to "how do links open". */
+    private static void server(int account, boolean outside, boolean closeButton) {
+        try {
+            final TL_account.TL_webBrowserSettings settings = new TL_account.TL_webBrowserSettings();
+            settings.open_external_browser = outside;
+            settings.display_close_button = closeButton;
+            final java.lang.reflect.Method set = MessagesController.class.getDeclaredMethod("setWebBrowserSettings", TL_account.TL_webBrowserSettings.class);
+            set.setAccessible(true);
+            set.invoke(MessagesController.getInstance(account), settings);
+        } catch (Exception e) {
+            android.util.Log.e("GuardSample", "server", e);
+        }
+    }
+
+    private static void browserState(int account) {
+        try {
+            final java.lang.reflect.Field field = MessagesController.class.getDeclaredField("webBrowserSettings");
+            field.setAccessible(true);
+            final TL_account.TL_webBrowserSettings settings = (TL_account.TL_webBrowserSettings) field.get(MessagesController.getInstance(account));
+            android.util.Log.i("GuardSample", "browser: inapp=" + MessagesController.getInstance(account).isWebBrowserInAppEnabled() + " server=" + (settings == null ? "not loaded"
+                : (settings.open_external_browser ? "off" : "on") + " close=" + settings.display_close_button + " lists=" + settings.inapp_exceptions.size() + "/" + settings.external_exceptions.size()));
+        } catch (Exception e) {
+            android.util.Log.e("GuardSample", "browserstate", e);
         }
     }
 

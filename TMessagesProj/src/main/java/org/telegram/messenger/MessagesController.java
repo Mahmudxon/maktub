@@ -23624,11 +23624,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isWebBrowserInAppEnabled() {
-        return webBrowserSettings != null && !webBrowserSettings.open_external_browser;
+        return org.telegram.ui.maktub.guard.InAppBrowser.isOn(); // not the account's setting: that one is shared with the official apps
     }
 
     public boolean isWebBrowserOpenInApp(String url) {
-        return webBrowserSettings != null && url != null && !isWebBrowserOpenInExternal(webBrowserSettings, url);
+        return url != null && (webBrowserSettings == null ? isWebBrowserInAppEnabled() : !isWebBrowserOpenInExternal(webBrowserSettings, url));
     }
 
 
@@ -23751,7 +23751,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void clearAllWebBrowserExceptions() {
         if (webBrowserSettings != null) {
-            webBrowserSettings.open_external_browser = true;
+            // open_external_browser is left as the server gave it: it goes back with the next updateWebBrowserSettings
             webBrowserSettings.display_close_button = true;
             webBrowserSettings.external_exceptions.clear();
             webBrowserSettings.inapp_exceptions.clear();
@@ -23872,12 +23872,7 @@ public class MessagesController extends BaseController implements NotificationCe
             domain = AndroidUtilities.getHostAuthority("//" + url);
         }
 
-        boolean isOpenInExternal = settings.open_external_browser;
-        if (isOpenInExternal) {
-            return !hasWebBrowserException(settings.inapp_exceptions, domain);
-        } else {
-            return hasWebBrowserException(settings.external_exceptions, domain);
-        }
+        return !org.telegram.ui.maktub.guard.InAppBrowser.opensInside(org.telegram.ui.maktub.guard.InAppBrowser.isOn(), hasWebBrowserException(settings.inapp_exceptions, domain), hasWebBrowserException(settings.external_exceptions, domain));
     }
 
     private static boolean hasWebBrowserException(ArrayList<TL_account.WebDomainException> list, String domain) {
@@ -23892,9 +23887,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void toggleWebBrowserInAppEnabled() {
-        if (webBrowserSettings != null) {
-            updateWebBrowserSettings(!webBrowserSettings.open_external_browser, webBrowserSettings.display_close_button);
-        }
+        org.telegram.ui.maktub.guard.InAppBrowser.toggle();
     }
 
     public void toggleWebBrowserUseCustomTabs(boolean useCustomTabs) {
