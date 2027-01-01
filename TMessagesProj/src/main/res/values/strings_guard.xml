@@ -42,6 +42,10 @@
     <string name="MaktubGuardPage">Page</string>
     <string name="MaktubGuardPageClose">Close the page</string>
     <string name="MaktubGuardPageStay">Stay on the page</string>
+    <string name="MaktubGuardCopyTitle">This page is a copy of Telegram</string>
+    <string name="MaktubGuardCopyInfo">It looks like Telegram but is **not Telegram’s**. Do not type your phone number or a code here: **you can lose your account**, and your contacts may be asked for money in your name.</string>
+    <string name="MaktubGuardLikeTitle">Be careful: this is not Telegram’s page</string>
+    <string name="MaktubGuardLikeInfo">It speaks of Telegram and asks for a phone number or a code. If it wants the code for signing in to Telegram, **do not type it**: whoever gets it can take your account.</string>
     <string name="MaktubGuardOutsideNoticeTitle">Do not type the code on a site</string>
     <string name="MaktubGuardOutsideNotice">Whoever gets it can take your Telegram account.</string>
     <string name="MaktubGuardOutsideTitle">Do not type the code on a website</string>

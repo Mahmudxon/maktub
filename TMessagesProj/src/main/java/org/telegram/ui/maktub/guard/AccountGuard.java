@@ -81,8 +81,8 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
             checkAgain(quiet);
             return;
         }
-        final boolean alarm = LoginAlarm.isWaiting(), code = CodeGuard.isWaiting();
-        if (!alarm && !code && !OutsideGuard.isWaiting()) {
+        final boolean alarm = LoginAlarm.isWaiting(), code = CodeGuard.isWaiting(), copy = CopyGuard.isWaiting();
+        if (!alarm && !code && !copy && !OutsideGuard.isWaiting()) {
             if (CodeGuard.isWatching()) {
                 checkAgain(1000); // a page may come into view or change without a word
             }
@@ -96,6 +96,8 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
             LoginAlarm.show(activity);
         } else if (code) {
             CodeGuard.show(activity);
+        } else if (copy) {
+            CopyGuard.show(activity);
         } else {
             OutsideGuard.show(activity);
         }
@@ -142,6 +144,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
             resumed = (LaunchActivity) activity;
             observe();
             quiet(700); // the passcode lock comes up first
+            CopyGuard.askSoon(0);
         }
     }
 
@@ -156,6 +159,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
     public void onActivityDestroyed(@NonNull Activity activity) {
         LoginAlarm.onDestroyed(activity);
         CodeGuard.onDestroyed(activity);
+        CopyGuard.onDestroyed(activity);
         OutsideGuard.onDestroyed(activity);
     }
 

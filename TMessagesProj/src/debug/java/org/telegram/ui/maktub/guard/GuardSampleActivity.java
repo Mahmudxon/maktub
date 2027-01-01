@@ -36,7 +36,7 @@ import java.util.ArrayList;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
  * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; server, serverupdate, listed, clearlist,
- * switch, closebutton, browserstate, browsersettings: see .maktub/GUARD.md; openurl: the way
+ * switch, closebutton, browserstate, browsersettings, copystate, copydirect, copytime, proxy: see .maktub/GUARD.md; openurl: the way
  * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
  * say: a message with a link in the chat of "chat";
  * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
@@ -202,6 +202,24 @@ public class GuardSampleActivity extends Activity {
                 break;
             case "browserstate":
                 browserState(account);
+                break;
+            case "copystate":
+                android.util.Log.i("GuardSample", "copy: " + CopyGuard.describe());
+                break;
+            case "proxy": // the web view alone has the internet, through the computer: see .maktub/test/guard/pages.py
+                androidx.webkit.ProxyController.getInstance().setProxyOverride(new androidx.webkit.ProxyConfig.Builder().addProxyRule("http://127.0.0.1:8097").addBypassRule("*.localhost").build(),
+                    Runnable::run, () -> android.util.Log.i("GuardSample", "proxy set"));
+                break;
+            case "copytime": { // how long one look at the page takes, in milliseconds
+                final String look = CopyGuard.script("").trim();
+                for (android.webkit.WebView view : CodeGuard.pages()) {
+                    view.evaluateJavascript("(function () { var t = performance.now(), r; for (var i = 0; i < 20; i++) r = " + look.substring(look.indexOf("(function"), look.length() - 1)
+                        + "; return 'answer ' + r + ', ' + ((performance.now() - t) / 20).toFixed(2) + ' ms, elements ' + document.getElementsByTagName('*').length; })()", r -> android.util.Log.i("GuardSample", "copytime " + r));
+                }
+                break;
+            }
+            case "copydirect": // as on an old web view
+                CopyGuard.direct = true;
                 break;
             case "browsersettings":
                 LaunchActivity.instance.presentFragment(new org.telegram.ui.web.WebBrowserSettings(null));

@@ -42,6 +42,10 @@
     <string name="MaktubGuardPage">Sahifa</string>
     <string name="MaktubGuardPageClose">Sahifani yopish</string>
     <string name="MaktubGuardPageStay">Sahifada qolish</string>
+    <string name="MaktubGuardCopyTitle">Bu sahifa — Telegramning soxta nusxasi</string>
+    <string name="MaktubGuardCopyInfo">U Telegramga o‘xshaydi, lekin **Telegramniki emas**. Bu yerga telefon raqamingizni ham, kodni ham yozmang: **hisobingizdan ayrilishingiz** va tanishlaringizdan sizning nomingizdan pul so‘ralishi mumkin.</string>
+    <string name="MaktubGuardLikeTitle">Ehtiyot bo‘ling: bu Telegramning sahifasi emas</string>
+    <string name="MaktubGuardLikeInfo">Unda Telegram tilga olingan va telefon raqami yoki kod so‘ralyapti. Telegramga kirish kodini so‘rasa, **yozmang**: uni olgan odam hisobingizni egallab oladi.</string>
     <string name="MaktubGuardOutsideNoticeTitle">Kodni saytga yozmang</string>
     <string name="MaktubGuardOutsideNotice">Uni olgan odam Telegram hisobingizni egallab oladi.</string>
     <string name="MaktubGuardOutsideTitle">Kodni saytga yozmang</string>

@@ -159,16 +159,19 @@ public final class CodeGuard {
 
     /** A web view that can show anybody's page. {@code close} closes it, null when it lives in a {@link BotWebViewContainer}. */
     public static void watch(WebView page, Runnable close) {
+        CopyGuard.watch(page);
         page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View v) {
                 pages.put(page, close);
                 AccountGuard.checkSoon(500);
+                CopyGuard.askSoon(500);
             }
 
             @Override
             public void onViewDetachedFromWindow(View v) {
                 pages.remove(page);
+                CopyGuard.hide(page);
                 AccountGuard.checkSoon(500); // the page under it
                 if (screenPage == page) {
                     hide();
@@ -184,7 +187,15 @@ public final class CodeGuard {
         }
     }
 
-    private static boolean isStranger(WebView page) {
+    static List<WebView> pages() {
+        return new ArrayList<>(pages.keySet());
+    }
+
+    static void close(WebView page) {
+        closePage(page, pages.get(page));
+    }
+
+    static boolean isStranger(WebView page) {
         if (!page.isShown()) {
             return false;
         }
@@ -196,7 +207,7 @@ public final class CodeGuard {
     }
 
     /** The address of the page; an empty window that another page has opened and writes into belongs to that page. */
-    private static String address(WebView page) {
+    static String address(WebView page) {
         return TelegramHosts.pageOr(page.getUrl(), page instanceof BotWebViewContainer.MyWebView ? ((BotWebViewContainer.MyWebView) page).urlFallback : null);
     }
 
@@ -256,6 +267,7 @@ public final class CodeGuard {
         if (next.open()) {
             screen = next;
             screenPage = page;
+            CopyGuard.giveWay(page);
             OutsideGuard.onTold(code);
         }
     }
