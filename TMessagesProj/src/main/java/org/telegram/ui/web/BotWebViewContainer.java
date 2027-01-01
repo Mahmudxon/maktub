@@ -4047,6 +4047,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                                         intent.putExtra(android.provider.Browser.EXTRA_CREATE_NEW_TAB, true);
                                         intent.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, getContext().getPackageName());
                                         getContext().startActivity(intent);
+                                        org.telegram.ui.maktub.guard.OutsideGuard.onOpened(intent.getDataString());
                                     } catch (Exception e) {
                                         FileLog.e(e);
                                         loadUrl(url);
@@ -4093,6 +4094,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                                         intent.putExtra(android.provider.Browser.EXTRA_CREATE_NEW_TAB, true);
                                         intent.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, getContext().getPackageName());
                                         getContext().startActivity(intent);
+                                        org.telegram.ui.maktub.guard.OutsideGuard.onOpened(intent.getDataString());
                                     } catch (Exception e) {
                                         FileLog.e(e);
                                         loadUrl(imageUrl);

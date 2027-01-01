@@ -462,6 +462,7 @@ public class Browser {
                         Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         ApplicationLoader.applicationContext.startActivity(intent);
+                        org.telegram.ui.maktub.guard.OutsideGuard.onOpened(uri.toString());
                         return;
                     }
 
@@ -481,6 +482,7 @@ public class Browser {
                     CustomTabsIntent intent = builder.build();
                     intent.setUseNewTask();
                     intent.launchUrl(context, uri);
+                    org.telegram.ui.maktub.guard.OutsideGuard.onOpened(uri.toString());
                     return;
                 }
             }
@@ -593,6 +595,7 @@ public class Browser {
             intent.putExtra(android.provider.Browser.EXTRA_CREATE_NEW_TAB, true);
             intent.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, context.getPackageName());
             context.startActivity(intent);
+            org.telegram.ui.maktub.guard.OutsideGuard.onOpened(intent.getDataString());
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -665,6 +668,9 @@ public class Browser {
                 return false;
             }
             context.startActivity(intent);
+            if (isIntentScheme) { // a page may send itself to a browser
+                org.telegram.ui.maktub.guard.OutsideGuard.onOpened(intent.getDataString());
+            }
             return true;
         } catch (ActivityNotFoundException e) {
             FileLog.e(e, false);

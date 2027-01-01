@@ -35,7 +35,7 @@ import java.util.ArrayList;
  * lock, unlock: Telegram's own lock screen, without a passcode to type;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
- * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; openurl: the way
+ * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; openurl: the way
  * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
  * say: a message with a link in the chat of "chat";
  * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
@@ -163,14 +163,23 @@ public class GuardSampleActivity extends Activity {
                 UserConfig.getInstance(1).setCurrentUser(user);
                 break;
             }
-            case "inapp":
+            case "inapp": // links open in the browser of the app
+            case "tab": // in a Chrome tab: the browser of the app is switched off
+            case "browser": // in the browser itself
                 try { // the setting comes from the server
+                    final TL_account.TL_webBrowserSettings settings = new TL_account.TL_webBrowserSettings();
+                    settings.open_external_browser = !"inapp".equals(screen);
+                    settings.display_close_button = "tab".equals(screen);
                     final java.lang.reflect.Field field = MessagesController.class.getDeclaredField("webBrowserSettings");
                     field.setAccessible(true);
-                    field.set(MessagesController.getInstance(account), new TL_account.TL_webBrowserSettings());
+                    field.set(MessagesController.getInstance(account), settings);
                 } catch (Exception e) {
                     android.util.Log.e("GuardSample", "inapp", e);
                 }
+                break;
+            case "mute":
+                MessagesController.getNotificationsSettings(account).edit().putInt("notify2_777000", 2).commit();
+                android.util.Log.i("GuardSample", "muted " + MessagesController.getInstance(account).isDialogMuted(777000, 0));
                 break;
             case "openurl":
                 Browser.openUrl(LaunchActivity.instance, url);

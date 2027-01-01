@@ -21,6 +21,12 @@ public final class TelegramHosts {
         return isBlank(url) ? opener : url;
     }
 
+    /** A link to a web page that is not Telegram's. */
+    public static boolean isStrangerLink(String url) {
+        final String start = url == null ? "" : url.trim().toLowerCase(Locale.ROOT);
+        return (start.startsWith("http://") || start.startsWith("https://")) && !isOwn(url);
+    }
+
     /** True for an https page of Telegram. Anything unusual in the address makes it a stranger. */
     public static boolean isOwn(String url) {
         final String host = host(url);

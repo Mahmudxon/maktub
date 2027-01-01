@@ -3,6 +3,8 @@ package org.telegram.ui.maktub.guard;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
@@ -36,12 +38,17 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
     private AccountGuard() {
     }
 
-    /** From Application.onCreate; does nothing until the main window is there. */
+    /** From Application.onCreate. A push may start the app without a window: a code is listened for from the beginning. */
     public static void start(Application application) {
         if (instance == null) {
             instance = new AccountGuard();
             application.registerActivityLifecycleCallbacks(instance);
+            new Handler(Looper.getMainLooper()).post(instance::observe);
         }
+    }
+
+    static boolean isOnScreen() {
+        return instance != null && instance.resumed != null;
     }
 
     /** Never takes back a check that is already due: a page that changes its address all the time would put it off for ever. */
@@ -75,7 +82,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
             return;
         }
         final boolean alarm = LoginAlarm.isWaiting(), code = CodeGuard.isWaiting();
-        if (!alarm && !code) {
+        if (!alarm && !code && !OutsideGuard.isWaiting()) {
             if (CodeGuard.isWatching()) {
                 checkAgain(1000); // a page may come into view or change without a word
             }
@@ -87,8 +94,10 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
         }
         if (alarm) {
             LoginAlarm.show(activity);
-        } else {
+        } else if (code) {
             CodeGuard.show(activity);
+        } else {
+            OutsideGuard.show(activity);
         }
     }
 
@@ -147,6 +156,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
     public void onActivityDestroyed(@NonNull Activity activity) {
         LoginAlarm.onDestroyed(activity);
         CodeGuard.onDestroyed(activity);
+        OutsideGuard.onDestroyed(activity);
     }
 
     @Override public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle state) { }

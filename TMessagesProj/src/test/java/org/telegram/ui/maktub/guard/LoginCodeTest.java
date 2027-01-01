@@ -37,6 +37,12 @@ public class LoginCodeTest {
         code("12345", "קוד כניסה: 12345. אל תיתנו את הקוד לאף אחד");
     }
 
+    /** As it came to a phone, with other digits. */
+    @Test
+    public void realMessageWithSixDigits() {
+        code("480516", "Login code: 480516. Do not give this code to anyone, even if they say they are from Telegram!\n\n❗️This code can be used to log in to your Telegram account. We never ask it for anything else.\n\nIf you didn't request this code by trying to log in on another device, simply ignore this message.");
+    }
+
     @Test
     public void otherShapesOfACode() {
         code("123-45", "Login code: 123-45. Do not give this code to anyone");

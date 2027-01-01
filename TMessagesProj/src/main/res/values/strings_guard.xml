@@ -42,6 +42,11 @@
     <string name="MaktubGuardPage">Page</string>
     <string name="MaktubGuardPageClose">Close the page</string>
     <string name="MaktubGuardPageStay">Stay on the page</string>
+    <string name="MaktubGuardOutsideNoticeTitle">Do not type the code on a site</string>
+    <string name="MaktubGuardOutsideNotice">Whoever gets it can take your Telegram account.</string>
+    <string name="MaktubGuardOutsideTitle">Do not type the code on a website</string>
+    <string name="MaktubGuardOutsideInfo">A code for signing in to your Telegram account has come, and a link was opened in the browser a short while ago. The code is **only for Telegram itself**. If you type it on another site, **you can lose your account**, and your contacts may be asked for money in your name.</string>
+    <string name="MaktubGuardChannel">Account protection</string>
     <string name="MaktubGuardCodeTitle">Keep this code to yourself</string>
     <string name="MaktubGuardCodeInfo">This is the code for signing in to your Telegram account. **Whoever gets it can take the account from you.** Do not send it to anyone and do not type it on a website.</string>
     <string name="MaktubGuardCodeKeep">Cancel</string>

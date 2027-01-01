@@ -42,6 +42,11 @@
     <string name="MaktubGuardPage">Sahifa</string>
     <string name="MaktubGuardPageClose">Sahifani yopish</string>
     <string name="MaktubGuardPageStay">Sahifada qolish</string>
+    <string name="MaktubGuardOutsideNoticeTitle">Kodni saytga yozmang</string>
+    <string name="MaktubGuardOutsideNotice">Uni olgan odam Telegram hisobingizni egallab oladi.</string>
+    <string name="MaktubGuardOutsideTitle">Kodni saytga yozmang</string>
+    <string name="MaktubGuardOutsideInfo">Telegram hisobingizga kirish kodi keldi, yaqinda esa brauzerda havola ochilgan edi. Bu kod **faqat Telegramning o‘zi uchun**. Uni boshqa saytga yozsangiz, **hisobingizdan ayrilishingiz** va tanishlaringizdan sizning nomingizdan pul so‘ralishi mumkin.</string>
+    <string name="MaktubGuardChannel">Hisob himoyasi</string>
     <string name="MaktubGuardCodeTitle">Bu kodni hech kimga bermang</string>
     <string name="MaktubGuardCodeInfo">Bu — Telegram hisobingizga kirish kodi. **Uni olgan odam hisobingizni egallab olishi mumkin.** Kodni hech kimga yubormang va saytlarga yozmang.</string>
     <string name="MaktubGuardCodeKeep">Bekor qilish</string>

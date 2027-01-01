@@ -27,7 +27,7 @@ import java.util.List;
 
 /**
  * Keeps a login code away from strangers: warns over a web page that is not Telegram's when a code has come in the last
- * minutes, and before a message with a code is copied or forwarded. Pages in Chrome or another browser cannot be seen.
+ * minutes, and before a message with a code is copied or forwarded. Pages in Chrome or another browser are left to {@link OutsideGuard}.
  */
 public final class CodeGuard {
 
@@ -35,10 +35,10 @@ public final class CodeGuard {
 
     public static final int COPY = 0, FORWARD = 1;
 
-    private static final int FRESH_SECONDS = 5 * 60;
+    static final int FRESH_SECONDS = 5 * 60;
 
     /** A message with a code: where and when, never the code. */
-    private static final class Arrival {
+    static final class Arrival {
         final int account, messageId, date;
 
         Arrival(int account, int messageId, int date) {
@@ -48,7 +48,15 @@ public final class CodeGuard {
         }
 
         boolean isFresh() {
-            return UserConfig.getInstance(account).isClientActivated() && ConnectionsManager.getInstance(account).getCurrentTime() - date < FRESH_SECONDS;
+            return UserConfig.getInstance(account).isClientActivated() && ago() < FRESH_SECONDS;
+        }
+
+        int ago() {
+            return ConnectionsManager.getInstance(account).getCurrentTime() - date;
+        }
+
+        String key() {
+            return UserConfig.getInstance(account).getClientUserId() + "_" + messageId;
         }
     }
 
@@ -103,6 +111,7 @@ public final class CodeGuard {
         }
         if (added) {
             AccountGuard.checkSoon(100);
+            OutsideGuard.notifySoon();
         }
     }
 
@@ -124,7 +133,7 @@ public final class CodeGuard {
     }
 
     /** The newest code of the last minutes, null when there is none. */
-    private static Arrival freshCode() {
+    static Arrival freshCode() {
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             if (UserConfig.getInstance(account).isClientActivated()) {
                 // came before this process or while nobody listened
@@ -247,6 +256,7 @@ public final class CodeGuard {
         if (next.open()) {
             screen = next;
             screenPage = page;
+            OutsideGuard.onTold(code);
         }
     }
 

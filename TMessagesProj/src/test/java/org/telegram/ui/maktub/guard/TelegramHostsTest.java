@@ -60,4 +60,14 @@ public class TelegramHostsTest {
         assertTrue(TelegramHosts.isBlank(TelegramHosts.pageOr("about:blank", "about:blank")));
         assertTrue(TelegramHosts.isBlank(TelegramHosts.pageOr("", null)));
     }
+
+    @Test
+    public void linksToStrangers() {
+        assertTrue(TelegramHosts.isStrangerLink("https://evil.com/vote"));
+        assertTrue(TelegramHosts.isStrangerLink("HTTP://evil.com"));
+        assertTrue(TelegramHosts.isStrangerLink("https://t.me.evil.com/"));
+        assertFalse(TelegramHosts.isStrangerLink("https://web.telegram.org/a/"));
+        assertFalse(TelegramHosts.isStrangerLink("market://details?id=a"));
+        assertFalse(TelegramHosts.isStrangerLink(null));
+    }
 }
