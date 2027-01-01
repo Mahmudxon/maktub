@@ -571,6 +571,8 @@ final class FeedPager extends ViewGroup {
                 final int was = axis;
                 axis = FeedSwipe.NONE;
                 if (was != FeedSwipe.NONE) finishDrag(event, was == FeedSwipe.SIDEWAYS);
+                // A tap or a sideways swipe has caught a page in flight: it goes on to where it was going.
+                if (was != FeedSwipe.VERTICAL && !spring.isRunning() && position != target) springTo(clamp(target), 0f);
                 if (velocity != null) velocity.recycle();
                 velocity = null;
                 return was != FeedSwipe.NONE;
