@@ -36,7 +36,7 @@ import java.util.ArrayList;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
  * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; tab, browser: in a Chrome tab or in the browser itself; mute: the service account's chat; server, serverupdate, listed, clearlist,
- * switch, closebutton, browserstate, browsersettings, copystate, copydirect, copytime, proxy: see .maktub/GUARD.md; openurl: the way
+ * switch, closebutton, browserstate, browsersettings, chatsettings, copystate, copydirect, copytime, proxy: see .maktub/GUARD.md; openurl: the way
  * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
  * say: a message with a link in the chat of "chat";
  * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
@@ -169,7 +169,7 @@ public class GuardSampleActivity extends Activity {
             case "browser": // in the browser itself
                 server(account, !"inapp".equals(screen), "tab".equals(screen));
                 if (MessagesController.getInstance(account).isWebBrowserInAppEnabled() != "inapp".equals(screen)) {
-                    MessagesController.getInstance(account).toggleWebBrowserInAppEnabled();
+                    InAppBrowser.set(!InAppBrowser.isOn());
                 }
                 break;
             case "server": // the account's setting alone, kept in the database as after an answer: --es url off|on
@@ -195,7 +195,7 @@ public class GuardSampleActivity extends Activity {
                 MessagesController.getInstance(account).clearAllWebBrowserExceptions();
                 break;
             case "switch": // the switch in the settings
-                MessagesController.getInstance(account).toggleWebBrowserInAppEnabled();
+                InAppBrowser.set(!InAppBrowser.isOn());
                 break;
             case "closebutton": // the other switch, which sends the account's setting along
                 MessagesController.getInstance(account).toggleWebBrowserUseCustomTabs(!MessagesController.getInstance(account).isWebBrowserUseCustomTabs());
@@ -223,6 +223,9 @@ public class GuardSampleActivity extends Activity {
                 break;
             case "browsersettings":
                 LaunchActivity.instance.presentFragment(new org.telegram.ui.web.WebBrowserSettings(null));
+                break;
+            case "chatsettings":
+                LaunchActivity.instance.presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_BASIC));
                 break;
             case "mute":
                 MessagesController.getNotificationsSettings(account).edit().putInt("notify2_777000", 2).commit();

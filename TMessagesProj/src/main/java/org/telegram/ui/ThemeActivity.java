@@ -1536,10 +1536,12 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 }
             } else if (position == browserRow) {
                 if (LocaleController.isRTL && x <= dp(76) || !LocaleController.isRTL && x >= view.getMeasuredWidth() - dp(76)) {
-                    NotificationsCheckCell checkCell = (NotificationsCheckCell) view;
-                    getMessagesController().toggleWebBrowserInAppEnabled();
-                    final boolean inAppBrowserEnabled = getMessagesController().isWebBrowserInAppEnabled();
-                    checkCell.setChecked(inAppBrowserEnabled);
+                    org.telegram.ui.maktub.guard.InAppBrowser.onSwitch(this, () -> {
+                        final View checkCell = listView.getLayoutManager().findViewByPosition(browserRow);
+                        if (checkCell instanceof NotificationsCheckCell) {
+                            ((NotificationsCheckCell) checkCell).setChecked(getMessagesController().isWebBrowserInAppEnabled());
+                        }
+                    });
                 } else {
                     presentFragment(new WebBrowserSettings(null));
                 }
@@ -2771,7 +2773,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         }
                         checkCell.setTextAndValueAndIconAndCheck(getString("AutoNightTheme", R.string.AutoNightTheme), value, R.drawable.menu_night_mode_24, enabled, 0, false, true);
                     } else if (position == browserRow) {
-                        checkCell.setTextAndValueAndIconAndCheck(getString(R.string.InappBrowser), getString(R.string.InappBrowserInfo), R.drawable.msg2_language, getMessagesController().isWebBrowserInAppEnabled(), 0, false, true);
+                        checkCell.setTextAndValueAndIconAndCheck(getString(R.string.MaktubInAppName), getString(R.string.MaktubInAppRow), R.drawable.msg2_language, getMessagesController().isWebBrowserInAppEnabled(), 0, false, true);
                     }
                     break;
                 }

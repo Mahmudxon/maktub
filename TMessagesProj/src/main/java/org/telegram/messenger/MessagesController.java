@@ -23886,10 +23886,6 @@ public class MessagesController extends BaseController implements NotificationCe
         return false;
     }
 
-    public void toggleWebBrowserInAppEnabled() {
-        org.telegram.ui.maktub.guard.InAppBrowser.toggle();
-    }
-
     public void toggleWebBrowserUseCustomTabs(boolean useCustomTabs) {
         if (webBrowserSettings != null) {
             updateWebBrowserSettings(webBrowserSettings.open_external_browser, useCustomTabs);

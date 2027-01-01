@@ -1,11 +1,17 @@
 package org.telegram.ui.maktub.guard;
 
+import static org.telegram.messenger.LocaleController.getString;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
 
 /**
  * Whether links open in the browser of the app, where {@link CodeGuard} can warn. Kept on this phone, one for all accounts, on
@@ -27,9 +33,27 @@ public final class InAppBrowser {
         return preferences().getBoolean(KEY, true);
     }
 
-    /** Only for the switch in the settings. */
-    public static void toggle() {
-        preferences().edit().putBoolean(KEY, !isOn()).apply();
+    /** A tap on the switch in the settings. Off only after a question, and the switch stays as it is until then. */
+    public static void onSwitch(BaseFragment fragment, Runnable changed) {
+        if (!isOn()) {
+            set(true);
+            changed.run();
+            return;
+        }
+        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider())
+            .setTitle(getString(R.string.MaktubInAppOffTitle))
+            .setMessage(AndroidUtilities.replaceTags(getString(R.string.MaktubInAppOffInfo)))
+            .setPositiveButton(getString(R.string.MaktubInAppKeep), null)
+            .setNegativeButton(getString(R.string.MaktubInAppOff), (dialog, which) -> {
+                set(false);
+                changed.run();
+            })
+            .create());
+    }
+
+    /** Not for the app itself: {@link #onSwitch} is the only way there. */
+    static void set(boolean on) {
+        preferences().edit().putBoolean(KEY, on).apply();
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             if (UserConfig.getInstance(account).isClientActivated()) {
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.webBrowserSettingsUpdate);

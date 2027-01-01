@@ -288,8 +288,8 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
         final boolean inAppBrowserEnabled = getMessagesController().isWebBrowserInAppEnabled();
 
         enableRow = items.size();
-        items.add(UItem.asRippleCheck(BUTTON_TOGGLE, getString(R.string.BrowserSettingsEnable)).setChecked(inAppBrowserEnabled));
-        items.add(UItem.asShadow(LocaleController.getString(R.string.BrowserSettingsEnableInfo)));
+        items.add(UItem.asRippleCheck(BUTTON_TOGGLE, getString(R.string.MaktubInAppName)).setChecked(inAppBrowserEnabled));
+        items.add(UItem.asShadow(LocaleController.getString(R.string.MaktubInAppNote)));
         if (!inAppBrowserEnabled) {
             final boolean customTabs = getMessagesController().isWebBrowserUseCustomTabs();
 
@@ -372,12 +372,15 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
             ((TextCheckCell) view).setChecked(newUseCustomTabs);
             listView.adapter.update(true);
         } else if (item.id == BUTTON_TOGGLE) {
-            getMessagesController().toggleWebBrowserInAppEnabled();
-            final boolean inAppBrowserEnabled = getMessagesController().isWebBrowserInAppEnabled();
-
-            ((TextCheckCell) view).setChecked(inAppBrowserEnabled);
-            ((TextCheckCell) view).setBackgroundColorAnimated(inAppBrowserEnabled, Theme.getColor(inAppBrowserEnabled ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked));
-            listView.adapter.update(true);
+            org.telegram.ui.maktub.guard.InAppBrowser.onSwitch(this, () -> {
+                final boolean inAppBrowserEnabled = getMessagesController().isWebBrowserInAppEnabled();
+                final View cell = listView.findViewByPosition(enableRow);
+                if (cell instanceof TextCheckCell) {
+                    ((TextCheckCell) cell).setChecked(inAppBrowserEnabled);
+                    ((TextCheckCell) cell).setBackgroundColorAnimated(inAppBrowserEnabled, Theme.getColor(inAppBrowserEnabled ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked));
+                }
+                listView.adapter.update(true);
+            });
         } else if (item.id == BUTTON_CUSTOMTABS_ON) {
             getMessagesController().toggleWebBrowserUseCustomTabs(true);
             listView.adapter.update(true);
