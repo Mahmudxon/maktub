@@ -16,6 +16,11 @@ public final class TelegramHosts {
         return url == null || url.trim().isEmpty() || url.trim().toLowerCase(Locale.ROOT).startsWith("about:");
     }
 
+    /** The address of a page, or of the page that has opened it while it has none of its own. */
+    public static String pageOr(String url, String opener) {
+        return isBlank(url) ? opener : url;
+    }
+
     /** True for an https page of Telegram. Anything unusual in the address makes it a stranger. */
     public static boolean isOwn(String url) {
         final String host = host(url);

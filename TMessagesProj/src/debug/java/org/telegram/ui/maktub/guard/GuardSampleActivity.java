@@ -11,12 +11,16 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.PasscodeView;
 import org.telegram.ui.Components.PasscodeViewDialog;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.bots.BotWebViewAttachedSheet;
+import org.telegram.ui.bots.WebViewRequestProps;
 import org.telegram.ui.maktub.MaktubPreview;
 
 import java.util.ArrayList;
@@ -31,6 +35,10 @@ import java.util.ArrayList;
  * lock, unlock: Telegram's own lock screen, without a passcode to type;
  * code, notice: a message of Telegram's service account; page [--es url ADDRESS]: the in-app browser; chat: the service account's chat;
  * system, day, night: the theme of the app (the log says which one was there).
+ * For GuardSampleReceiver, which does not pause the window as an activity does: inapp: links open in the browser of the app; openurl: the way
+ * of a tapped link; iv: an instant view; mini: the sheet of a mini app; minimize, restore: the page as a tab and back; second: another account;
+ * say: a message with a link in the chat of "chat";
+ * code takes --es lang en|uz|ru, --ei ago SECONDS and --ei account NUMBER. GuardSampleReceiver: adb shell am broadcast -n PACKAGE/...guard.GuardSampleReceiver
  * The app has to run with maktub_preview.
  */
 public class GuardSampleActivity extends Activity {
@@ -47,10 +55,14 @@ public class GuardSampleActivity extends Activity {
         if (!MaktubPreview.active || LaunchActivity.instance == null) {
             return;
         }
-        AndroidUtilities.runOnUIThread(() -> open(screen, url), 500);
+        AndroidUtilities.runOnUIThread(() -> open(screen, url, getIntent()), 500);
     }
 
-    private static void open(String screen, String url) {
+    private static final String CODE_UZ = "Kirish kodi: 12345. Bu kodni hech kimga bermang, hatto o‘zini Telegram xodimi desa ham!\n\n❗️Bu kod bilan Telegram hisobingizga kirish mumkin. Biz uni boshqa hech narsa uchun so‘ramaymiz.";
+    private static final String CODE_EN = "Login code: 12345. Do not give this code to anyone, even if they say they are from Telegram!\n\n❗️This code can be used to log in to your Telegram account. We never ask it for anything else.\n\nIf you didn't request this code by trying to log in on another device, simply ignore this message.";
+    private static final String CODE_RU = "Код для входа в Telegram: 12345. Не давайте код никому, даже если его требуют от имени Telegram!\n\n❗️Этот код используется для входа в Ваш аккаунт в Telegram. Он никогда не нужен для чего-либо еще.\n\nЕсли Вы не запрашивали код для входа, проигнорируйте это сообщение.";
+
+    static void open(String screen, String url, android.content.Intent extras) {
         final int account = UserConfig.selectedAccount;
         switch (screen) {
             case "login":
@@ -100,17 +112,16 @@ public class GuardSampleActivity extends Activity {
                 if (!"sample".equals(SharedConfig.passcodeHash)) {
                     break;
                 }
-                try {
-                    final java.lang.reflect.Field dialog = LaunchActivity.class.getDeclaredField("passcodeDialog");
-                    dialog.setAccessible(true);
-                    final PasscodeView view = ((PasscodeViewDialog) dialog.get(LaunchActivity.instance)).passcodeView;
-                    final java.lang.reflect.Method done = PasscodeView.class.getDeclaredMethod("processDone", boolean.class);
-                    done.setAccessible(true);
-                    SharedConfig.passcodeHash = "";
-                    done.invoke(view, true); // as after a fingerprint
-                } catch (Exception e) {
-                    android.util.Log.e("GuardSample", "unlock", e);
-                }
+                SharedConfig.passcodeHash = "";
+                unlock();
+                break;
+            case "passcode": // stays switched on, unlike "lock"; only on a device whose data is wiped afterwards
+                SharedConfig.passcodeHash = "sample";
+                SharedConfig.autoLockIn = extras.getIntExtra("autolock", 60);
+                SharedConfig.saveConfig();
+                break;
+            case "enter":
+                unlock();
                 break;
             case "clear":
                 MessagesController.getInstance(account).getUnconfirmedAuthController().cleanup();
@@ -135,11 +146,78 @@ public class GuardSampleActivity extends Activity {
                 }
                 break;
             case "code":
-                message(account, "Kirish kodi: 12345. Bu kodni hech kimga bermang, hatto o‘zini Telegram xodimi desa ham!\n\n❗️Bu kod bilan Telegram hisobingizga kirish mumkin. Biz uni boshqa hech narsa uchun so‘ramaymiz.");
+                final String lang = String.valueOf(extras.getStringExtra("lang"));
+                message(extras.getIntExtra("account", account), "en".equals(lang) ? CODE_EN : "ru".equals(lang) ? CODE_RU : CODE_UZ, extras.getIntExtra("ago", 0));
                 break;
             case "notice":
-                message(account, "New login. Dear Mahliyo, we detected a login into your account from a new device on 31/12/2026 at 12:34:56 UTC.\n\nDevice: Telegram Web (63245)\nLocation: Frankfurt, Germany (IP = 192.0.2.1)");
+                message(account, "New login. Dear Mahliyo, we detected a login into your account from a new device on 31/12/2026 at 12:34:56 UTC.\n\nDevice: Telegram Web (63245)\nLocation: Frankfurt, Germany (IP = 192.0.2.1)", 0);
                 break;
+            case "say":
+                message(account, "Ovoz bering: " + url, 0);
+                break;
+            case "second": {
+                final TLRPC.TL_user user = new TLRPC.TL_user();
+                user.id = 7000099;
+                user.self = true;
+                user.first_name = "Do'kon";
+                UserConfig.getInstance(1).setCurrentUser(user);
+                break;
+            }
+            case "inapp":
+                try { // the setting comes from the server
+                    final java.lang.reflect.Field field = MessagesController.class.getDeclaredField("webBrowserSettings");
+                    field.setAccessible(true);
+                    field.set(MessagesController.getInstance(account), new TL_account.TL_webBrowserSettings());
+                } catch (Exception e) {
+                    android.util.Log.e("GuardSample", "inapp", e);
+                }
+                break;
+            case "openurl":
+                Browser.openUrl(LaunchActivity.instance, url);
+                break;
+            case "iv": {
+                final TL_iv.textPlain text = new TL_iv.textPlain();
+                text.text = "Instant view sample";
+                final TL_iv.pageBlockParagraph block = new TL_iv.pageBlockParagraph();
+                block.text = text;
+                final TLRPC.TL_webPage page = new TLRPC.TL_webPage();
+                page.id = 5;
+                page.url = page.display_url = "https://news.example/a";
+                page.cached_page = new TL_iv.TL_page();
+                page.cached_page.url = page.url;
+                page.cached_page.blocks.add(block);
+                LaunchActivity.getSafeLastFragment().createArticleViewer(false).open(page, page.url);
+                break;
+            }
+            case "mini": {
+                final TLRPC.TL_user bot = new TLRPC.TL_user();
+                bot.id = 7000050;
+                bot.bot = true;
+                bot.first_name = "Ovoz bot";
+                MessagesController.getInstance(account).putUser(bot, false);
+                final org.telegram.ui.ActionBar.BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+                final BotWebViewAttachedSheet sheet = new BotWebViewAttachedSheet(fragment);
+                sheet.setParentActivity(LaunchActivity.instance);
+                sheet.requestWebView(fragment, WebViewRequestProps.of(account, bot.id, bot.id, "Ovoz", url, BotWebViewAttachedSheet.TYPE_WEB_VIEW_BUTTON, 0, 0, false, null, false, null, bot, 0, false, false));
+                fragment.addSheet(sheet);
+                sheet.show();
+                try { // the server would answer with this address
+                    final java.lang.reflect.Field field = BotWebViewAttachedSheet.class.getDeclaredField("webViewContainer");
+                    field.setAccessible(true);
+                    ((org.telegram.ui.web.BotWebViewContainer) field.get(sheet)).loadUrl(account, url);
+                } catch (Exception e) {
+                    android.util.Log.e("GuardSample", "mini", e);
+                }
+                break;
+            }
+            case "minimize":
+                ((org.telegram.ui.ActionBar.ActionBarLayout) LaunchActivity.getSafeLastFragment().getParentLayout()).getSheetFragment().getLastSheet().dismiss(true);
+                break;
+            case "restore": {
+                final org.telegram.ui.ActionBar.BottomSheetTabs tabs = LaunchActivity.instance.getBottomSheetTabs();
+                tabs.openTab(tabs.getTabs().get(0));
+                break;
+            }
             case "page":
                 Browser.openInTelegramBrowser(LaunchActivity.instance, url == null ? "https://ovoz-ber.example/" : url, null);
                 break;
@@ -155,6 +233,20 @@ public class GuardSampleActivity extends Activity {
                 LaunchActivity.instance.presentFragment(new ChatActivity(args));
                 break;
             }
+        }
+    }
+
+    /** As after a fingerprint. */
+    private static void unlock() {
+        try {
+            final java.lang.reflect.Field dialog = LaunchActivity.class.getDeclaredField("passcodeDialog");
+            dialog.setAccessible(true);
+            final PasscodeView view = ((PasscodeViewDialog) dialog.get(LaunchActivity.instance)).passcodeView;
+            final java.lang.reflect.Method done = PasscodeView.class.getDeclaredMethod("processDone", boolean.class);
+            done.setAccessible(true);
+            done.invoke(view, true);
+        } catch (Exception e) {
+            android.util.Log.e("GuardSample", "unlock", e);
         }
     }
 
@@ -188,10 +280,10 @@ public class GuardSampleActivity extends Activity {
         LoginAlarm.onDevices(account, devices);
     }
 
-    private static void message(int account, String text) {
+    private static void message(int account, String text, int ago) {
         final TL_update.TL_updateServiceNotification update = new TL_update.TL_updateServiceNotification();
         update.flags = 2;
-        update.inbox_date = now(account);
+        update.inbox_date = now(account) - ago;
         update.type = "sample";
         update.message = text;
         update.media = new TLRPC.TL_messageMediaEmpty();

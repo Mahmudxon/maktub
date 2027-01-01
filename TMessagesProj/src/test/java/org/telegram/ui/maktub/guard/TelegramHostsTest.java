@@ -51,4 +51,13 @@ public class TelegramHostsTest {
         assertNull(TelegramHosts.host("data:text/html,x"));
         assertNull(TelegramHosts.host(null));
     }
+
+    @Test
+    public void emptyWindowBelongsToItsOpener() {
+        assertEquals("https://evil.com/", TelegramHosts.pageOr("about:blank", "https://evil.com/"));
+        assertEquals("https://evil.com/", TelegramHosts.pageOr(null, "https://evil.com/"));
+        assertEquals("https://t.me/", TelegramHosts.pageOr("https://t.me/", "https://evil.com/"));
+        assertTrue(TelegramHosts.isBlank(TelegramHosts.pageOr("about:blank", "about:blank")));
+        assertTrue(TelegramHosts.isBlank(TelegramHosts.pageOr("", null)));
+    }
 }

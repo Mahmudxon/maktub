@@ -160,6 +160,7 @@ public final class CodeGuard {
             @Override
             public void onViewDetachedFromWindow(View v) {
                 pages.remove(page);
+                AccountGuard.checkSoon(500); // the page under it
                 if (screenPage == page) {
                     hide();
                 }
@@ -181,12 +182,17 @@ public final class CodeGuard {
         if (page instanceof BotWebViewContainer.MyWebView && ((BotWebViewContainer.MyWebView) page).isUrlDangerous()) {
             return true;
         }
-        final String url = page.getUrl();
+        final String url = address(page);
         return !TelegramHosts.isBlank(url) && !TelegramHosts.isOwn(url);
     }
 
+    /** The address of the page; an empty window that another page has opened and writes into belongs to that page. */
+    private static String address(WebView page) {
+        return TelegramHosts.pageOr(page.getUrl(), page instanceof BotWebViewContainer.MyWebView ? ((BotWebViewContainer.MyWebView) page).urlFallback : null);
+    }
+
     private static long warnedKey(WebView page, Arrival code) {
-        final String host = TelegramHosts.host(page.getUrl());
+        final String host = TelegramHosts.host(address(page));
         long key = System.identityHashCode(page);
         key = key * 31 + (host == null ? 0 : host.hashCode());
         key = key * 31 + code.messageId;
@@ -206,6 +212,11 @@ public final class CodeGuard {
         return found;
     }
 
+    /** A code has just come and some page is open. */
+    static boolean isWatching() {
+        return !pages.isEmpty() && freshCode() != null;
+    }
+
     static boolean isWaiting() {
         return !pages.isEmpty() && (screen == null || !screen.isShowing()) && next(freshCode()) != null;
     }
@@ -223,13 +234,13 @@ public final class CodeGuard {
             AccountGuard.checkSoon(400);
         };
         next.setPage(new GuardScreen.Page(GuardScreen.RED, GuardScreen.ICON_WARNING, getString(R.string.MaktubGuardPageTitle), AndroidUtilities.replaceTags(getString(R.string.MaktubGuardPageInfo)))
-            .row(getString(R.string.MaktubGuardPage), TelegramHosts.host(page.getUrl()))
+            .row(getString(R.string.MaktubGuardPage), TelegramHosts.host(address(page)))
             .row(getString(R.string.MaktubGuardAccount), LoginAlarm.accountName(code.account))
             .button(GuardScreen.DANGER, getString(R.string.MaktubGuardPageClose), () -> {
                 final Runnable close = pages.get(page);
                 hide();
                 closePage(page, close);
-                AccountGuard.checkSoon(1000);
+                AccountGuard.quiet(1000);
             })
             .button(GuardScreen.TEXT, getString(R.string.MaktubGuardPageStay), stay), stay);
         AndroidUtilities.hideKeyboard(page);

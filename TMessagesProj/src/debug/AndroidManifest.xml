@@ -78,5 +78,8 @@
             android:excludeFromRecents="true"
             android:label="Guard samples"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver
+            android:name="org.telegram.ui.maktub.guard.GuardSampleReceiver"
+            android:exported="true" />
     </application>
 </manifest>

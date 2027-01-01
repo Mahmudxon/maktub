@@ -3,6 +3,7 @@ package org.telegram.ui.maktub.guard;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -29,7 +30,8 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
 
     private boolean observing;
     private LaunchActivity resumed;
-    private final Runnable check = this::check;
+    private long quietUntil;
+    private final Runnable check = this::check, again = this::check;
 
     private AccountGuard() {
     }
@@ -42,11 +44,24 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
         }
     }
 
+    /** Never takes back a check that is already due: a page that changes its address all the time would put it off for ever. */
     static void checkSoon(long delay) {
         if (instance != null) {
-            AndroidUtilities.cancelRunOnUIThread(instance.check);
             AndroidUtilities.runOnUIThread(instance.check, delay);
         }
+    }
+
+    /** Nothing opens during this time: the lock fades in or out, a page is closing. */
+    static void quiet(long time) {
+        if (instance != null) {
+            instance.quietUntil = Math.max(instance.quietUntil, SystemClock.elapsedRealtime() + time);
+            checkSoon(time);
+        }
+    }
+
+    private void checkAgain(long delay) {
+        AndroidUtilities.cancelRunOnUIThread(again);
+        AndroidUtilities.runOnUIThread(again, delay);
     }
 
     private void check() {
@@ -54,12 +69,20 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
         if (activity == null) {
             return; // the next onResume comes back here
         }
+        final long quiet = quietUntil - SystemClock.elapsedRealtime();
+        if (quiet > 0) {
+            checkAgain(quiet);
+            return;
+        }
         final boolean alarm = LoginAlarm.isWaiting(), code = CodeGuard.isWaiting();
         if (!alarm && !code) {
+            if (CodeGuard.isWatching()) {
+                checkAgain(1000); // a page may come into view or change without a word
+            }
             return;
         }
         if (isBusy()) {
-            checkSoon(1000);
+            checkAgain(1000);
             return;
         }
         if (alarm) {
@@ -88,7 +111,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
                 CodeGuard.onMessages(account, (ArrayList<MessageObject>) args[1]);
             }
         } else if (id == NotificationCenter.passcodeDismissed) {
-            checkSoon(1000); // the lock fades out first
+            quiet(1000); // the lock fades out first
         }
     }
 
@@ -109,7 +132,7 @@ public final class AccountGuard implements Application.ActivityLifecycleCallback
         if (activity instanceof LaunchActivity) {
             resumed = (LaunchActivity) activity;
             observe();
-            checkSoon(700); // the passcode lock comes up first
+            quiet(700); // the passcode lock comes up first
         }
     }
 
